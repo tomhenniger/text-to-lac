@@ -210,6 +210,19 @@ Start mit drei Aufgaben (Text schreiben, Zeichnung nachzeichnen, Handschrift erf
 Vorschau, wenige beschriftete Regler, ein deutlicher Knopf zum Exportieren. Keine Ebenen, keine Kürzel
 nötig. Umschalten geht jederzeit in beide Richtungen und verliert nichts.
 
+**Bewegung.** Tom, 27.12.: moderne UI/UX-Standards, Mikrointeraktionen und Animationen, es soll sich hochwertig anfühlen.
+- Jede Bewegung erklärt etwas: woher ein Bereich kommt, was sich geändert hat, dass etwas gespeichert ist. Sie
+  antwortet sofort, lässt sich jederzeit unterbrechen und hält nie auf. Rückmeldung auf Druck unter 100 ms, Übergänge
+  120 bis 240 ms, Federn nur bei Dingen, die man anfasst.
+- Eigene Handschrift der Anwendung ist der Strich: Erfasste Buchstaben schreiben sich nach, nachgezeichnete Bilder ziehen
+  sich Strich für Strich auf, der Export fährt den Stiftweg ab, Häkchen und leere Zustände sind gezeichnete Linien.
+- Fein ausgearbeitet: Werkzeugwechsel, Ziehen und Umordnen von Ebenen, Einrasten mit kurzer Hilfslinie, Regler mit
+  Wertanzeige am Griff und Ziehen auf dem Zahlenfeld, Zoom mit Schwung, Wechsel Einfach/Pro als zusammenhängender Umbau
+  derselben Fläche, Rückgängig zeigt, was sich geändert hat.
+- Beim Zeichnen und Ziehen hat die Bildrate Vorrang: 60 Bilder je Sekunde (120 auf dem iPad, wo möglich), nur `transform`
+  und `opacity`, keine Bewegung in der Fläche unter dem Stift. `prefers-reduced-motion` ersetzt Wege durch
+  Überblendungen, ohne dass etwas fehlt.
+
 **Regeln.** Grün (`#00ae42`) bleibt der einzige Akzent der Bedienung; Tinte hat ihre eigenen Farben und
 gehört aufs Papier. Keine Emojis als Symbole, keine Verläufe, kein Glas, keine Karten-Raster, keine
 Hero-Zahlen. Jede Fläche hat Leer-, Lade- und Fehlerzustand. Tastaturbedienbar, sichtbarer Fokus,
