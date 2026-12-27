@@ -417,6 +417,34 @@ test('Pro: Stift kopieren, mit der Pipette holen und in Striche umwandeln', asyn
   await expect.poll(() => names(page)).toEqual(['QR-Code', 'winkel · Maße', 'winkel']);
 });
 
+test('Pro: Pipette trifft auf dem Blatt die Maßlinie, Kürzel kopieren den Stift der Maße', async ({ page }) => {
+  await start(page, { mode: 'pro' }, {}, { dimPen: { color: '#23408f', width: 0.4 } }, [QR]);
+  await idle(page);
+  const [at, px] = [await front(), await proPoint(page)];
+  const own = page.locator('.ui-props').getByRole('button', { name: /mm/ }).first();
+  // Das Werkzeug wird erst bei Bedarf geladen.
+  const pick = async (): Promise<void> => {
+    await page.keyboard.press('i');
+    await expect(page.getByRole('application')).toHaveAttribute('data-tool', 'pipette');
+  };
+  await page.getByRole('row', { name: /QR-Code/ }).click();
+  await expect(own).toContainText('Rot');
+  // Maß 80 unter der Vorderansicht: der Stift der Maße, nicht der der Kanten.
+  await pick();
+  await page.mouse.click(...px(at(20, -14.85)));
+  await expect(own).toContainText('Blau');
+  await expect(inks(page)).not.toContainText('Rot');
+  await pick();
+  await page.mouse.click(...px(at(0, 20)));
+  await expect(own).toContainText('Schwarz');
+  // Kopieren und einsetzen, während die Maße gemeint sind.
+  await page.keyboard.press('Alt+ControlOrMeta+c');
+  await part(page).click();
+  await page.keyboard.press('Alt+ControlOrMeta+v');
+  await expect(penOf(page)).toContainText('Schwarz');
+  await expect(inks(page)).not.toContainText('Blau');
+});
+
 test('Einfach, Englisch, dunkel: Stift der Maße wählen, übernehmen und wieder vorfinden', async ({ page }) => {
   test.slow();
   await start(page, { mode: 'simple', theme: 'dunkel', lang: 'en' });

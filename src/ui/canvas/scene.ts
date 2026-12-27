@@ -109,9 +109,16 @@ export function itemAt(items: readonly SceneItem[], p: Point, reach: number): Sc
   }
   return framed;
 }
-/** Gruppe, deren Tinte unter dem Punkt liegt. */
+/** Gruppe, deren Tinte dem Punkt am nächsten liegt, höchstens `reach` entfernt. */
 export function inkAt(item: SceneItem, at: Point, reach: number): StrokeGroup | undefined {
   const p = inverseTransformer(item.transform)(at);
-  const r = (reach + item.width / 2) / item.transform.scale;
-  return item.groups.find((g) => g.strokes.some((s) => s.some((q, k) => distToSegment(p, s[Math.max(0, k - 1)]!, q) <= r)));
+  let least = (reach + item.width / 2) / item.transform.scale;
+  let found: StrokeGroup | undefined;
+  for (const g of item.groups)
+    for (const s of g.strokes)
+      for (let k = 0; k < s.length; k++) {
+        const d = distToSegment(p, s[Math.max(0, k - 1)]!, s[k]!);
+        if (d <= least) [least, found] = [d, g];
+      }
+  return found;
 }

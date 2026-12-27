@@ -44,7 +44,8 @@ const draw = (l: Layer): LayerDrawing => drawLayer(l, paper, { font: () => undef
 const docOf = (...layers: Layer[]) => ({ ...newDoc('d', '', paper), layers });
 const placed = (l: Layer) => placeLayers(docOf(l), new Map([[l.id, draw(l)]]));
 const bag = (groups: readonly { strokes: readonly Stroke[] }[]): string[] => groups.flatMap((g) => g.strokes.map((s) => JSON.stringify(s))).sort();
-const lacGroups = (l: Layer): number => (new TextDecoder('latin1').decode(buildLac(planRoute(placed(l)))).match(/"penColor"|stroke-color|"color"/g) ?? []).length;
+/** Farben der Objekte in der `.lac`; das Archiv ist unverdichtet. */
+const lacColors = (l: Layer): string[] => [...new TextDecoder('latin1').decode(buildLac(planRoute(placed(l)))).matchAll(/"color":\s*"([\d ]+) 255"/g)].map((m) => m[1]!).sort();
 
 describe('Zwei Stifte auf einem Ansichtenblatt', () => {
   it('teilt dieselben Striche nur auf: nichts kommt dazu, nichts fehlt', () => {
@@ -76,7 +77,8 @@ describe('Zwei Stifte auf einem Ansichtenblatt', () => {
     const svg = toSvg(two);
     expect(svg).toContain(red.color);
     expect(svg).toContain(black.color);
-    expect(lacGroups(layer({ dimPen: red }))).toBeGreaterThanOrEqual(lacGroups(layer()));
+    expect(lacColors(layer())).toEqual(['36 39 43']);
+    expect(lacColors(layer({ dimPen: red }))).toEqual(['166 58 38', '36 39 43']);
     // Zwei Blätter in denselben zwei Stiften: weiterhin ein Wechsel.
     const [a, b] = [layer({ dimPen: blue }), layer({ id: 'n', dimPen: blue })];
     expect(toolSteps(planRoute(placeLayers(docOf(a, b), new Map([['m', draw(a)], ['n', draw(b)]]))))).toHaveLength(2);
@@ -85,7 +87,9 @@ describe('Zwei Stifte auf einem Ansichtenblatt', () => {
   it('eine andere Farbe und das Auge rechnen nicht neu, eine andere Breite schon', () => {
     const now = layerSignature(layer(), paper);
     expect(layerSignature(layer({ dimsHidden: true }), paper)).toBe(now);
+    // Auch der erste eigene Stift nicht, solange er so breit ist wie der der Zeichnung.
     const own = layerSignature(layer({ dimPen: blue }), paper);
+    expect(own).toBe(now);
     expect(layerSignature(layer({ dimPen: { ...red, width: 0.4 } }), paper)).toBe(own);
     expect(layerSignature(layer({ dimPen: red }), paper)).not.toBe(own);
     expect(layerSignature(layer({ pen: { ...black, width: 0.6 }, dimPen: blue }), paper)).not.toBe(own);

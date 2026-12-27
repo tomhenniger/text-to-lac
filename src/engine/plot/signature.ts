@@ -19,5 +19,5 @@ export function layerSignature(own: Layer, paper: Paper, offset?: Offset): strin
   const content = { ...layer, id: '', name: '', visible: true, locked: false, transform: null, process: null, pen: null, dimPen: undefined, dimsHidden: undefined };
   const inked = layer.lineWidth || layer.second ? [layer.process === 'draw', layer.pen.width, scale, layer.second?.kind === 'shadow' ? rotation : 0] : null;
   const sized = (layer.type === 'text' && layer.frame) || ('params' in layer && layer.params.matchPen) ? [layer.pen.width, scale] : null;
-  return JSON.stringify([content, inked, sized, layer.type === 'generator' ? [layer.pen.width, layer.dimPen?.width, layer.second && layer.dimsHidden] : 0, layer.type === 'text' && layer.onRuling ? rulingFor(layer, paper) : null, room]);
+  return JSON.stringify([content, inked, sized, layer.type === 'generator' ? [layer.pen.width, layer.dimPen?.width ?? layer.pen.width, layer.second && layer.dimsHidden] : 0, layer.type === 'text' && layer.onRuling ? rulingFor(layer, paper) : null, room]);
 }
