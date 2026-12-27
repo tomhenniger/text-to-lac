@@ -12,7 +12,7 @@ import type { Rgba } from '../../src/engine/imaging/raster.ts';
 import { type Camera, type Ink, photograph, SCANNER } from './synth.ts';
 import { UJI_FILE } from './textprobe/cases.ts';
 import { type Script, toHandFont, ujiScripts } from './textprobe/scripts.ts';
-import { HAND, writer } from './textprobe/writer.ts';
+import { HAND, writePage, writer } from './textprobe/writer.ts';
 
 const helpers = Promise.all(HELPER_FONTS.map((id) => loadBuiltinFont(id)!));
 export const complete = async (font: HandFont, without?: string): Promise<FontFace> => completeFace(faceOf(font), (await helpers).filter((f) => f.id !== without));
@@ -77,6 +77,22 @@ export function handLines(plan: ProofPlan, face: FontFace, truth: Partial<Truth>
     const layer = newTextLayer(texts[i] ?? '', hand, { size, seed: seed * 100 + i, slant: face.style.slantDeg + t.slantDeg, letterSpacing: (face.style.letterSpacing + t.spacing) / face.metrics.cap, wordSpacing: face.style.wordSpacing * t.words });
     for (const k of Object.keys(layer.variation) as (keyof typeof layer.variation)[]) layer.variation[k] *= t.live;
     return layoutText(layer, hand).strokes.map((s) => s.map(([x, y]): Point => [l.x0 + 1 + x, l.baseline + y - size - (x * t.rise) / 1000]));
+  });
+}
+
+/** Wie `handLines`, aber verbunden geschrieben: 8 von 10 Buchstabenpaaren ohne Absetzen, Punkte und Querstriche erst am Wortende. */
+export function joinedLines(plan: ProofPlan, face: FontFace, truth: Partial<Truth> = {}, seed = 1, texts: readonly string[] = plan.lines.map((l) => l.text), habit = 0.4): Stroke[][] {
+  const t = { ...SAME, ...truth };
+  const xh = face.metrics.xHeight;
+  const lean = Math.tan((face.style.slantDeg * Math.PI) / 180) + Math.tan((t.slantDeg * Math.PI) / 180);
+  const glyphs = new Map([...face.glyphs].map(([k, v]) => [k, v.map((g) => ({ advance: (g.advance * t.wide + face.style.letterSpacing + t.spacing) / xh, strokes: g.strokes.map((s) => s.map(([x, y]): Point => [(x * t.wide + y * lean) / xh, y / xh])) }))]));
+  const gap = (face.spaceWidth * t.wide * face.style.wordSpacing * t.words + face.style.letterSpacing + t.spacing) / xh;
+  const script: Script = { name: face.id, glyphs, space: (gap - 0.55) / 0.6 };
+  const xHeightMm = (plan.size * t.tall * xh) / face.metrics.cap;
+  return plan.lines.map((l, i) => {
+    if (!texts[i]) return [];
+    const page = writePage(texts[i], script, { ...HAND, connect: 0.8, habit, jitter: 0.7 * t.live, trouble: 0, xHeightMm }, seed * 100 + i, { widthMm: 1e4 });
+    return page.strokes.map((s) => s.points.map(([x, y]): Point => [l.x0 + x - 14, l.baseline + y - 20 - (x * t.rise) / 1000]));
   });
 }
 

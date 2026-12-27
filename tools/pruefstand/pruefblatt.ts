@@ -1,12 +1,12 @@
-/** Prüfstand des Prüfblatts: node tools/pruefstand/pruefblatt.ts [abstimmen] [werte|foto|zeilen] */
+/** Prüfstand des Prüfblatts: node tools/pruefstand/pruefblatt.ts [abstimmen] [verbunden] [werte|foto|zeilen] */
 import type { ChangeKind, LineStatus } from '../../src/engine/proof/review.ts';
 import { head, line, n, one, pool } from './pool.ts';
-import { CAMS, KINDS, LINE_CASES, PHOTO_CASES, type ProofOutcome, type Value, VALUE_CASES } from './pruefblatt-one.ts';
+import { CAMS, JOINED, KINDS, LINE_CASES, PHOTO_CASES, type ProofOutcome, type Value, VALUE_CASES } from './pruefblatt-one.ts';
 
 const tune = process.argv.includes('abstimmen');
 const parts: Record<string, [number, number]> = { werte: [0, VALUE_CASES], foto: [VALUE_CASES, PHOTO_CASES], zeilen: [VALUE_CASES + PHOTO_CASES, LINE_CASES] };
 const wanted = Object.keys(parts).filter((p) => process.argv.includes(p));
-const cases = (wanted.length ? wanted : Object.keys(parts)).flatMap((p) => Array.from({ length: parts[p]![1] }, (_, i) => parts[p]![0] + i));
+const cases = (wanted.length ? wanted : Object.keys(parts)).flatMap((p) => Array.from({ length: parts[p]![1] }, (_, i) => parts[p]![0] + i + (process.argv.includes('verbunden') ? JOINED : 0)));
 const done = (await pool(cases.map((i) => () => one<ProofOutcome | null>('pruefblatt-one.ts', tune ? -1 - i : i)), 9)).filter((x) => x !== null);
 
 const NAMES: Record<ChangeKind, [string, number]> = { slant: ['Neigung (Grad)', 1], size: ['Größe (mm)', 2], width: ['Weite (Faktor)', 3], spacing: ['Buchstabenabstand (Einheiten)', 0], words: ['Wortabstand (Faktor)', 2], rise: ['Zeilen steigen (mm auf 1 m)', 1] };

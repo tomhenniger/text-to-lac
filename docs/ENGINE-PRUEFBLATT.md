@@ -51,19 +51,30 @@ const rounds = pickGuesses(review.words, face, seed);     // Ratespiel; aus eine
 ## Wie es rechnet
 
 1. **Lesen** (`scan.ts`): Eckmarken, Kennung (auch bei gewölbtem Papier), dann die Wölbung an den bekannten Strichen des Druckers messen.
-   Deren Umgebung wird ausgeschnitten, was bleibt, ist die eigene Schrift. Unter Buchstaben bleibt die Schreiblinie stehen.
+   Deren Umgebung wird ausgeschnitten, was bleibt, ist die eigene Schrift. Von der Strichellinie
+   bleibt nur stehen, was sichtbar mehr Tinte trägt als ein unberührter Strich.
 2. **Beurteilen**: Die Zuordnung der Textprobe prüft je Zeile, ob dort der gedruckte Satz steht.
 3. **Messen** (`fit.ts`): Eine gemeinsame Verzerrung (Weite, Neigung, Höhe) legt alle Formen der Schrift auf das Geschriebene. Einzelne
    andere Formen zählen dabei kaum. Der Fehlerbereich entsteht aus zufällig neu gezogenen Zeichen.
 4. **Formen**: Was danach noch deutlich abweicht und sich in mehreren Belegen gleicht, wird als neue Form vorgeschlagen.
 5. **Ratespiel** (`guess.ts`): Wort mit 3 bis 9 Buchstaben, echt und erzeugt in gleicher Größe. Formen aus genau diesem Wort und
-   Ergänztes sind gesperrt, sonst zeigten beide Karten dieselbe Tinte. Reicht das Material nicht, kommen weniger Runden.
+   Ergänztes sind gesperrt, sonst zeigten beide Karten dieselbe Tinte. Reicht das Material nicht, kommen weniger Runden; im
+   Versuch waren es nach einem ausgefüllten Blatt immer 6. Es braucht echte Wörter aus einer Auswertung (`review.words`) oder
+   einer Textprobe (`realWords`), eine nur aus Einzelbuchstaben erfasste Schrift hat keine. „Ohne Drucken“ geht es also über
+   die Textprobe. Gespeichert werden die Wörter bisher nirgends.
 
 ## Schwächen
 
 - **Kein echtes Foto und keine echte Hand gemessen.** Alle Zahlen stammen von simulierten Aufnahmen. Vor dem Ausliefern ein
   gedrucktes Blatt ausfüllen und einlesen.
-- Verbundene Schrift: Ein verziertes Anfangswort kann die ganze Zeile als fremd erscheinen lassen (im Versuch 3 von 84).
-- Fremder Text wird selten für den Satz gehalten (im Versuch 2 von 180 Zeilen, beide bei derselben Hand).
+- Verbundene Schrift: Ein verziertes Anfangswort kann die ganze Zeile als fremd erscheinen lassen (im Versuch mit EMSAllure
+  3 von 84).
+- Fremder Text wird selten für den Satz gehalten (im Versuch 2 von 360 Zeilen).
+- `low` und `high` sind auf 95 % angelegt. Gemessen lag die Wahrheit auf Fotos bei Neigung und Größe in 99 % der Fälle darin, bei
+  Weite und Abständen in 92 bis 93 %, bei der Steigung in 86 %.
+- Wo Buchstaben die Strichellinie berühren, bleiben vereinzelt Zipfel bis 0,3 mm; ein Satzpunkt genau auf der Linie kann
+  verloren gehen.
+- Wie unruhig eine Grundlinie ist, wird nicht vorgeschlagen, nur ihre Steigung: Gemessen wurden 47 bis
+  66 statt 25 Einheiten.
 - Der Buchstabenabstand ist der unsicherste Wert, er teilt sich den Platz mit der Weite. Vorgeschlagen wird er erst ab gut 0,1 mm.
 - Schreibt die Hand über den gedruckten Satz, fehlt dort ein Stück. Über den Blattrand hinaus wird nichts gelesen.

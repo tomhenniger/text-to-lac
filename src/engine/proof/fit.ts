@@ -176,7 +176,12 @@ export function fitShape(samples: readonly Sample[], start: Shape): Fitted {
     if (round > 5 && moved < 2e-4) break;
   }
   const r = rngAt(samples.length, 77);
-  const groups = [...Map.groupBy(last.keys(), (i) => samples[i]!.char).values()].map((g) => g.map((i) => last[i]!));
+  const byChar = new Map<string, number[][]>();
+  last.forEach((sum, i) => {
+    const { char } = samples[i]!;
+    (byChar.get(char) ?? byChar.set(char, []).get(char)!).push(sum);
+  });
+  const groups = [...byChar.values()];
   const draws = Array.from({ length: 200 }, () => solve(groups.flatMap(() => groups[Math.floor(r() * groups.length)]!)) ?? shape);
   return { shape, letters: letters.map(({ form, x, y, off }) => ({ form, x, y, off })), draws };
 }

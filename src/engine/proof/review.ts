@@ -23,7 +23,7 @@ export interface ProofChange {
   kind: ChangeKind;
   from: number;
   to: number;
-  /** Bereich, in dem der Wert der Hand mit etwa 95 % Sicherheit liegt. */
+  /** Bereich, in dem der Wert der Hand liegt: auf 95 % angelegt, gemessen 86 bis 99 % je nach Wert. */
   low: number;
   high: number;
   /** Groß genug, um aufzufallen, und größer als die Unsicherheit. */

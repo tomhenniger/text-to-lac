@@ -53,7 +53,7 @@ export function scanProof(img: Rgba, plans: readonly ProofPlan[], { onProgress }
   const { mask } = inkMask(ink, noise, peak, SCALE);
   onProgress?.(0.8);
   const strokes = centerlines(ink, mask, { tolerance: 0.35, minLength: 0.3 * SCALE, keepDots: true }).map((t) => t.points);
-  const own = strokes.filter((s) => resample(s, 2).filter(([x, y]) => nearPrint(printed, x, y)).length < 0.85 * resample(s, 2).length);
+  const own = strokes.filter((s) => !isDash(s, near(plan.dashes)) && resample(s, 2).filter(([x, y]) => nearPrint(printed, x, y)).length < 0.85 * resample(s, 2).length);
   const lines = plan.lines.map((l): Stroke[] =>
     own
       .map((s) => s.map(([x, y]): Point => [x / SCALE + x0, y / SCALE + y0]))
@@ -174,24 +174,53 @@ function withoutDashes(ch: Channels, dashes: readonly Stroke[], pen: number): Ch
   }) as Channels;
 }
 
-/** Löscht die Strichellinie, lässt sie aber dort stehen, wo die eigene Schrift über sie läuft oder auf ihr liegt. */
+/**
+ * Löscht die Strichellinie, lässt sie aber dort stehen, wo die eigene Schrift über sie läuft oder auf ihr liegt. Wie viel
+ * Tinte ein bloßer Strich je Spalte hat, zeigen die Striche ohne Schrift; nur wo deutlich mehr steht, war die Hand.
+ */
 function clearDashes(ink: Field, dashes: readonly Stroke[], pen: number, level: number): void {
-  const { w, data } = ink;
+  const { w, h, data } = ink;
   const side = Math.round(0.2 * SCALE);
-  for (const s of dashes) {
-    const b = band(s, pen, ink);
-    const dark = (x: number, from: number, to: number): boolean => {
-      for (let y = Math.max(0, from); y <= Math.min(ink.h - 1, to); y++) if (data[y * w + x]! > level) return true;
-      return false;
-    };
-    let [from, to] = [Infinity, -Infinity];
-    for (let x = Math.max(0, b.x0 - side); x <= Math.min(w - 1, b.x1 + side); x++) {
-      const inside = x >= b.x0 && x <= b.x1;
-      if (inside ? dark(x, b.y0 - side, b.y0 - 1) || dark(x, b.y1 + 1, b.y1 + side) : dark(x, b.y0, b.y1)) {
-        from = Math.min(from, x);
-        to = Math.max(to, x);
-      }
+  const column = (x: number, from: number, to: number): { sum: number; mid: number } => {
+    let sum = 0;
+    let mid = 0;
+    for (let y = Math.max(0, from); y <= Math.min(h - 1, to); y++) {
+      const v = Math.max(0, data[y * w + x]!);
+      sum += v;
+      mid += v * y;
     }
-    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (x < from || x > to) data[y * w + x] = 0;
+    return { sum, mid: sum ? mid / sum : 0 };
+  };
+  const all = dashes.map((s) => {
+    const b = band(s, pen, ink);
+    const inner = Array.from({ length: b.x1 - b.x0 + 1 }, (_, i) => column(b.x0 + i, b.y0, b.y1));
+    const outer = inner.some((_, i) => column(b.x0 + i, b.y0 - side, b.y0 - 1).sum > level || column(b.x0 + i, b.y1 + 1, b.y1 + side).sum > level) || [1, 2, 3].some((d) => column(Math.max(0, b.x0 - d), b.y0, b.y1).sum > level || column(Math.min(w - 1, b.x1 + d), b.y0, b.y1).sum > level);
+    return { b, inner, alone: !outer };
+  });
+  const bare = all.filter((d) => d.alone);
+  const width = Math.max(0, ...all.map((d) => d.inner.length));
+  /** Übliche Tinte und Höhenlage je Spalte eines Strichs. */
+  const usual = Array.from({ length: width }, (_, i) => {
+    const seen = bare.flatMap((d) => d.inner[i] ?? []);
+    return { sum: quantile(seen.map((c) => c.sum), 0.6), mid: quantile(bare.flatMap((d) => (d.inner[i] ? [d.inner[i].mid - d.b.y0] : [])), 0.5) };
+  });
+  const full = quantile(usual.map((u) => u.sum), 0.7);
+  for (const { b, inner, alone } of all) {
+    const hand = inner.map((c, i) => !alone && c.sum > usual[i]!.sum + Math.max(level, 0.3 * full) ||
+      (!alone && bare.length > 4 && c.sum > 0.7 * full && usual[i]!.sum > 0.7 * full && Math.abs(c.mid - b.y0 - usual[i]!.mid) > 0.08 * SCALE));
+    // Kleine Lücken schließen: Ein Bogen, der genau auf dem Strich liegt, unterscheidet sich dort kaum von ihm.
+    let last = -1;
+    hand.forEach((on, i) => {
+      if (!on) return;
+      if (last >= 0 && i - last <= 0.3 * SCALE) hand.fill(true, last, i);
+      last = i;
+    });
+    hand.forEach((on, i) => {
+      if (!on) for (let y = b.y0; y <= b.y1; y++) data[y * w + b.x0 + i] = 0;
+    });
   }
 }
+
+/** Ein Strich, der ganz in einem Schreibstrich liegt, ist dessen Rest. */
+const isDash = (s: Stroke, dashes: readonly Stroke[]): boolean =>
+  dashes.some(([a, b]) => s.every(([x, y]) => x > a![0] - 0.3 * SCALE && x < b![0] + 0.3 * SCALE && Math.abs(y - a![1]) < 0.35 * SCALE));
