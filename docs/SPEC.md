@@ -88,7 +88,7 @@ Stufe verlassen kann. Ab dem Minimum ist die Schrift benutzbar.
 - *Einfach (rund 5 Minuten)*: dazu die übrigen Großbuchstaben, Ziffern und Zeichen, häufige Buchstaben ein zweites Mal.
 - Ergänztes ist in der Übersicht als solches erkennbar und verschwindet, sobald man das Zeichen selbst schreibt.
 - **Nur was ich brauche**: Aus einem schon getippten Text heraus erfasst man genau die Zeichen, die darin vorkommen und
-  noch fehlen („Alles Gute, Oma!“ sind 11).
+  noch fehlen („Alles Gute, Oma!“ sind 12).
 - Papier: eine einzige A4-Seite. Das Minimum steht in den oberen Reihen, darunter eine Linie „Bis hier reicht es, der Rest
   macht die Schrift lebendiger“. Leere Kästchen sind nie ein Fehler.
 - Der Gewinn ist sichtbar: Neben dem Schreiben steht ein Probetext, der mit jedem Kästchen besser wird, und der nächste
