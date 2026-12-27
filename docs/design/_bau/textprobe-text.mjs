@@ -1,0 +1,2 @@
+// Ein Ausschnitt der Textprobe: je Zeile, was vorgegeben ist und was geschrieben wurde (mit einem verschriebenen, durchgestrichenen Wort)
+export const ZEILEN = ['Gestern war ich mit Jakob auf dem Markt,', 'gleich hinter der alten Brücke. Wir haben', 'Äpfel, Quitten und zwei Gläser Honig gekauft.', 'Der Händler sprach schnell und lachte viel.', 'Auf dem Rückweg fing es an zu schneien,', 'und Yves zog sich die Mütze über die Ohren.'];

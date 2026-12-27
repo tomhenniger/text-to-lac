@@ -1,0 +1,45 @@
+import { defineTexts } from '../../i18n/index.ts';
+
+export const texts = defineTexts({
+  snap: { de: 'Einrasten', en: 'Snap' },
+  guides: { de: 'Hilfslinien', en: 'Guides' },
+  alignGroup: { de: 'Am Blatt ausrichten', en: 'Align to sheet' },
+  layers: { de: 'Ebenen', en: 'Layers' },
+  noLayers: { de: 'Noch ist das Blatt leer. Zieh ein Bild herein oder öffne eine Datei.', en: 'The sheet is still empty. Drop an image here or open a file.' },
+  open: { de: 'Datei öffnen', en: 'Open file' },
+  show: { de: 'Einblenden', en: 'Show' },
+  hide: { de: 'Ausblenden', en: 'Hide' },
+  lock: { de: 'Sperren', en: 'Lock' },
+  unlock: { de: 'Entsperren', en: 'Unlock' },
+  layerName: { de: 'Name der Ebene', en: 'Layer name' },
+  busy: { de: 'wird gezeichnet', en: 'drawing' },
+  retry: { de: 'Noch einmal zeichnen', en: 'Draw again' },
+  add: { de: 'Bild oder SVG einfügen', en: 'Place image or SVG' },
+  duplicate: { de: 'Duplizieren', en: 'Duplicate' },
+  remove: { de: 'Löschen', en: 'Delete' },
+  nothing: { de: 'Wähle eine Ebene aus, um ihre Maße zu ändern.', en: 'Select a layer to change its measurements.' },
+  several: { de: (n: number) => `${n} Ebenen ausgewählt`, en: (n: number) => `${n} layers selected` },
+  x: { de: 'X', en: 'X' },
+  y: { de: 'Y', en: 'Y' },
+  width: { de: 'Breite', en: 'Width' },
+  widthShort: { de: 'B', en: 'W' },
+  height: { de: 'Höhe', en: 'Height' },
+  heightShort: { de: 'H', en: 'H' },
+  angle: { de: 'Winkel', en: 'Angle' },
+  size: { de: 'Größe', en: 'Size' },
+  noPens: { de: 'Hier stehen die Stifte, sobald etwas auf dem Blatt ist.', en: 'Pens appear here once something is on the sheet.' },
+  pen: { de: 'Stift', en: 'Pen' },
+  history: { de: 'Verlauf', en: 'History' },
+  opened: { de: 'Geöffnet', en: 'Opened' },
+});
+
+/** Namen der Tinten aus theme.css. */
+export const inkTexts = defineTexts({
+  '#23408f': { de: 'Blau', en: 'Blue' },
+  '#24272b': { de: 'Schwarz', en: 'Black' },
+  '#a63a26': { de: 'Rot', en: 'Red' },
+  '#2c6a4a': { de: 'Grün', en: 'Green' },
+  '#1a6d7f': { de: 'Türkis', en: 'Teal' },
+  '#93600f': { de: 'Ocker', en: 'Ochre' },
+  '#b03d66': { de: 'Rosa', en: 'Pink' },
+});

@@ -1,0 +1,27 @@
+import { defineTexts } from '../../i18n/index.ts';
+
+export const texts = defineTexts({
+  question: { de: 'Was möchtest du aufs Papier bringen?', en: 'What would you like to put on paper?' },
+  write: { de: 'Text schreiben', en: 'Write text' },
+  writeText: { de: 'Tippen, Schrift wählen, ausgeben. Auch in deiner eigenen Handschrift.', en: 'Type, pick a style, export. Your own handwriting works too.' },
+  writeArt: { de: 'Alles Gute zum Geburtstag, lieber Onkel Karl!', en: 'Happy Birthday, dear Uncle Karl!' },
+  trace: { de: 'Zeichnung nachzeichnen', en: 'Trace a drawing' },
+  traceText: { de: 'Aus einem Foto werden Linien, die der Stift nachfährt.', en: 'A photo becomes lines the pen can follow.' },
+  traceArt: { de: 'Links das Foto einer Zeichnung, rechts die Linien daraus', en: 'Photo of a drawing on the left, the traced lines on the right' },
+  capture: { de: 'Handschrift erfassen', en: 'Capture your handwriting' },
+  captureText: { de: 'Zwei Minuten schreiben, danach schreibt der Stift wie du.', en: 'Write for two minutes, then the pen writes like you.' },
+  captureArt: { de: 'Übungskästchen mit den Buchstaben a bis g', en: 'Practice boxes with the letters a to g' },
+  recent: { de: 'Weiterarbeiten', en: 'Recent' },
+  generators: { de: 'Generatoren', en: 'Generators' },
+  open: { de: 'Datei öffnen', en: 'Open file' },
+  yourText: { de: 'Dein Text', en: 'Your text' },
+  font: { de: 'Schrift', en: 'Style' },
+  own: { de: 'selbst erfasst', en: 'captured' },
+  size: { de: 'Größe', en: 'Size' },
+  small: { de: 'klein', en: 'small' },
+  large: { de: 'groß', en: 'large' },
+  paper: { de: 'Papier', en: 'Paper' },
+  export: { de: 'Für Bambu Suite ausgeben', en: 'Export for Bambu Suite' },
+  noText: { de: 'In diesem Projekt gibt es noch keinen Text.', en: 'This project has no text yet.' },
+  addText: { de: 'Text hinzufügen', en: 'Add text' },
+});

@@ -1,0 +1,53 @@
+import { create } from 'zustand';
+import { useEditor } from '../store/editor.ts';
+import { type Mode, setSettings, settings } from '../store/settings.ts';
+import type { View } from './feature.ts';
+import { VIEWS } from './features.ts';
+
+/** Adresse der Anwendung: `/app/?ansicht=<id>&…`. Ohne `ansicht` zeigt Einfach den Start und Pro das Blatt. */
+interface Route {
+  view: string;
+  params: Readonly<Record<string, string>>;
+}
+const read = (): Route => {
+  const all = Object.fromEntries(new URLSearchParams(typeof location === 'undefined' ? '' : location.search));
+  const { ansicht: view = '', ...params } = all;
+  return { view, params };
+};
+export const useRoute = create<Route>(read);
+
+if (typeof window !== 'undefined') addEventListener('popstate', () => useRoute.setState(read(), true));
+
+/** Wechselt die Ansicht. `replace` hinterlässt keinen Schritt für „Zurück“. */
+export function go(view: string, params: Record<string, string> = {}, replace = false): void {
+  const query = new URLSearchParams({ ...(view && { ansicht: view }), ...params }).toString();
+  const now = useRoute.getState();
+  if (now.view === view && new URLSearchParams(now.params).toString() === new URLSearchParams(params).toString()) return;
+  history[replace ? 'replaceState' : 'pushState']({ here: true }, '', query ? `?${query}` : location.pathname);
+  useRoute.setState({ view, params }, true);
+}
+/** Zurück dorthin, wo man herkam; beim direkten Aufruf an den Anfang. */
+export function back(): void {
+  if ((history.state as { here?: boolean } | null)?.here) history.back();
+  else go('', {}, true);
+}
+
+export const PRO = 'pro';
+/** Die Ansicht, die gezeigt wird, oder `PRO` für das Arbeitsfenster. */
+export function resolve(view: string, mode: Mode, views: readonly View[] = VIEWS): View | typeof PRO {
+  const fits = (v: View): boolean => v.id === view && (v.mode ?? mode) === mode;
+  return views.find(fits) ?? (mode === 'pro' ? PRO : views.find((v) => v.id === '')!);
+}
+
+/** Umschalten verliert nichts: Eine Ansicht, die es drüben nicht gibt, wird zum Blatt mit demselben Dokument. */
+export function setMode(mode: Mode): void {
+  if (settings.getState().mode === mode) return;
+  const { view } = useRoute.getState();
+  const stays = view !== '' && VIEWS.some((v) => v.id === view && (v.mode ?? mode) === mode);
+  setSettings({ mode });
+  if (stays) return;
+  go(mode === 'simple' && useEditor.getState().doc.layers.length ? 'text' : '', {}, true);
+}
+
+/** Zum Blatt mit dem offenen Dokument, in beiden Modi. */
+export const showSheet = (): void => go(settings.getState().mode === 'pro' ? '' : 'text');

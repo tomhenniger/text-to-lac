@@ -12,6 +12,8 @@ import { addPen, copyInk, dropPen, pasteInk, pickInk, replaceEverywhere, setPen 
 import { activePrinter, choosePrinter, dropPrinter, loadPrinters, printerOffset, putPrinter, usePrinters } from '../../src/store/printers.ts';
 import { check, document } from '../../src/store/schema.ts';
 
+const x = { de: 'x', en: 'x' };
+
 const face = (await loadBuiltinFont('EMSReadability'))!;
 const black: Pen = { color: '#000000', width: 0.5 };
 const red: Pen = { color: '#f54336', width: 1, kind: 'marker', speed: 100 };
@@ -33,13 +35,13 @@ describe('Übertragen ist ein Schritt im Verlauf', () => {
   beforeEach(() => openDoc(doc(`d${n++}`)));
 
   it.each<[string, () => void]>([
-    ['einfügen auf mehrere', () => (copyInk('a'), pasteInk(['b', 'c'], 'x'))],
-    ['Pipette', () => pickInk('a', ['b'], 'x')],
-    ['auf alle Ebenen', () => pickInk('a', null, 'x')],
-    ['Stift setzen', () => setPen(null, own, 'x')],
-    ['überall ersetzen', () => replaceEverywhere(own, black, 'x')],
-    ['eigener Stift dazu', () => addPen({ ...own, name: 'Zweiter' }, 'x')],
-    ['eigener Stift weg', () => dropPen(own, 'x')],
+    ['einfügen auf mehrere', () => (copyInk('a'), pasteInk(['b', 'c'], x))],
+    ['Pipette', () => pickInk('a', ['b'], x)],
+    ['auf alle Ebenen', () => pickInk('a', null, x)],
+    ['Stift setzen', () => setPen(null, own, x)],
+    ['überall ersetzen', () => replaceEverywhere(own, black, x)],
+    ['eigener Stift dazu', () => addPen({ ...own, name: 'Zweiter' }, x)],
+    ['eigener Stift weg', () => dropPen(own, x)],
   ])('%s', (_, run) => {
     const before = now();
     run();
@@ -51,7 +53,7 @@ describe('Übertragen ist ein Schritt im Verlauf', () => {
   });
   it('überträgt Stift, Stärke, Zweitstrich und Automatik, aber keine Textstellen', () => {
     copyInk('a');
-    pasteInk(['b'], 'x');
+    pasteInk(['b'], x);
     expect(get('b')).toMatchObject({ pen: red, lineWidth: 1.8, second: full.second, pens: { marks: [], auto: full.pens!.auto } });
     expect(get('c')).toEqual(layer('c'));
   });

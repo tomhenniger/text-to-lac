@@ -1,0 +1,162 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--color-flaeche);color:var(--color-schrift);font:400 var(--text-sm)/var(--lh-sm) "Source Sans 3",ui-sans-serif,system-ui,sans-serif;font-feature-settings:"kern","liga";-webkit-font-smoothing:antialiased;hyphens:manual}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:disabled{cursor:default}
+svg{display:block;flex:none}
+.sym{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.t{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.zahl{font-variant-numeric:tabular-nums}
+.leise{color:var(--color-leise)}.stark{font-weight:600}
+.kurz{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.nur-vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:focus-visible{outline:2px solid var(--color-akzent-text);outline-offset:1px}
+a{color:var(--color-akzent-text);text-underline-offset:3px;text-decoration-thickness:1px}
+
+/* Knopf */
+.k{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--radius-md);white-space:nowrap;font-weight:500;transition:background-color var(--dauer-kurz) var(--ease-ruhig),color var(--dauer-kurz) var(--ease-ruhig)}
+.k:hover,.k.ist-schwebe{background:var(--color-schwebe)}.k:active,.k.ist-gedrueckt{background:var(--color-gedrueckt)}
+.k.rand{box-shadow:inset 0 0 0 1px var(--color-linie-stark)}
+.k.haupt{background:var(--color-akzent);color:var(--color-auf-akzent);font-weight:600}
+.k.haupt:hover,.k.haupt.ist-schwebe{background:var(--color-akzent-hoch)}.k.haupt:active,.k.haupt.ist-gedrueckt{background:var(--color-akzent-tief)}
+.k.gefahr{color:var(--color-fehler)}
+.k:disabled,.k.haupt:disabled{background:var(--color-schwebe);color:var(--color-aus);box-shadow:none}
+.k.ohne:disabled,.k.rand:disabled{background:none}.k.rand:disabled{box-shadow:inset 0 0 0 1px var(--color-linie)}
+.k.nur{width:26px;padding:0}
+.k.gross{height:44px;padding:0 18px;font-size:var(--text-base);gap:8px}
+.k.gross.nur{width:44px;padding:0}
+.k.mittel{height:36px;padding:0 14px;font-size:var(--text-base)}.k.mittel.nur{width:36px;padding:0}
+.k.an{background:var(--color-gedrueckt)}
+.ist-fokus{outline:2px solid var(--color-akzent-text);outline-offset:1px}
+.voll{width:100%}
+
+/* Feld */
+.f{display:flex;align-items:center;height:26px;border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie);padding:0 8px;gap:6px;min-width:0}
+.f:hover,.f.ist-schwebe{box-shadow:inset 0 0 0 1px var(--color-linie-stark)}
+.f:focus-within,.f.ist-aktiv{box-shadow:inset 0 0 0 1px var(--color-akzent-text)}
+.f.ist-fehler{box-shadow:inset 0 0 0 1px var(--color-fehler)}
+.f.ist-aus{background:none;color:var(--color-aus);box-shadow:inset 0 0 0 1px var(--color-linie)}.f.ist-aus .leise{color:inherit}
+.f>.name{color:var(--color-leise);flex:none}
+.f>.wert{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.f>.sym:last-child{color:var(--color-leise);margin-right:-2px}
+.f>.links{margin-left:0}
+.f.gross{height:44px;padding:0 12px;font-size:var(--text-base);gap:10px;box-shadow:inset 0 0 0 1px var(--color-linie-stark)}
+
+/* Reglerfeld (Pro): die ganze Zeile ist die Schiene */
+.r{position:relative;display:flex;align-items:center;height:26px;border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie);padding:0 8px;overflow:hidden;cursor:ew-resize;touch-action:none}
+.r>i{position:absolute;inset:1px auto 1px 1px;width:calc((100% - 2px)*var(--p));background:var(--color-fuellung);border-right:2px solid var(--color-leise);border-radius:3px 0 0 3px}
+.r>span{position:relative}.r>.name{color:var(--color-leise)}.r>.wert{margin-left:auto;font-variant-numeric:tabular-nums}
+.r.ohne-griff>i{border-right-color:transparent}
+.r:hover>i,.r.ist-schwebe>i{border-right-color:var(--color-schrift)}
+.r.ist-zieht{box-shadow:inset 0 0 0 1px var(--color-akzent-text)}.r.ist-zieht>i{border-right-color:var(--color-akzent-text)}
+.r.ist-aus{color:var(--color-aus);background:none}.r.ist-aus>i{background:var(--color-schwebe);border-color:transparent}.r.ist-aus>.name{color:inherit}
+
+/* Schieberegler (Einfach): Beschriftung oben, Worte an den Enden */
+.s{display:grid;grid-template-columns:1fr auto;row-gap:4px;font-size:var(--text-base);line-height:var(--lh-base)}
+.s>.wert{font-variant-numeric:tabular-nums;color:var(--color-leise)}
+.s>.bahn{grid-column:1/-1;position:relative;height:28px;cursor:pointer;touch-action:none}
+.s>.bahn::before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;border-radius:var(--radius-sm);background:var(--color-linie-stark);opacity:.55}
+.s>.bahn>i{position:absolute;left:0;top:12px;height:4px;width:calc(100%*var(--p));border-radius:var(--radius-sm);background:var(--color-schrift)}
+.s>.bahn>b{position:absolute;top:4px;left:calc((100% - 14px)*var(--p));width:14px;height:20px;border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1.5px var(--color-schrift)}
+.s>.bahn:hover>b{background:var(--color-schwebe)}
+.s>.enden{grid-column:1/-1;display:flex;justify-content:space-between;font-size:var(--text-sm);line-height:var(--lh-sm);color:var(--color-leise);margin-top:-4px}
+
+/* Umschalter */
+.u{display:inline-flex;border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie);padding:2px;gap:2px}
+.u>button{height:22px;padding:0 10px;border-radius:3px;color:var(--color-leise);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.u>button.nur{width:26px;padding:0}
+.u>button:hover{color:var(--color-schrift)}.u>button[aria-pressed=true]{background:var(--color-gedrueckt);color:var(--color-schrift)}
+.u.gross{padding:3px}.u.gross>button{height:38px;padding:0 14px;font-size:var(--text-base)}
+.u.voll{display:flex}.u.voll>button{flex:1}
+
+/* Schalter, Auswahlpunkt, Häkchen */
+.sch{display:flex;align-items:center;justify-content:space-between;height:26px;width:100%;gap:12px}
+.sch>i{position:relative;width:28px;height:16px;border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--color-linie-stark);background:var(--color-feld);flex:none;transition:background-color var(--dauer-kurz) var(--ease-ruhig)}
+.sch>i::after{content:"";position:absolute;left:3px;top:3px;width:10px;height:10px;border-radius:var(--radius-sm);background:var(--color-leise);transition:transform var(--dauer-kurz) var(--ease-ruhig)}
+.sch[aria-checked=true]>i{background:var(--color-schrift);box-shadow:none}.sch[aria-checked=true]>i::after{transform:translateX(12px);background:var(--color-flaeche)}
+.sch:disabled{color:var(--color-aus)}.sch:disabled>i{background:none;box-shadow:inset 0 0 0 1px var(--color-linie)}.sch:disabled>i::after{background:var(--color-aus)}
+.punkt{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--color-linie-stark);background:var(--color-feld);flex:none;position:relative}
+[aria-checked=true]>.punkt,.punkt.an{background:var(--color-akzent);box-shadow:none}
+[aria-checked=true]>.punkt::after,.punkt.an::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--color-auf-akzent)}
+.kasten{width:16px;height:16px;border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--color-linie-stark);background:var(--color-feld);display:grid;place-items:center;flex:none;color:transparent}
+[aria-checked=true]>.kasten{background:var(--color-akzent);box-shadow:none;color:var(--color-auf-akzent)}
+
+kbd{font:inherit;font-size:var(--text-xs);color:var(--color-leise);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.balken{height:4px;border-radius:var(--radius-sm);background:var(--color-fuellung);overflow:hidden}
+.balken>i{display:block;height:100%;width:calc(100%*var(--p));background:var(--color-akzent)}
+.tusche{width:12px;height:12px;border-radius:var(--radius-sm);background:var(--f);box-shadow:0 0 0 1px var(--color-papier),0 0 0 2px var(--color-linie-stark);flex:none;margin:2px}
+.hinweis{display:flex;gap:10px;padding:10px 12px;border-radius:var(--radius-lg);background:var(--color-fehler-sanft)}
+.hinweis>.sym{color:var(--color-fehler);margin-top:1px}
+
+/* Menü */
+.menue{background:var(--color-flaeche-hoch);border-radius:var(--radius-lg);box-shadow:var(--shadow-menue);padding:4px;min-width:248px}
+.menue>button,.menue>.zeile{display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 10px 0 8px;border-radius:3px;white-space:nowrap}
+.menue>button>.h{width:14px;flex:none}.menue kbd{margin-left:auto;padding-left:28px}
+.menue>button:hover,.menue>button.ist-schwebe{background:var(--color-akzent);color:var(--color-auf-akzent)}.menue>button:hover *,.menue>button.ist-schwebe *{color:inherit}
+.menue>button:disabled{color:var(--color-aus);background:none}.menue>button:disabled kbd{color:inherit}
+.menue>hr{border:0;height:1px;background:var(--color-linie);margin:4px 8px}
+
+/* Kopf im einfachen Modus */
+.kopf{display:flex;align-items:center;gap:16px;height:var(--mass-kopf-einfach);padding:0 20px;background:var(--color-flaeche);border-bottom:1px solid var(--color-linie);font-size:var(--text-base)}
+.schritte{display:flex;align-items:center;gap:8px;font-size:var(--text-base)}
+.schritte li{display:flex;align-items:center;gap:8px;color:var(--color-leise)}
+.schritte li+li::before{content:"";width:24px;height:1px;background:var(--color-linie-stark)}
+.schritte li[aria-current]{color:var(--color-schrift);font-weight:600}
+.schritte .nr{font-variant-numeric:tabular-nums}
+.schritte li.fertig .sym{color:var(--color-akzent-text)}
+.blatt{background:var(--color-papier);box-shadow:var(--shadow-blatt)}
+/* Einfacher Modus: gleiche Bausteine, andere Tonstufen, Papier als Material */
+body.einfach{--color-flaeche:var(--color-flaeche-einfach);--color-tisch:var(--color-tisch-einfach);--shadow-blatt:var(--shadow-bogen)}
+.einfach .blatt,.einfach .papier{background:var(--color-papier) var(--korn)}
+/* Auswahl im einfachen Modus: heller Grund, grüner Ring, keine grüne Fläche */
+.ausw{display:grid;gap:2px}
+.ausw>button{display:grid;align-items:center;width:100%;border-radius:var(--radius-md);position:relative;transition:background-color var(--dauer-kurz) var(--ease-ruhig)}
+.ausw>button:hover{background:var(--color-schwebe)}
+.ausw>button[aria-checked=true]{background:var(--color-feld);box-shadow:inset 0 0 0 1.5px var(--color-akzent-text)}
+
+/* Druck antwortet sofort */
+.k:active:not(:disabled),.wl>button:active,.ausw>button:active{transform:scale(.975)}.k,.wl>button{transition:background-color var(--dauer-kurz) var(--ease-ruhig),color var(--dauer-kurz) var(--ease-ruhig),transform var(--dauer-druck) var(--ease-ruhig)}
+/* Weniger Bewegung: Wege werden Überblendungen, nichts fehlt */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity,background-color,color,box-shadow!important;transition-duration:var(--dauer-kurz)!important}.k:active,.wl>button:active,.ausw>button:active{transform:none!important}}
+
+@media (pointer:coarse){.k,.f,.r,.sch,.menue>button,.u>button{min-height:44px}.k.nur,.mb .m>button,.u>button{min-width:44px}.u{padding:0!important}.s>.bahn{height:44px;margin:-8px 0}}
+
+/* Seitenspalte im einfachen Modus */
+.arbeit{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr)/minmax(0,1fr) 368px;height:100%;overflow:hidden}
+.arbeit>.kopf{grid-area:k}.arbeit>.buehne{grid-area:v;background:var(--color-tisch);position:relative;min-width:0;min-height:0}
+.spalte{grid-area:s;border-left:1px solid var(--color-linie);display:flex;flex-direction:column;min-height:0;background:var(--color-flaeche)}
+.spalte>.inn{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:22px 24px 16px;display:flex;flex-direction:column;gap:20px}
+.spalte>.fuss2{border-top:1px solid var(--color-linie);padding:16px 24px 20px;display:grid;gap:10px}
+.spalte h1{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;text-wrap:balance}.spalte p{text-wrap:pretty}
+.gt{display:block;font-weight:500;margin-bottom:8px}
+.klein{font-size:var(--text-sm);line-height:var(--lh-sm)}
+.leiste-unten{position:absolute;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}.leiste-unten>*{pointer-events:auto}
+.zoomer{display:flex;background:var(--color-flaeche);border-radius:var(--radius-md);padding:2px;align-items:center;box-shadow:0 0 0 1px var(--color-linie)}.zoomer .k{height:36px;width:36px}.zoomer span{width:52px;text-align:center}
+.linie-o{border-top:1px solid var(--color-linie);padding-top:18px}
+/* Textfeld: Der Rand sitzt außen, der Text scrollt innen in ganzen Zeilen */
+.trahmen{border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);padding:10px 0}.trahmen:focus-within{box-shadow:inset 0 0 0 2px var(--color-akzent-text)}
+/* Schmal: Vorschau oben, Einstellungen darunter, Hauptknopf bleibt stehen */
+.zurueck-zeile{display:flex;align-items:center;gap:2px;margin:-8px 0 -6px -12px}
+@media (max-width:1000px){
+body.arbeit{height:auto;min-height:100%;overflow:visible;grid-template:"k" auto "v" auto "s" 1fr/minmax(0,1fr)}
+.arbeit>.buehne{height:620px}.spalte{border-left:0;border-top:1px solid var(--color-linie)}
+.spalte>.inn{overflow:visible;padding:24px 32px 28px}.spalte>.fuss2{position:sticky;bottom:0;background:var(--color-flaeche);z-index:3;padding:14px 32px 18px}
+}
+@media (max-width:640px){
+.kopf{gap:8px;padding:0 12px}.kopf .marke-z,.kopf .modus-z{display:none}
+.arbeit>.buehne{height:336px;overflow:hidden}.spalte>.inn{padding:22px 20px 26px}.spalte>.fuss2{padding:12px 20px 16px}
+.leiste-unten{left:0;right:0;bottom:0;padding:8px 12px;background:var(--color-flaeche);border-top:1px solid var(--color-linie)}.leiste-unten .zoomer{display:none}
+}
+/* Neun Felder */
+.neun{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);background:var(--color-papier) var(--korn);box-shadow:0 0 0 1px var(--color-linie-stark);width:100%}
+.neun>button{display:grid;gap:4px;padding:9px 10px;position:relative;color:#9aa39e}.neun>button:nth-child(3n+2),.neun>button:nth-child(3n){border-left:1px dashed #d5dad7}.neun>button:nth-child(n+4){border-top:1px dashed #d5dad7}
+.neun i{display:block;width:26px;height:2px;border-radius:1px;background:currentColor}.neun i:last-child{width:17px}
+.neun>button:hover{color:#4f5955;background:rgb(20 30 25/.05)}.neun>button[aria-checked=true]{color:var(--color-tinte-blau);box-shadow:inset 0 0 0 2px #006b29}
+/* Auflagen auf dem Blatt */
+.au{fill:none;stroke:var(--color-akzent);vector-effect:non-scaling-stroke;stroke-width:1.5}.au-g{fill:var(--color-papier);stroke:var(--color-akzent);vector-effect:non-scaling-stroke;stroke-width:1.5}
+.ls{stroke:var(--color-papier-linie);fill:none}.feld-r{fill:none;stroke:#7d8b93;stroke-width:.3;stroke-dasharray:1.6 1.2}
+.schweb{position:absolute;display:flex;align-items:center;background:var(--color-flaeche-hoch);border-radius:var(--radius-lg);box-shadow:var(--shadow-menue);padding:3px;gap:2px;white-space:nowrap}.schweb .k{height:36px}.schweb .k.nur{width:36px}
+.stand{display:none}
+@media (pointer:coarse){.schweb .k{min-height:44px}}

@@ -34,15 +34,16 @@ import { newDoc, newPaper, PAPERS } from './engine/papers.ts';
 import { newId } from './store/ids.ts';
 
 const { doc, selection, past, future, saving, saveError } = useEditor.getState();   // in React: useEditor((s) => s.doc)
-edit('Papier', (d) => ({ ...d, paper: { ...d.paper, ruling: 'lined' } }));
-editLayer(selection[0]!, 'Größe', (l) => (l.type === 'text' ? { ...l, size: 12 } : l), 'size');
+const label = { de: 'Papier geändert', en: 'Changed paper' };              // steht im Verlauf, in beiden Sprachen
+edit(label, (d) => ({ ...d, paper: { ...d.paper, ruling: 'lined' } }));
+editLayer(selection[0]!, { de: 'Größe geändert', en: 'Changed size' }, (l) => (l.type === 'text' ? { ...l, size: 12 } : l), 'size');
 undo(); redo(); select([]);
 await openDoc(newDoc(newId(), 'Karte', newPaper(PAPERS[0]!.id)));   // speichert das bisherige vorher
 await flush();
 ```
 
 `edit` ist der einzige Weg, das Dokument zu ändern. Gleiches `merge` (viertes Argument) kurz hintereinander wird
-ein Schritt im Verlauf. Gespeichert wird von selbst; `saving` und `saveError` gehören in die Statusleiste.
+ein Schritt im Verlauf; zwischen `holdStep(true)` und `holdStep(false)` auch nach einer Pause. Gespeichert wird von selbst; `saving` und `saveError` gehören in die Statusleiste.
 
 ## Bibliothek und Dateien
 
@@ -151,16 +152,17 @@ import { markPen, changeText, charIndex, wordAt } from './engine/text/marks.ts';
 import { addPen, copyInk, pasteInk, pickInk, replaceEverywhere, setPen, useInk } from './store/pens.ts';
 
 const marker = penFrom(PEN_PRESETS.find((p) => p.id === 'Marker 1.0mm')!, '#F54336');   // Vorlage der Suite
+const label: Label = { de: 'Stift', en: 'Pen' };     // Name des Schritts im Verlauf
 const mine: Pen = { color: '#123456', width: 0.8, name: 'Lieblingsstift' };             // eigener Stift
-addPen(mine, 'Stift angelegt');                      // im Projekt; Auswahl = PEN_PRESETS + doc.pens
-setPen(selection, marker, 'Stift');                  // null statt der Liste = alle Ebenen
-copyInk(a); pasteInk([b, c], 'Stift eingefügt');     // samt Strichstärke, Zweitstrich und Automatik
-pickInk(a, [b], 'Pipette');                          // null = auf alle
-replaceEverywhere(marker, mine, 'Überall ersetzt');  // Ebenen, Textstellen, Automatik, Zweitstriche
-editLayer(b, 'Strich', (l) => ({ ...l, lineWidth: 1.6, second: { kind: 'shadow', pen: mine, dx: 0.8, dy: 0.6, distance: 0 } }));
+addPen(mine, label);                                 // im Projekt; Auswahl = PEN_PRESETS + doc.pens
+setPen(selection, marker, label);                    // null statt der Liste = alle Ebenen
+copyInk(a); pasteInk([b, c], label);                 // samt Strichstärke, Zweitstrich und Automatik
+pickInk(a, [b], label);                              // null = auf alle
+replaceEverywhere(marker, mine, label);              // Ebenen, Textstellen, Automatik, Zweitstriche
+editLayer(b, label, (l) => ({ ...l, lineWidth: 1.6, second: { kind: 'shadow', pen: mine, dx: 0.8, dy: 0.6, distance: 0 } }));
 ```
 
-Jeder Aufruf ist ein Schritt im Verlauf; seinen Namen gibt die Oberfläche aus dem Wörterbuch mit. Gesperrte Ebenen
+Jeder Aufruf ist ein Schritt im Verlauf; seinen Namen gibt die Oberfläche in beiden Sprachen mit. Gesperrte Ebenen
 bleiben, wie sie sind. `lineWidth`, `dx`, `dy` und `distance` sind mm auf dem Papier, egal wie groß die Ebene ist. „Überall
 ersetzen“ trifft keine einzeln eingefärbten Pfade und keine Foto-Paletten; die tragen nur eine Farbe, keinen Stift.
 
@@ -293,7 +295,7 @@ if (r.ask.length) r = await tasks.run('plate', { imageId, corners, turn });   //
 const sheet = r.sheets[0]!;                         // größtes zuerst; SHEET_DOUBTS[…] für sheet.doubts anzeigen
 const png = await tasks.run('plateImage', { imageId, lens: r.lens! });
 const underId = await addImage(new File([png], 'platte.png'));
-edit('Foto der Platte', (d) => {
+edit({ de: 'Foto der Platte', en: 'Plate photo' }, (d) => {
   const paper = paperFrom(sheet, d.paper);          // Größe, Lage, Drehung und Liniatur des Blatts
   return { ...d, paper, underlay: plateUnderlay(underId, paper) };
 });
