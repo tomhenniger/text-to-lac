@@ -10,6 +10,7 @@ import type { PlateReading, PlateSheet, Turn } from '../engine/plate/index.ts';
 import type { ScannedPage } from '../engine/scan/index.ts';
 import type { SamplePage } from '../engine/scan/sample.ts';
 import type { SampleRequest } from '../engine/template/pdf.ts';
+import type { Proof, ProofRequest } from '../engine/font/proof.ts';
 import type { SheetRequest } from '../engine/template/sheet.ts';
 import type { Quad } from '../engine/trace/sheet.ts';
 import type { Layer, Paper } from '../engine/types.ts';
@@ -20,6 +21,8 @@ export interface Jobs {
   draw: [{ layer: Layer; paper: Paper; preview?: boolean }, LayerDrawing];
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
+  /** Probetext in einer Schrift, wie sie gerade ist, auch ungespeichert; sagt, was ergänzt ist. */
+  proof: [ProofRequest, Proof];
   detectSheet: [{ imageId: string }, Quad | null];
   /** Foto der Platte lesen; `corners` und `turn` sind die Antworten auf `PlateReading.ask`. */
   plate: [{ imageId: string; corners?: Quad; turn?: Turn }, PlateReading];
@@ -51,7 +54,7 @@ export interface Jobs {
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, proof: 20, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

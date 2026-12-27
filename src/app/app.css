@@ -26,6 +26,16 @@
 .ui-simple > header > .ui-mid { position: absolute; left: 50%; transform: translateX(-50%); max-width: 40%; display: flex; min-width: 0; }
 .ui-simple > header > .ui-end { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .ui-simple > header > .ui-back { margin-left: -10px; }
+.ui-wizard { grid-template: "k" auto "v" minmax(0, 1fr) "f" auto / minmax(0, 1fr); }
+.ui-simple.ui-wizard > .ui-page { grid-area: v; background: var(--color-flaeche); min-height: 0; isolation: isolate; }
+.ui-wizard > footer { grid-area: f; display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 20px; background: var(--color-flaeche); border-top: 1px solid var(--color-linie); }
+.ui-wizard > footer > .ui-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .ui-wizard > header > .ui-mid { position: static; transform: none; max-width: none; }
+  .ui-wizard .ui-steps li:not([aria-current]) { display: none; }
+  .ui-wizard .ui-steps li::before { content: none !important; }
+  .ui-wizard > footer { flex-wrap: wrap; padding: 10px 16px 14px; }
+}
 .ui-rule { width: 1px; height: 24px; background: var(--color-linie); flex: none; }
 .ui-simple > .ui-free { grid-area: v; position: relative; min-width: 0; min-height: 0; }
 .ui-simple > .ui-page { grid-area: v / v / s / s; overflow-y: auto; background: var(--color-tisch); }

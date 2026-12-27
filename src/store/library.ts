@@ -41,13 +41,14 @@ export async function addFont(font: HandFont): Promise<void> {
   await changed();
 }
 
-/** Ändert den gespeicherten Stand, nicht eine womöglich veraltete Kopie. */
-export async function changeFont(id: string, change: (font: HandFont) => HandFont): Promise<HandFont> {
+/** Ändert den gespeicherten Stand, nicht eine womöglich veraltete Kopie. `quiet` liest die Übersicht nicht neu, solange jemand schreibt. */
+export async function changeFont(id: string, change: (font: HandFont) => HandFont, quiet = false): Promise<HandFont> {
   const next = await update('fonts', id, (old) => {
     if (!old) throw new EngineError('font-missing', { de: 'Diese Schrift wurde inzwischen gelöscht.', en: 'This font has been deleted in the meantime.' });
     return { ...change(old), id, updatedAt: now() };
   });
-  await changed();
+  if (quiet) channel?.postMessage(null);
+  else await changed();
   return next;
 }
 

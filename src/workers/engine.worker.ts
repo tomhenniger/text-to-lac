@@ -1,6 +1,7 @@
 import { Aligner } from '../engine/align/align.ts';
 import { EngineError } from '../engine/errors.ts';
 import type { FontFace } from '../engine/font/face.ts';
+import { proofOf } from '../engine/font/proof.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
 import type { GeneratorInput } from '../engine/generators/index.ts';
 import { loadModel } from '../engine/model3d/load.ts';
@@ -19,7 +20,7 @@ import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
 import type { Layer } from '../engine/types.ts';
 import { read } from '../store/db.ts';
-import { loadFont } from '../store/fonts.ts';
+import { helperFaces, loadFont } from '../store/fonts.ts';
 import { decodeImage } from './decode.ts';
 import type { JobKind, Jobs, Reply, Request } from './jobs.ts';
 
@@ -85,6 +86,7 @@ const handlers: Handlers = {
     return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
   },
   scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  proof: async (request) => proofOf(request, await helperFaces()),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
   plate: async ({ imageId, corners, turn }, onProgress) => readPlate(await needImage(imageId), { corners, turn, onProgress }),
   plateSheet: async ({ imageId, lens, corners, snap }) => sheetFromCorners(await needImage(imageId), lens, corners, snap),

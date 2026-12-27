@@ -7,13 +7,15 @@ import { outlineAsset } from './files.ts';
 
 const outlines = new Map<string, Promise<FontFace>>();
 
+/** Eingebaute Schriften, aus denen Fehlendes ergänzt wird. */
+export const helperFaces = (): Promise<FontFace[]> => Promise.all(HELPER_FONTS.map((id) => loadBuiltinFont(id)!));
 const completed = new Map<string, { stamp: string; face: FontFace }>();
 /** Eigene Schrift mit Ergänztem; neu gerechnet nur, wenn sich die Schrift geändert hat. */
 async function handFace(font: HandFont): Promise<FontFace> {
   const stamp = `${font.updatedAt} ${font.glyphs.reduce((n, g) => n + g.variants.length, 0)}`;
   const known = completed.get(font.id);
   if (known?.stamp === stamp) return known.face;
-  const face = completeFace(faceOf(font), await Promise.all(HELPER_FONTS.map((id) => loadBuiltinFont(id)!)));
+  const face = completeFace(faceOf(font), await helperFaces());
   completed.set(font.id, { stamp, face });
   return face;
 }
