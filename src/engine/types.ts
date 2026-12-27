@@ -77,6 +77,8 @@ export interface HandFont {
   style: StyleProfile;
   /** Fehlt, solange keine Abstände gemessen sind. */
   pairs?: PairSpacing[];
+  /** So groß schreibt die Hand auf Papier: Versalhöhe in mm, am Prüfblatt gemessen. */
+  size?: number;
 }
 
 export type ProcessKind = 'draw' | 'fill' | 'cut';

@@ -23,7 +23,7 @@ const EXTENTS: readonly PageId['extent'][] = ['basic', 'detailed', 'text', 'mini
 const WIDTHS = [4, 1, 1, 3, 5, 10] as const;
 export const ID_BITS = WIDTHS.reduce((a, b) => a + b, 0) + MASK_BITS + 16;
 
-function crc16(bits: readonly boolean[]): number {
+export function crc16(bits: readonly boolean[]): number {
   let crc = 0xffff;
   for (const b of bits) {
     const top = ((crc >> 15) & 1) !== (b ? 1 : 0);
@@ -34,8 +34,8 @@ function crc16(bits: readonly boolean[]): number {
 }
 /** Wechselmuster darüber: Sonst entstünden lange schwarze Balken, neben denen die Belichtung kippt. */
 const whiten = (bits: readonly boolean[]): boolean[] => bits.map((b, i) => b !== ((Math.floor(i / ID_COLUMNS) + i) % 2 === 0));
-const toBits = (v: number, n: number): boolean[] => Array.from({ length: n }, (_, i) => ((v >> (n - 1 - i)) & 1) === 1);
-const fromBits = (b: readonly boolean[]): number => b.reduce((v, x) => v * 2 + (x ? 1 : 0), 0);
+export const toBits = (v: number, n: number): boolean[] => Array.from({ length: n }, (_, i) => ((v >> (n - 1 - i)) & 1) === 1);
+export const fromBits = (b: readonly boolean[]): number => b.reduce((v, x) => v * 2 + (x ? 1 : 0), 0);
 
 export function encodePageId(id: PageId): boolean[] {
   const head = [VERSION, id.format === 'Letter' ? 1 : 0, id.lang === 'en' ? 1 : 0, EXTENTS.indexOf(id.extent), id.page, id.start];

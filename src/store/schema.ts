@@ -116,7 +116,7 @@ const letter: Check<string> = (v, at, n) => {
 };
 const pair = object<PairSpacing>({ left: letter, right: letter, gap: num(-2000, 2000), count: int(0, 1e6) });
 export const handFont: Check<HandFont> = (v, at, n) => {
-  const f = object<Omit<HandFont, 'pairs'>>({
+  const f = object<Omit<HandFont, 'pairs' | 'size'>>({
     format: oneOf('handschrift-font'),
     version: oneOf(2),
     id,
@@ -130,8 +130,8 @@ export const handFont: Check<HandFont> = (v, at, n) => {
     style,
   })(v, at, n);
   if (new Set(f.glyphs.map((g) => g.key)).size !== f.glyphs.length) throw new FormatError(at, 'doppeltes Zeichen');
-  const { pairs } = v as Record<string, unknown>;
-  return pairs === undefined ? f : { ...f, pairs: list(pair, 20_000)(pairs, `${at}.pairs`, n) };
+  const { pairs, size } = v as Record<string, unknown>;
+  return { ...f, ...(pairs !== undefined && { pairs: list(pair, 20_000)(pairs, `${at}.pairs`, n) }), ...(size !== undefined && { size: num(0.5, 50)(size, `${at}.size`, n) }) };
 };
 
 const mm = num(-10_000, 10_000);

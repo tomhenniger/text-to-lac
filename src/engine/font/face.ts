@@ -14,6 +14,7 @@ export interface FontFace {
   style: StyleProfile;
   /** Zusatzabstand je Paar in Font-Einheiten; Schlüssel aus `pairKey`. */
   pairs?: ReadonlyMap<string, number>;
+  size?: number;
 }
 
 /** Bei Schlüsseln aus mehreren Zeichen zählen die beiden, die sich berühren. */
@@ -54,4 +55,5 @@ export const faceOf = (font: HandFont): FontFace =>
     glyphs: new Map(font.glyphs.filter((g) => g.variants.length).map((g) => [g.key.normalize('NFC'), g.variants])),
     style: font.style,
     ...(font.pairs && { pairs: new Map(font.pairs.map((p) => [pairKey(p.left, p.right), p.gap])) }),
+    ...(font.size !== undefined && { size: font.size }),
   });
