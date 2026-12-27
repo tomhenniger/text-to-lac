@@ -76,5 +76,5 @@ export interface SampleRequest {
 /** Vorlage der Textprobe: Beiblatt mit dem Text, dann linierte Seiten. */
 export function createSamplePdf({ text, lang, format, pages }: SampleRequest): Uint8Array<ArrayBuffer> {
   const sheets = createSampleSheets(lang, format, pages);
-  return writePdf([sampleTextArt(text, lang, format), ...sheets.map((s) => sampleArt(s, sheets.length))], lang === 'de' ? 'Handschrift-Textprobe' : 'Handschrift writing sample');
+  return writePdf([...sampleTextArt(text, lang, format), ...sheets.map((s) => sampleArt(s, sheets.length))], lang === 'de' ? 'Handschrift-Textprobe' : 'Handschrift writing sample');
 }

@@ -64,9 +64,12 @@ sich kein Fehler selbst bestätigt.
   Stichproben blieben je Seite 1 bis 10 Kleinbuchstaben ohne sichere Form, meist seltene und Umlaute. Dafür ist die Prüfansicht da.
 - Enge, kleine Schrift mit dickem Stift verschmilzt auf dem Papier. Ein feiner Stift hilft; auf dem Bildschirm
   tritt das nicht auf.
-- Kurze eigene Texte lernen wenig: Bei 277 Zeichen echter Druckschrift galten höchstens 19 % der Buchstaben als sicher.
+- Kurze eigene Texte lernen wenig: Bei 277 Zeichen echter Druckschrift galten je Seite 0 bis 30 % der Buchstaben als sicher.
 - Wer große Teile streicht und neu anfängt, bekommt eine falsche Zuordnung mit niedriger Sicherheit. Besser ein neues Blatt.
 - Stark gewölbtes Papier (im Versuch ab 1,4 mm bei schrägem Foto) macht die Seitenkennung unlesbar. Es kommt eine
-  Fehlermeldung, kein falsches Ergebnis.
+  Fehlermeldung, kein falsches Ergebnis. Das gilt für die Kästchenseiten genauso.
 - Seitliche Verzerrung misst die linierte Seite nicht, sie hat keine senkrechten Linien.
+- Übernommene Buchstaben aus verbundener Schrift tragen manchmal einen Rest der Verbindung oder eine kleine Lücke. In der
+  Schriftübersicht aussortieren.
+- Eine Seite wird am Stück mit 14 Pixeln je mm gelesen. Speicher und Zeit auf dem iPad sind nicht gemessen.
 - Zeit und Druck der Striche werden angenommen, aber nicht ausgewertet.

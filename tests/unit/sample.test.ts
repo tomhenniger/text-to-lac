@@ -29,8 +29,12 @@ describe('Linierte Vorlage der Textprobe', () => {
   it('druckt den ganzen Text auf das Beiblatt', () => {
     for (const lang of ['de', 'en'] as const)
       for (const format of ['A4', 'Letter'] as const) {
-        const [, ...lines] = sampleTextArt(PROBE_TEXTS[lang], lang, format).texts;
-        expect(lines.map((t) => t.text).join(' ')).toBe(PROBE_TEXTS[lang].replaceAll('\n', ' '));
+        for (const [text, count] of [[PROBE_TEXTS[lang], 1], [Array(4).fill(PROBE_TEXTS[lang]).join('\n'), 3]] as const) {
+          const pages = sampleTextArt(text, lang, format);
+          expect(pages).toHaveLength(count);
+          expect(pages.flatMap((p) => p.texts.slice(1).map((t) => t.text)).join(' ')).toBe(text.replaceAll('\n', ' '));
+          expect(Math.max(...pages.flatMap((p) => p.texts.map((t) => t.y)))).toBeLessThan(pages[0]!.h - 14);
+        }
       }
     const pdf = new TextDecoder('latin1').decode(createSamplePdf({ text: PROBE_TEXTS.de, lang: 'de', format: 'A4' }));
     expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(3);

@@ -275,16 +275,22 @@ export function sampleArt(sheet: Sheet, pageCount: number): PageArt {
 }
 
 /** Beiblatt mit dem Text zum Danebenlegen; es wird nicht eingelesen. */
-export function sampleTextArt(text: string, lang: Lang, format: PaperFormat): PageArt {
+export function sampleTextArt(text: string, lang: Lang, format: PaperFormat): PageArt[] {
   const { w, h } = PAGE[format];
-  const art: PageArt = { w, h, rects: [], lines: [], texts: [{ x: 20, y: 24, text: SAMPLE_TEXT[lang].text, size: 16, rgb: [30, 30, 30] }] };
+  const blank = (): PageArt => ({ w, h, rects: [], lines: [], texts: [{ x: 20, y: 24, text: SAMPLE_TEXT[lang].text, size: 16, rgb: [30, 30, 30] }] });
+  const pages = [blank()];
   // Helvetica läuft im Mittel eine halbe Schriftgröße je Zeichen; 78 Zeichen bei 12 pt passen auch mit breiten Buchstaben.
   let y = 38;
   for (const paragraph of text.split('\n')) {
     let line = '';
     const flush = (): void => {
-      if (line && y < h - 15) art.texts.push({ x: 20, y, text: line, size: 12, rgb: [30, 30, 30] });
-      if (line) y += 7.5;
+      if (!line) return;
+      if (y > h - 15) {
+        pages.push(blank());
+        y = 38;
+      }
+      pages.at(-1)!.texts.push({ x: 20, y, text: line, size: 12, rgb: [30, 30, 30] });
+      y += 7.5;
       line = '';
     };
     for (const word of paragraph.split(/\s+/)) {
@@ -294,5 +300,5 @@ export function sampleTextArt(text: string, lang: Lang, format: PaperFormat): Pa
     flush();
     y += 3;
   }
-  return art;
+  return pages;
 }

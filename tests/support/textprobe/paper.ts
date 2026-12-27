@@ -2,11 +2,15 @@ import type { AlignInput } from '../../../src/engine/align/types.ts';
 import { joinSamplePages, scanSamplePage } from '../../../src/engine/scan/sample.ts';
 import { createSampleSheets, sampleArt, sampleLines } from '../../../src/engine/template/sheet.ts';
 import type { Lang, Point } from '../../../src/engine/types.ts';
+import { loadLegacy } from '../legacy.ts';
 import { type Camera, photograph, SCANNER } from '../synth.ts';
 import type { InkStroke, Page } from './writer.ts';
 
 export const FLATBED: Camera = SCANNER;
 export const PHONE: Camera = { ...SCANNER, pxPerMm: 11.5, rotation: 1.8, tiltX: 0.06, tiltY: 0.09, bend: 1, blurPx: 0.9, noise: 3.5, light: [1, 0.86, 0.72, 0.86], paper: [236, 232, 222], table: [96, 74, 58] };
+
+/** Anleitung und Fußzeile stehen mit auf dem Bild und dürfen nicht als Schrift gelesen werden. */
+const label = loadLegacy('fonts.js').SL_FONTS.HersheySans1;
 
 const middle = (s: InkStroke): number => s.points.reduce((a, p) => a + p[1], 0) / s.points.length;
 
@@ -30,7 +34,7 @@ export function onPaper(page: Page, lang: Lang, cam: Camera, seed: number): { pa
     const mine = page.strokes.filter((s) => middle(s) >= from && middle(s) < from + lines.length * pitch).map((s) => ({ ...s, points: s.points.map(([x, y]): Point => [x, y + shift]) }));
     truth.push(...mine.map((s) => ({ ...s, points: s.points.map(([x, y]): Point => [x + rest(y), y + k * h]) })));
     const pen = { rgb: [28, 36, 96] as [number, number, number], width: 0.45 };
-    return scanSamplePage(photograph(sampleArt(sheets[k]!, count), [{ strokes: mine.map((s) => s.points), ink: pen }], cam, seed + k));
+    return scanSamplePage(photograph(sampleArt(sheets[k]!, count), [{ strokes: mine.map((s) => s.points), ink: pen }], cam, seed + k, label));
   });
   const { strokes, baselines } = joinSamplePages(read);
   const near = lookup(truth.flatMap((s) => s.points.map((p, i) => ({ p, owner: s.owner[i]! }))));

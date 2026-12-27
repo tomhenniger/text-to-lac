@@ -9,26 +9,26 @@ SPEC: mindestens 98 %, bei Druckschrift und bei verbundener Schrift. Danach: Wie
 |---|---|---|---|---|---|
 | **Druckschrift**, digital, Schriften | 18 | 95,4 % | **99,8 %** | 99,8 % | 98,4 % |
 | **Druckschrift**, digital, echte Zeichen | 20 | 96,2 % | **99,8 %** | 99,8 % | 98,9 % |
-| **Druckschrift**, Papier, Schriften | 18 | 62,0 % | **99,6 %** | 99,6 % | 91,2 % |
-| **Druckschrift**, Papier, echte Zeichen | 20 | 86,9 % | **99,3 %** | 99,2 % | 96,9 % |
+| **Druckschrift**, Papier, Schriften | 18 | 61,9 % | **99,6 %** | 99,6 % | 91,2 % |
+| **Druckschrift**, Papier, echte Zeichen | 20 | 86,7 % | **99,3 %** | 99,3 % | 96,8 % |
 | **verbunden**, digital, Schriften | 18 | 40,6 % | **98,2 %** | 97,2 % | 92,7 % |
 | **verbunden**, digital, echte Zeichen | 20 | 49,5 % | **99,7 %** | 99,7 % | 98,1 % |
-| **verbunden**, Papier, Schriften | 18 | 24,4 % | **98,7 %** | 97,8 % | 89,9 % |
-| **verbunden**, Papier, echte Zeichen | 20 | 37,0 % | **99,5 %** | 99,4 % | 95,1 % |
+| **verbunden**, Papier, Schriften | 18 | 24,3 % | **98,7 %** | 97,8 % | 89,8 % |
+| **verbunden**, Papier, echte Zeichen | 20 | 37,0 % | **99,5 %** | 99,3 % | 95,1 % |
 
-Im Mittel ist das Ziel überall erreicht, auf einzelnen Seiten nicht. Die schlechtesten: HersheyScript1 verbunden mit
-unpassender Startschrift 93,4 % (digital) und EMSNixish verbunden 94,2 % (Papier).
+Im Mittel ist das Ziel überall erreicht. Streng gemessen liegt verbundene Schrift aus Schriften knapp darunter, ebenso einzelne Seiten. Die schlechtesten: HersheyScript1 verbunden mit
+unpassender Startschrift 93,4 % (digital) und EMSNixish verbunden 93,3 % (Papier).
 
 Nach Startvorlage, nur Schriften, jeweils übernommen / davon richtig:
 
 | Start | Druck digital | Druck Papier | verbunden digital | verbunden Papier |
 |---|---|---|---|---|
-| ähnlich (gleicher Schrifttyp) | 96,8 / 99,8 % | 55,8 / 99,4 % | 41,2 / 98,2 % | 30,1 / 99,4 % |
-| fremd (alle anderen Schriften, wie beim ersten Start) | 97,9 / 100,0 % | 56,4 / 99,8 % | 40,5 / 98,8 % | 21,1 / 98,4 % |
-| schlecht (eine unpassende Schrift) | 91,7 / 99,6 % | 73,6 / 99,7 % | 40,2 / 97,8 % | 22,1 / 98,1 % |
+| ähnlich (gleicher Schrifttyp) | 96,8 / 99,8 % | 55,8 / 99,4 % | 41,2 / 98,2 % | 29,6 / 99,4 % |
+| fremd (alle anderen Schriften, wie beim ersten Start) | 97,9 / 100,0 % | 56,3 / 99,8 % | 40,5 / 98,8 % | 21,3 / 98,6 % |
+| schlecht (eine unpassende Schrift) | 91,7 / 99,6 % | 73,6 / 99,7 % | 40,2 / 97,8 % | 21,9 / 97,8 % |
 
-Scanner und Telefonfoto (Neigung, 1 mm Wölbung, Schatten) liegen dicht beieinander: Druck 65,5 / 99,7 % und
-58,4 / 99,5 %, verbunden 27,1 / 98,4 % und 21,8 / 99,1 %. Der Scan findet 98 bis 99 % der Tinte wieder.
+Scanner und Telefonfoto (Neigung, 1 mm Wölbung, Schatten) liegen dicht beieinander: Druck 65,6 / 99,7 % und
+58,3 / 99,5 %, verbunden 27,0 / 98,4 % und 21,5 / 99,0 %. Der Scan findet 98 bis 99 % der Tinte wieder.
 
 ![Verbundene Schrift vom simulierten Foto, fremde Startschriften](pruefstand/textprobe.png)
 
@@ -50,11 +50,12 @@ Die Zahlen oben stammen aus Seiten, die ein Programm geschrieben hat:
 - **Papier**: Dieselben Seiten stehen auf der linierten Vorlage, werden als Bild gerendert und mit der Einlese-Strecke
   der Anwendung gelesen. Ein echtes Foto eines echten Blatts war nicht dabei.
 
-**Echte fortlaufende Druckschrift, nur angesehen:** acht Seiten aus NIST SD19 (gemeinfrei, 300 dpi, der Vorspann der
-Verfassung von acht Menschen geschrieben). Grenzen sind dort nicht verzeichnet, also gibt es keine Prozentzahl.
-Nach Augenschein stimmen sieben Seiten bis auf einzelne Wörter. Auf der achten hatte der Schreiber nach zwei gestrichenen Zeilen
+**Echte fortlaufende Schrift, nur angesehen:** zwölf Seiten aus NIST SD19 (gemeinfrei, 300 dpi, der Vorspann der
+Verfassung von zwölf Menschen geschrieben; meist Druckschrift, drei Seiten teils verbunden). Grenzen sind dort nicht verzeichnet, also gibt es keine Prozentzahl.
+Nach Augenschein stimmen elf Seiten bis auf einzelne Wörter, auch die teils verbundenen. Auf der zwölften hatte der Schreiber nach zwei gestrichenen Zeilen
 neu begonnen; dort ist die Zuordnung falsch, übernommen wurde nichts. Weil der Text kurz ist (277 Zeichen),
-gelten auf diesen Seiten höchstens 19 % der Buchstaben als sicher.
+gelten je Seite 0 bis 30 % der Buchstaben als sicher. Der gedruckte Rahmen wurde vorher entfernt; mit ihm blieb auf
+manchen Seiten eine ganze Zeile unzugeordnet.
 
 ## Wie gemessen wird
 
