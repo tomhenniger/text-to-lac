@@ -1,9 +1,11 @@
-import { bbox, clamp, resample } from '../geometry.ts';
+import { EngineError } from '../errors.ts';
+import { bbox, clamp, dist, resample } from '../geometry.ts';
 import type { HandFont, Point, Stroke } from '../types.ts';
 import { confidenceOf, SURE, type Traits } from './confidence.ts';
 import { findFrame, type Frame, slantOf } from './frame.ts';
-import { buildInk, type Cut, type Ink, marksAmong, STEP } from './ink.ts';
+import { buildInk, type Ink, marksAmong, splitAtom, STEP } from './ink.ts';
 import { type Costs, type Fit, type Letter, Matcher, type Placed, placeWords, type Span } from './match.ts';
+import { slicePiece } from './pieces.ts';
 import { assignMarks, type Dotted } from './marks.ts';
 import { apart, DIM, DOT, dotsOf, splat, type Template, template } from './shape.ts';
 import { positionIn, words } from './texts.ts';
@@ -43,14 +45,15 @@ export interface WordState {
   fit: Fit | null;
   traits: (Traits | null)[];
   dots: (Dotted | null)[];
+  /** Von Hand gesetzte Grenzen: Buchstaben vor `slot` enden bei `at`, die übrigen beginnen dort. */
+  fences: { slot: number; at: number }[];
+  marked: Map<number, 'confirmed' | 'rejected'>;
 }
-/** Entscheidungen aus der Prüfung, je Wort und Buchstabe. */
-export interface Edits {
-  cuts: Cut[];
-  /** Schlüssel „Wort:Buchstabe“. */
-  pins: Map<string, Piece[]>;
-  status: Map<string, 'confirmed' | 'rejected'>;
-}
+/** Eingriff aus der Prüfansicht. Reine Daten: Wer sie aufhebt, kann sie nach einem neuen Lauf wieder anwenden. */
+export type Edit =
+  /** Grenze hinter `letter` an die Tinte nächst `at` (mm auf dem Blatt) legen. */
+  | { type: 'boundary'; word: number; letter: number; at: Point }
+  | { type: 'confirm' | 'reject' | 'reset'; word: number; letter: number };
 
 const bodyOf = (c: string): string => {
   const base = c.normalize('NFD').replace(/[\u0300-\u0315\u031a\u033d-\u0344\u0346\u034a-\u034c]/gu, '');
@@ -86,11 +89,21 @@ function startTemplates(fonts: readonly HandFont[]): Map<string, Template[]> {
   return out;
 }
 
+/** Mehr als eine eng beschriebene Seite ist kein Probetext, sondern ein Versehen oder eine böse Datei. */
+function validate({ text, strokes, baselines }: AlignInput): void {
+  const points = strokes.reduce((s, p) => s + p.points.length, 0);
+  if (text.length > 6000 || strokes.length > 20_000 || points > 1_000_000)
+    throw new EngineError('align-too-large', { de: 'Der Text oder die Seite ist zu groß für eine Textprobe.', en: 'The text or page is too large for a writing sample.' });
+  if (!words(text).length) throw new EngineError('align-no-text', { de: 'Es fehlt der Text, der geschrieben wurde.', en: 'The text that was written is missing.' });
+  if (strokes.filter((s) => s.points.length > 1).length < 3) throw new EngineError('align-no-ink', { de: 'Auf der Seite ist keine Schrift zu finden.', en: 'No handwriting was found on the page.' });
+  if (!strokes.every((s) => s.points.every(([x, y]) => Math.abs(x) < 5000 && Math.abs(y) < 5000)) || baselines?.some((l) => !Number.isFinite(l.y + l.slope)))
+    throw new EngineError('align-bad-number', { de: 'Die Striche enthalten ungültige Koordinaten.', en: 'The strokes contain invalid coordinates.' });
+}
+
 export class Aligner {
   readonly strokes: Stroke[];
   readonly tokens: Token[];
   readonly input: AlignInput;
-  readonly edits: Edits = { cuts: [], pins: new Map(), status: new Map() };
   frame: Frame;
   ink: Ink;
   matcher!: Matcher;
@@ -104,6 +117,7 @@ export class Aligner {
   private joined: number;
 
   constructor(input: AlignInput) {
+    validate(input);
     this.input = input;
     this.strokes = input.strokes.map((s) => s.points);
     const start = startTemplates(input.start);
@@ -169,6 +183,84 @@ export class Aligner {
     return result;
   }
 
+  /** Wendet einen Eingriff an und rechnet nur das betroffene Wort neu. */
+  edit(e: Edit): AlignResult {
+    const s = this.state[e.word];
+    const slot = this.tokens[e.word]?.slots[e.letter] ?? -1;
+    const span = s?.fit?.spans[slot];
+    if (!s?.span || !span) return this.result();
+    if (e.type === 'boundary') {
+      const at = this.cutNear(s.span, e.at);
+      const now = this.state[e.word]!;
+      const next = slot + 1;
+      if (at > now.span!.from && at < now.span!.to && next < now.fit!.spans.length)
+        now.fences = [...now.fences.filter((f) => (f.slot < next && f.at < at) || (f.slot > next && f.at > at)), { slot: next, at }].sort((a, b) => a.slot - b.slot);
+      now.marked.delete(slot);
+      now.marked.delete(next);
+    } else if (e.type === 'reset') {
+      s.marked.delete(slot);
+      s.fences = s.fences.filter((f) => f.slot !== slot && f.slot !== slot + 1);
+    } else {
+      s.marked.set(slot, e.type === 'confirm' ? 'confirmed' : 'rejected');
+      if (e.type === 'confirm' && span.from >= 0)
+        for (const [i, at] of [[slot, span.from], [slot + 1, span.to]] as const)
+          if (i > 0 && i < s.fit!.spans.length && !s.fences.some((f) => f.slot === i)) s.fences.push({ slot: i, at });
+      s.fences.sort((a, b) => a.slot - b.slot);
+    }
+    const now = this.state[e.word]!;
+    this.state[e.word] = this.settle(e.word, now.span, now.margin);
+    this.placeMarks();
+    return this.result();
+  }
+
+  /** Lernt aus Bestätigtem und Berichtigtem und ordnet die Buchstaben aller Wörter neu; die Wortlage bleibt. */
+  refine(): AlignResult {
+    this.learn();
+    this.setup(PLAN.at(-1)!);
+    this.state = this.state.map((s, j) => this.settle(j, s.span, s.margin));
+    this.placeMarks();
+    this.pageShape = this.meanShape();
+    return this.result();
+  }
+
+  /** Grenze an der Tinte des Worts, die `at` am nächsten liegt; teilt das Stück, wenn dort noch keine ist. */
+  private cutNear(span: Span, at: Point): number {
+    let best = { d: Infinity, k: span.from, mm: 0 };
+    for (let k = span.from; k < span.to; k++) {
+      const a = this.ink.atoms[k]!;
+      let mm = a.from;
+      const p = slicePiece(this.strokes[a.stroke]!, a);
+      p.forEach((q, i) => {
+        if (i) mm += dist(p[i - 1]!, q);
+        const d = dist(q, at);
+        if (d < best.d) best = { d, k, mm };
+      });
+    }
+    const a = this.ink.atoms[best.k]!;
+    const near = 0.12 * this.frame.xh;
+    const ltr = this.inkRunsRight(best.k);
+    if (best.mm - a.from < near) return ltr ? best.k : best.k + 1;
+    if (a.to - best.mm < near) return ltr ? best.k + 1 : best.k;
+    this.ink = splitAtom(this.ink, best.k, best.mm);
+    const move = (b: number): number => (b > best.k ? b + 1 : b);
+    for (const s of this.state) {
+      if (s.span) s.span = { from: move(s.span.from), to: move(s.span.to) };
+      for (const f of s.fences) f.at = move(f.at);
+      for (const p of s.fit?.spans ?? [])
+        if (p.from >= 0) {
+          p.from = move(p.from);
+          p.to = move(p.to);
+        }
+    }
+    this.setup(PLAN.at(-1)!);
+    return best.k + 1;
+  }
+
+  private inkRunsRight(k: number): boolean {
+    const { dots } = this.ink.atoms[k]!;
+    return dots[dots.length - DOT]! >= dots[0]!;
+  }
+
   private setup(plan: Omit<Costs, 'joined'>): void {
     const { alpha } = this;
     const sets = this.learned.map((fold) =>
@@ -191,14 +283,19 @@ export class Aligner {
 
   private settle(j: number, span: Span | null, margin: number, last = true): WordState {
     const word = this.queries[j]!;
-    if (!span || !word.length) return { span: null, margin, fit: null, traits: word.map(() => null), dots: [] };
-    const fit = this.matcher.fit(word, span.from, span.to, this.pinsOf(j));
-    return { span: { from: span.from, to: span.to }, margin, fit, traits: this.traits(word, span, margin, fit, last), dots: [] };
-  }
-
-  private pinsOf(j: number): (Span | null)[] | undefined {
-    void j;
-    return undefined;
+    const { fences, marked } = this.state[j] ?? { fences: [], marked: new Map() };
+    if (!span || !word.length) return { span: null, margin, fit: null, traits: word.map(() => null), dots: [], fences, marked };
+    const { from, to } = span;
+    const parts: Fit[] = [];
+    let slot = 0;
+    let at = from;
+    for (const f of [...fences, { slot: word.length, at: to }]) {
+      parts.push(this.matcher.fit(word.slice(slot, f.slot), at, f.at));
+      slot = f.slot;
+      at = f.at;
+    }
+    const fit = { spans: parts.flatMap((p) => p.spans), cost: parts.reduce((s, p) => s + p.cost, 0) };
+    return { span: { from, to }, margin, fit, traits: this.traits(word, span, margin, fit, last), dots: [], fences, marked };
   }
 
   private traits(word: readonly Letter[], span: Span, margin: number, fit: Fit, last: boolean): (Traits | null)[] {
@@ -247,16 +344,20 @@ export class Aligner {
       });
     this.joined = joints / edges;
     const found = this.alpha.chars.map((): { from: number; to: number; line: number; score: number }[] => []);
+    const BY_HAND = -10;
     this.state.forEach((s, j) =>
       s.fit?.spans.forEach((p, k) => {
         const t = s.traits[k];
-        if (!t || t.prob < 0.6 || t.faults > 1.5 || t.margin < 0.1) return;
-        found[this.queries[j]![k]!.id]!.push({ from: p.from, to: p.to, line: m.lineAt[p.from]!, score: t.shape + 0.5 * t.word - 0.3 * t.prob });
+        const hand = s.marked.get(k);
+        const id = this.queries[j]![k]!.id;
+        if (hand === 'confirmed' && p.from >= 0) found[id]!.push({ from: p.from, to: p.to, line: -1, score: BY_HAND });
+        if (hand || !t || t.prob < 0.6 || t.faults > 1.5 || t.margin < 0.1) return;
+        found[id]!.push({ from: p.from, to: p.to, line: m.lineAt[p.from]!, score: t.shape + 0.5 * t.word - 0.3 * t.prob });
       }),
     );
     this.learned = Array.from({ length: FOLDS }, (_, fold) =>
       found.map((list) => {
-        const use = list.filter((x) => x.line % FOLDS !== fold).sort((a, b) => a.score - b.score);
+        const use = list.filter((x) => x.score === BY_HAND || x.line % FOLDS !== fold).sort((a, b) => a.score - b.score);
         const best = use.slice(0, Math.max(3, Math.ceil(use.length * 0.7))).slice(0, 24);
         if (best.length < 1) return [];
         const items = best.map((x) => {
@@ -362,7 +463,8 @@ export class Aligner {
         for (const m of s.dots[k]?.marks ?? []) pieces.push(...m.pieces);
         const confidence = confidenceOf(traits, this.pageShape);
         const next = s.fit?.spans[k + 1];
-        return { ...base, status: confidence >= SURE ? 'sure' : 'check', confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0 };
+        const hand = s.marked.get(k);
+        return { ...base, status: hand ?? (confidence >= SURE ? 'sure' : 'check'), confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0 };
       });
       return { text: t.text, line: s.span ? this.matcher.lineAt[s.span.from]! : -1, letters };
     });

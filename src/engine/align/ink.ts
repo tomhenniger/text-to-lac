@@ -35,12 +35,6 @@ export interface Ink {
   sum: Float64Array;
 }
 
-/** Zusätzliche Schnitte von Hand: Strichnummer und Weglänge in mm. */
-export interface Cut {
-  stroke: number;
-  at: number;
-}
-
 /** Punkte und kleine Striche über der x-Höhe, die nichts berühren: i-Punkt, Umlaut, Akzent, aber kein t-Balken. */
 export function marksAmong(strokes: readonly Stroke[]): boolean[] {
   const small = strokes.map((p) => {
@@ -132,7 +126,7 @@ function strikes(lines: { p: Stroke; id: number; line: number }[]): Set<number> 
   return out;
 }
 
-export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readonly Cut[] = []): Ink {
+export function buildInk(strokes: readonly Stroke[], frame: Frame): Ink {
   const { xh, slant } = frame;
   const flat: { p: Stroke; id: number; line: number; mm: number }[] = [];
   strokes.forEach((s, id) => {
@@ -161,9 +155,8 @@ export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readon
   });
   for (const { p, id, line, mm } of flat) {
     const b = bbox([p])!;
-    const hand = extra.filter((c) => c.stroke === id);
     const strike = struckBy.has(id);
-    if (!hand.length && isMark.has(id)) {
+    if (isMark.has(id)) {
       const u = (b.minX + b.maxX) / 2;
       const v = (b.minY + b.maxY) / 2;
       const piece = { stroke: id, from: 0, to: mm };
@@ -182,12 +175,6 @@ export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readon
     for (let i = 1; i < p.length; i++) run.push(run[i - 1]! + dist(page[i - 1]!, page[i]!));
     const mmAt = (i: number): number => (run[i]! / run[p.length - 1]!) * mm;
     const cuts = new Set(strike ? [] : cutsOf(p));
-    for (const h of hand) {
-      let i = run.findIndex((_, k) => mmAt(k) >= h.at);
-      i = Math.min(p.length - 2, Math.max(1, i));
-      for (const c of [...cuts]) if (Math.abs(c - i) < 3) cuts.delete(c);
-      cuts.add(i);
-    }
     const ends = [0, ...[...cuts].sort((x, y) => x - y), p.length - 1];
     const run0 = atoms.length;
     for (let k = 1; k < ends.length; k++) {
@@ -252,4 +239,29 @@ export function meanV(atoms: readonly Atom[]): number {
       w += a.dots[i + 3]!;
     }
   return w ? s / w : 0;
+}
+
+/** Teilt Atom k bei der Weglänge `at` (mm im Strich); die linke Hälfte steht danach zuerst. */
+export function splitAtom(ink: Ink, k: number, at: number): Ink {
+  const a = ink.atoms[k]!;
+  const want = ((at - a.from) / (a.to - a.from)) * a.len;
+  let i = 0;
+  let len = 0;
+  while (i < a.dots.length - DOT && len < want) {
+    len += a.dots[i + 3]!;
+    i += DOT;
+  }
+  const half = (dots: Dots, from: number, to: number, part: number): Atom => {
+    let u0 = Infinity;
+    let u1 = -Infinity;
+    for (let d = 0; d < dots.length; d += DOT) {
+      u0 = Math.min(u0, dots[d]!);
+      u1 = Math.max(u1, dots[d]!);
+    }
+    return { ...a, dots, from, to, u0, u1, len: part };
+  };
+  const two = [half(a.dots.slice(0, i), a.from, at, len), half(a.dots.slice(i), at, a.to, a.len - len)];
+  if (two[0]!.u0 + two[0]!.u1 > two[1]!.u0 + two[1]!.u1) two.reverse();
+  const atoms = [...ink.atoms.slice(0, k), ...two, ...ink.atoms.slice(k + 1)];
+  return { atoms, marks: ink.marks, ...boundaries(atoms) };
 }

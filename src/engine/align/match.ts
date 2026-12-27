@@ -177,9 +177,8 @@ export class Matcher {
 
   /**
    * Vorwärtslauf eines Worts ab Grenze `start`. best[k][p]: k Buchstaben gelesen, Tinte bis p verbraucht.
-   * `pins` erzwingt Stücke aus der Prüfung.
    */
-  private forward(word: readonly Letter[], start: number, end: number, pins?: readonly (Span | null)[]): { best: Float64Array[]; back: Int32Array[] } {
+  private forward(word: readonly Letter[], start: number, end: number): { best: Float64Array[]; back: Int32Array[] } {
     const m = word.length;
     const size = end - start + 1;
     const best = Array.from({ length: m + 1 }, () => new Float64Array(size).fill(Infinity));
@@ -192,7 +191,7 @@ export class Matcher {
         if (c === Infinity) continue;
         const b = start + p;
         // Tinte überspringen (Rückverweis −2), nur nach dem ersten Buchstaben.
-        if (p + 1 < size && !(pins && pins[k - 1])) {
+        if (p + 1 < size) {
           const v = c + this.dropInk(b);
           if (v < row[p + 1]!) {
             row[p + 1] = v;
@@ -202,19 +201,7 @@ export class Matcher {
         if (k === m) continue;
         const l = word[k]!;
         const next = best[k + 1]!;
-        const pin = pins?.[k];
         const enter = k > 0 && p > 0 ? this.inside[b]! : 0;
-        if (pin) {
-          if (pin.from === b && pin.to <= end) {
-            const v = c + this.cost(pin.from, pin.to, l) * 0.2;
-            const q = pin.to - start;
-            if (v < next[q]!) {
-              next[q] = v;
-              back[k + 1]![q] = p;
-            }
-          }
-          continue;
-        }
         const miss = c + this.skipLetter(l);
         if (miss < next[p]!) {
           next[p] = miss;
@@ -247,9 +234,9 @@ export class Matcher {
   }
 
   /** Beste Zerlegung zwischen festen Wortgrenzen samt Wahrscheinlichkeit jedes Stücks. */
-  fit(word: readonly Letter[], start: number, end: number, pins?: readonly (Span | null)[]): Fit {
+  fit(word: readonly Letter[], start: number, end: number): Fit {
     const m = word.length;
-    const { best, back } = this.forward(word, start, end, pins);
+    const { best, back } = this.forward(word, start, end);
     const size = end - start;
     const spans: Fit['spans'] = word.map(() => ({ from: -1, to: -1, prob: 0, cost: 0 }));
     let k = m;
@@ -264,12 +251,12 @@ export class Matcher {
         p = b;
       } else break;
     }
-    this.posterior(word, start, end, spans, pins);
+    this.posterior(word, start, end, spans);
     return { spans, cost: best[m]![size]! };
   }
 
   /** Vorwärts-Rückwärts: Wie viel der Wahrscheinlichkeit liegt auf (fast) demselben Stück? */
-  private posterior(word: readonly Letter[], start: number, end: number, spans: Fit['spans'], pins?: readonly (Span | null)[]): void {
+  private posterior(word: readonly Letter[], start: number, end: number, spans: Fit['spans']): void {
     const m = word.length;
     const size = end - start + 1;
     const T = this.costs.heat;
@@ -280,14 +267,11 @@ export class Matcher {
     const missP = word.map((l) => Math.exp(-this.skipLetter(l) / T));
     const arcs: { k: number; p: number; q: number; w: number }[] = [];
     for (let k = 0; k < m; k++) {
-      const pin = pins?.[k];
       for (let p = 0; p < size - 1; p++) {
-        if (pin && pin.from !== start + p) continue;
         const enter = k > 0 && p > 0 ? this.inside[start + p]! : 0;
-        const lo = pin ? pin.to : start + p + 1;
-        const hi = pin ? pin.to : Math.min(end, this.limit(start + p, word[k]!));
+        const hi = Math.min(end, this.limit(start + p, word[k]!));
         // Der Abzug hält die Produkte langer Wörter im darstellbaren Bereich.
-        for (let e = lo; e <= hi; e++) arcs.push({ k, p, q: e - start, w: Math.exp(-(enter + this.cost(start + p, e, word[k]!) - 0.4 * this.len(start + p, e)) / T) });
+        for (let e = start + p + 1; e <= hi; e++) arcs.push({ k, p, q: e - start, w: Math.exp(-(enter + this.cost(start + p, e, word[k]!) - 0.4 * this.len(start + p, e)) / T) });
       }
     }
     for (let i = 0; i < size - 1; i++) skipP[i]! *= Math.exp((0.4 * this.ink.atoms[start + i]!.len) / T);
@@ -295,10 +279,9 @@ export class Matcher {
     let at = 0;
     for (let k = 0; k <= m; k++) {
       const row = fw[k]!;
-      const free = !pins?.[k - 1];
-      if (free) for (let p = 0; p + 1 < size; p++) row[p + 1]! += row[p]! * skipP[p]!;
+      for (let p = 0; p + 1 < size; p++) row[p + 1]! += row[p]! * skipP[p]!;
       if (k === m) break;
-      if (!pins?.[k]) for (let p = 0; p < size; p++) fw[k + 1]![p]! += row[p]! * missP[k]!;
+      for (let p = 0; p < size; p++) fw[k + 1]![p]! += row[p]! * missP[k]!;
       for (; at < arcs.length && arcs[at]!.k === k; at++) {
         const a = arcs[at]!;
         fw[k + 1]![a.q]! += row[a.p]! * a.w;
@@ -309,13 +292,13 @@ export class Matcher {
     for (let k = m; k >= 0; k--) {
       const row = bw[k]!;
       if (k < m) {
-        if (!pins?.[k]) for (let p = 0; p < size; p++) row[p]! += bw[k + 1]![p]! * missP[k]!;
+        for (let p = 0; p < size; p++) row[p]! += bw[k + 1]![p]! * missP[k]!;
         for (; at >= 0 && arcs[at]!.k === k; at--) {
           const a = arcs[at]!;
           row[a.p]! += bw[k + 1]![a.q]! * a.w;
         }
       }
-      if (!pins?.[k - 1]) for (let p = size - 2; p >= 0; p--) row[p]! += row[p + 1]! * skipP[p]!;
+      for (let p = size - 2; p >= 0; p--) row[p]! += row[p + 1]! * skipP[p]!;
     }
     const total = fw[m]![size - 1]!;
     if (!(total > 0)) return;
