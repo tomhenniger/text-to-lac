@@ -5,7 +5,7 @@ import { ownFont } from '../support/proof.ts';
 import { photographPlate } from '../support/plate.ts';
 import { SCENES } from '../support/plate-scenes.ts';
 import { APP, expect, test } from './fixtures.ts';
-import { open, openBrief, settled } from './helpers.ts';
+import { accessible, open, openBrief, settled } from './helpers.ts';
 
 /** Was man nur sieht: Es passt hinein, steht in einer Zeile und ist nicht gestaucht. */
 
@@ -69,12 +69,8 @@ for (const lang of ['de', 'en'] as const)
     await page.getByRole('button', { name: /Aus Datei laden|Load from file/ }).click();
     await (await loads).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(await font(true))) }]);
     await page.getByRole('button', { name: /Meine Handschrift/ }).first().waitFor();
-    await page.goto(`${APP}/app/?ansicht=erfassen&schritt=pruefen&font=own-EMSNixish`);
+    await page.getByRole('button', { name: /^(Ansehen und ergänzen|Review and extend)$/ }).click();
     const detail = page.locator('.cap-detail');
-    if (!(await detail.isVisible().catch(() => false))) {
-      await page.goto(`${APP}/app/?ansicht=erfassen&schritt=schriften`);
-      await page.getByRole('button', { name: /^(Ansehen|Review|Prüfen|Look)/ }).first().click();
-    }
     await expect(detail.locator('.cap-further')).toBeVisible();
     await expect(detail.locator('.cap-try path').first()).toBeAttached();
     await page.waitForTimeout(400);
@@ -236,6 +232,7 @@ for (const [name, size] of [['Schreibtisch', [1440, 900]], ['iPad hoch', [820, 1
     await expect(dialog.getByRole('listitem')).toHaveCount(5);
     await page.waitForTimeout(300);
     await page.screenshot({ path: info.outputPath('alle.png') });
+    await accessible(page);
     await dialog.getByRole('button', { name: '„Projekt 1“ löschen' }).click();
     await expect(dialog.getByRole('listitem')).toHaveCount(4);
     await dialog.getByRole('button', { name: 'Schließen' }).click();
@@ -256,7 +253,7 @@ test('Schreiben am Telefon und Schreibtisch: Der Probetext passt auch bei breite
   await expect(more).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => Math.round((await box(more)).y - (await box(page.getByRole('textbox', { name: 'Name' }))).y)).toBeLessThan(20);
-  await page.goto(`${APP}/app/?ansicht=erfassen&schritt=schreiben&font=own-EMSNixish`);
+  await page.evaluate(() => { history.pushState(null, '', '/app/?ansicht=erfassen&schritt=schreiben&font=own-EMSNixish'); dispatchEvent(new PopStateEvent('popstate')); });
   const paper = page.locator('.cap-side .cap-proof');
   await expect(paper.locator('path').first()).toBeAttached();
   const [ink, w] = await paper.evaluate((e: SVGSVGElement) => [Math.max(...[...e.querySelectorAll('path')].map((p) => p.getBBox().x + p.getBBox().width)), e.viewBox.baseVal.x + e.viewBox.baseVal.width]);
