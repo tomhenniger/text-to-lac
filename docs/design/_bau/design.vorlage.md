@@ -13,6 +13,8 @@ kantig. Farbe gibt es an zwei Stellen: Tinte auf dem Papier und Grün an dem, wa
 - **Pro** ordnet wie Photoshop: Menü, Optionsleiste, Werkzeuge links, Bereiche rechts, Zahlen überall lesbar.
 - **Einfach** ist ein eigener Ablauf in derselben Sprache: eine Frage pro Bildschirm, große Vorschau, Worte statt
   Fachbegriffe an den Reglern, ein Hauptknopf. Er zeigt keine ausgegrauten Pro-Funktionen.
+- **Papier ist das einzige Material.** Im einfachen Modus liegt es mit feinem Korn und weichem Schatten (`shadow-bogen`) auf
+  einem hellen, fast neutralen Tisch. Tiefe entsteht nur dort, nie durch Schmuck an Leisten und Spalten.
 - Beide Themen sind gleichwertig. Ohne eigene Wahl gilt `prefers-color-scheme`. Das Blatt ist in beiden gleich hell.
 
 ## Tokens
@@ -23,6 +25,10 @@ es vor dem ersten Zeichnen: gespeicherte Wahl, sonst `prefers-color-scheme`. Die
 ```css
 {{THEME}}
 ```
+
+**Einfacher Modus.** `body.einfach` (in React: ein Attribut am Rahmen) überschreibt drei Tokens: `flaeche` wird
+`flaeche-einfach`, `tisch` wird `tisch-einfach`, `shadow-blatt` wird `shadow-bogen`. Bausteine bleiben dieselben. Das
+Papierkorn ist ein Bild von 3 % Stärke (`_bau/korn.png`), nur im einfachen Modus, nie unter Tinte sichtbar.
 
 ### Wofür welche Farbe
 
@@ -60,7 +66,7 @@ gilt auch für Schriftauswahl, Vorschaubilder und die Wortmarke (HersheyScript1)
   Einfach: 18 bis 20 zwischen Gruppen, 24 am Rand.
 - Radius: 2 (Reglergriff, Vorschaubild), 4 (Knopf, Feld), 6 (Menü, Dialog, Hinweis). Papier hat 0. Rund sind nur
   Auswahlpunkte und Eckpunkte zum Ziehen.
-- Schatten bekommen nur Menü, Dialog und Papier. Feste Bereiche trennt eine 1 px breite Fuge in `rahmen`,
+- Schatten bekommen nur Menü, Dialog, Papier und eine Zeile, die gerade gezogen wird. Feste Bereiche trennt eine 1 px breite Fuge in `rahmen`,
   Gruppen innerhalb eines Bereichs eine Haarlinie in `linie`.
 
 ## Feste Maße
@@ -74,7 +80,7 @@ gilt auch für Schriftauswahl, Vorschaubilder und die Wortmarke (HersheyScript1)
 | Bereiche rechts | {{m.bereiche}} | Kopf 28, Ebenenzeile 31, Fußleiste 32; Breite ziehbar 256 bis 400 |
 | Statusleiste | {{m.statusleiste}} | |
 | Kopf, einfacher Modus | {{m.kopf-einfach}} | |
-| Einstellspalte, einfacher Modus | {{m.spalte-einfach}} | Text schreiben; Nachzeichnen 336, Ausgeben 368 |
+| Einstellspalte, einfacher Modus | {{m.spalte-einfach}} | immer rechts, Hauptknopf unten in der Spalte; Nachzeichnen 336 |
 
 **Bedienhöhen.** Pro 26, Einfach 36 und 44. Bei `pointer: coarse` ist jedes Ziel mindestens 44 × 44; nur Griffe auf dem
 Blatt bleiben 8 × 8 und bekommen 44 als unsichtbare Trefferfläche. Im Pro-Modus heißt das am iPad: Menüleiste 52, Optionsleiste 48,
@@ -83,8 +89,10 @@ zugeklappt, Eigenschaften scrollen in sich.
 
 **Breiten.** Ab 1240 alles wie gezeichnet. 768 bis 1239: Dokumentname und Ausrichten-Ziel entfallen, Eigenschaften
 scrollen in sich, unter 1000 klappen die Bereiche zu einer Symbolspalte (44) zusammen, die über das Blatt aufgeht.
-Unter 768 gibt es nur Startseite, Papierfotos und einfachen Modus: Vorschau oben, Einstellungen darunter,
-Hauptknopf fest am unteren Rand.
+Einfacher Modus unter 1000 (iPad hoch): Vorschau oben mit rund 620 Höhe, Einstellungen darunter in zwei Spalten,
+Hauptknopf bleibt am unteren Rand stehen. Unter 640 (Telefon): Vorschau 336 hoch, das Blatt füllt die Breite und wird unten
+angeschnitten, Papier und Stift stehen als Leiste direkt darunter, dann eine Spalte Einstellungen. Der Umschalter Einfach/Pro
+und der Zoom entfallen. Auf dem Telefon gibt es nur Startseite, Papierfotos und einfachen Modus. Gezeichnet für 390 und 820.
 
 ## Bausteine und Zustände
 
@@ -104,7 +112,9 @@ deaktiviert. **Fokus** ist überall gleich: 2 px `akzent-text`, 1 px Abstand, nu
 | Schalter | aus: `feld` mit Rand; an: Fläche `schrift` | | | Rand `linie`, Knopf `aus` |
 | Umschalter | Rahmen `feld` | Schrift `schrift` | gewählt: `gedrueckt` | `aus` |
 | Auswahlpunkt, Häkchen | Rand 1,5 px `linie-stark` | Zeile `schwebe` | `akzent`, Punkt `auf-akzent`, Zeile `akzent-sanft` | `aus` |
-| Zeile in Liste | | `schwebe` | ausgewählt: `akzent-sanft`, Schrift `schrift` | |
+| Auswahl im einfachen Modus | ohne Fläche | `schwebe` | `feld`, Ring 1,5 px `akzent-text` innen, keine grüne Fläche | `aus` |
+| Textfeld, mehrzeilig | `feld`, Rand `linie-stark` | | Rand 2 px `akzent-text` | ohne Fläche, `aus` |
+| Zeile in Liste (Pro) | | `schwebe` | ausgewählt: `akzent-sanft`, Schrift `schrift` | |
 | Menüzeile | 26 hoch, Kürzel rechts in `leise` | `akzent`, alles `auf-akzent` | | `aus`, nicht wählbar |
 
 **Verhalten**
@@ -115,12 +125,30 @@ deaktiviert. **Fokus** ist überall gleich: 2 px `akzent-text`, 1 px Abstand, nu
 - *Ebenen:* Ziehen zeigt eine 2 px breite Einfügestelle in `akzent`, die gezogene Zeile schwebt. Tastatur: Leertaste greift,
   Pfeile verschieben, Esc bricht ab. Die Zeile enthält eigene Knöpfe, also als `treegrid` auszeichnen, nicht als `listbox`.
   Augen sind immer sichtbar, Schlösser nur bei gesperrten, ausgewählten oder überfahrenen Zeilen.
+- *Textfeld:* Der Rand sitzt an einer Hülle mit 10 px Luft oben und unten, das Feld darin ist ein Vielfaches der
+  Zeilenhöhe (22) hoch. So wird nie eine Zeile angeschnitten.
 - *Auswahl auf dem Blatt:* Rahmen 1,5 px `akzent`, acht Griffe 8 × 8 in `papier` mit grünem Rand, Drehen außerhalb der Ecken.
   Griffe skalieren nicht mit dem Zoom.
 - *Befehlssuche:* 560 breit, 132 von oben, ohne Abdunklung. Gruppen, erster Treffer vorgewählt, Bereich und Kürzel
   rechts. Findet Befehle, Einstellungen und Ebenen.
 - *Vorher/Nachher:* Trennlinie 2 px `akzent`, Griff 28 × 44, Pfeiltasten in Schritten von 2 %.
 - *Zeitleiste:* ein Abschnitt je Stift in Tintenfarbe mit hellem Rand, Lücke für den Stiftwechsel, Abspielkopf in `schrift`.
+- *Stiftwahl (Pro):* Klappt neben dem Stiftfeld auf, 296 breit. Oben eine Schriftprobe in echter Breite, darunter die Sorten der
+  Bambu Suite mit ihren Breiten, Farben, Tempo, dann „Diesen Stift übertragen“. Alles gilt sofort und ist ein Schritt im Verlauf.
+- *Pipette:* Die Optionsleiste sagt, was der nächste Klick tut. Am Zeiger steht der Stift, den man bekäme.
+- *Stifte im Text:* fünf Verteilungen, jede mit einer echten Vorschau. Der Stift hängt am Wort, nicht an der Position.
+- *Stiftreihenfolge beim Ausgeben:* ziehbare Zeilen mit Sorte, Breite und Zeit; daneben steht die Zahl der Wechsel.
+- *Neun Felder:* ein kleines Blatt im echten Seitenverhältnis, jedes Feld zeigt Textzeilen an seinem Platz. Daneben steht in
+  Worten, was gewählt ist und wie weit es zum Rand ist.
+- *Einpassen:* Kanten und Abstände in Millimetern am Rahmen. Unter 2,5 mm Schrifthöhe wird nichts kleiner, dann wächst der Rahmen.
+- *Anlässe:* Felder in der Spalte, ihr Platz auf dem Blatt leuchtet mit. Fenster, Marke und Falz sind gestrichelt und werden
+  nicht gezeichnet.
+- *Plattenfoto:* Erkanntes hat eine durchgezogene grüne Kante, Unsicheres eine gestrichelte in `warnung` und eine Frage mit drei
+  Auswegen. Die geschätzte Abweichung in Millimetern steht immer dabei. Beim Nachziehen einer Ecke zeigt eine Lupe fünffach.
+- *Buchstabengrenzen (Textprobe):* senkrechte Linien mit Griff unten, benachbarte Buchstaben in zwei Tinten. Unsicheres ist gelb
+  hinterlegt. Darunter steht sofort, was übernommen wird. Pfeiltasten 3 px, mit Umschalt 15.
+- *Generatoren:* Die Auswahl zeigt echte Ergebnisse in echter Stiftbreite, keine Symbole.
+- *3D:* Am Modell ziehen dreht, die Lampe sitzt in einem eigenen Kreis. Das Ansichtenblatt folgt der Projektionsmethode 1.
 - *Einlesen:* Reihenfolge ist Dringlichkeit: „Braucht dich“, „Wird gelesen“, „Fertig“. Ein Fehler hält die anderen Blätter nicht auf.
 
 **Leer, Laden, Fehler**
@@ -140,12 +168,57 @@ Widerrufen, Wiederholen, Zoom, Hilfe und Abspielen. Im Pro-Modus hat jedes Symbo
 
 ## Bewegung
 
-- 120 ms für Farbe, 200 ms für Aufklappen und Verschieben, Kurve `--ease-ruhig`. Bewegt werden nur `transform` und
-  `opacity`, nie Breite oder Höhe.
-- Menüs und Befehlssuche erscheinen sofort. Was man hundertmal am Tag öffnet, wartet nicht.
-- Die eine große Bewegung ist der Stift: Startseite, Simulation, Probetext. Er fährt gleichmäßig, hebt zwischen Strichen ab
-  und schreibt nur, was sich geändert hat. Rückstand holt er in höchstens 3,5 s auf.
-- `prefers-reduced-motion`: Text steht sofort fertig da, Übergänge entfallen, die Simulation startet nie von selbst.
+Zum Ansehen: `docs/design/bewegung.html`, in echtem Tempo, einem Fünftel davon oder von Hand durchgezogen, auch mit weniger
+Bewegung. Bildfolgen liegen in `docs/design/bilder/folgen/`.
+
+**Grundsätze**
+
+1. Jede Bewegung erklärt etwas: woher ein Bereich kommt, was sich geändert hat, dass etwas gespeichert ist. Sonst fehlt sie.
+2. Druck antwortet in unter 100 ms. Übergänge dauern 120 bis 240 ms. Eingaben warten nie auf eine Bewegung.
+3. Was man zieht, folgt der Hand ohne Kurve und ohne Verzögerung. Federn kommen erst beim Loslassen oder Nachrücken.
+4. Alles lässt sich unterbrechen. Die neue Bewegung startet dort, wo die alte gerade steht.
+5. Menüs und Befehlssuche erscheinen sofort. Was man hundertmal am Tag öffnet, wartet nicht.
+
+**Dauern** (`--dauer-*`)
+
+| Token | ms | Wofür |
+|---|---|---|
+{{DAUERN}}
+
+**Kurven und Federn** (`--ease-*`, Federn als gerechnete `linear()`-Kurve mit fester Dauer 420 ms)
+
+| Token | Wofür |
+|---|---|
+{{KURVEN}}
+
+**Je Baustein**
+
+| Baustein | Was sich bewegt | Token | Weniger Bewegung |
+|---|---|---|---|
+| Knopf, Auswahlzeile | gedrückt auf 97,5 % | druck, ruhig | nur Farbe |
+| Zeiger darüber, Schalter, Farben | Farbe, Knopf im Schalter | kurz, ruhig | gleich, Knopf springt |
+| Werkzeugwechsel | grüne Marke fährt zum Werkzeug; alte Optionen blenden aus, neue ein | mittel, hin; kurz, weg; mittel, ruhig | Marke blendet am neuen Platz ein |
+| Ebene ziehen | Zeile hebt sich (103 %, Schatten) und klebt am Zeiger | kurz, ruhig | gleich, folgt der Hand |
+| Ebenen rücken nach | sobald die Mitte überschritten ist | feder, feder-fest | springen mit Überblendung |
+| Ebene ablegen | setzt sich mit kleinem Schwung | feder, feder | setzt sich in kurz |
+| Einrasten | Rahmen springt auf die Linie, Hilfslinien wachsen aus ihm heraus | mittel, feder-fest und ruhig | Linien blenden ein |
+| Hilfslinien nach dem Loslassen | blenden aus | mittel, weg | gleich |
+| Regler, Zahlenfeld | Griff, Zahl und Blatt folgen; Wertanzeige blendet am Griff ein | keine Kurve; kurz | gleich |
+| Einfach und Pro | dasselbe Blatt rückt an seinen Platz, Spalten gehen und kommen von ihrem Rand | lang, hin | Überblendung |
+| Buchstabe erfasst | grüner Strich fährt die erkannte Form nach, Haken wird gezeichnet, Rahmen ist schon weiter | buchstabe; lang, hin | Form blendet grün auf |
+| Nachzeichnen | lange Linien zuerst, dann kleine; das Foto tritt zurück | bild als Obergrenze | alle Linien blenden ein |
+| Ausgeben | Kopf fährt den Stiftweg, hält beim Stiftwechsel an | Zeitleiste; Hinweis mittel | startet nie von selbst |
+| Gespeichert | Haken wird gezeichnet, Uhrzeit rückt weiter | lang, ruhig | Haken und Uhrzeit blenden ein |
+| Widerrufen | das Geänderte rückt zurück, sein Rahmen leuchtet kurz auf | mittel, hin | Rahmen leuchtet auf |
+| Zoom | folgt der Geste, läuft nach dem Loslassen aus | feder, feder-fest | endet sofort |
+| Startseite | Stift schreibt nur, was sich geändert hat, holt Rückstand in rund 4 s auf; Ergebnisse zeichnen sich beim ersten Ankommen | bild | alles steht fertig da |
+
+**Technik.** Bewegt werden nur `transform` und `opacity`. Zwei Ausnahmen: Farbe an kleinen Flächen und `stroke-dashoffset`, denn
+der gezeichnete Strich ist die eigene Handschrift der Anwendung. Viele Striche laufen auf einem Canvas, nicht als hunderte
+SVG-Pfade. Unter dem Stift bewegt sich beim Schreiben nichts. Ziel sind 60 Bilder je Sekunde, auf dem iPad 120.
+
+**Weniger Bewegung** (`prefers-reduced-motion`): Wege werden Überblendungen in `kurz` am neuen Ort. Nichts entfällt, was eine
+Auskunft gibt, und das Endbild ist dasselbe. Was der Hand folgt, folgt ihr weiter.
 
 ## Sprache
 
@@ -162,5 +235,6 @@ Zahlen deutsch mit Komma und Einheit, Dauer gerundet mit „etwa“.
 - Weiße Schrift auf Grün, Grün für bloße Zierde, Tintenfarben in der Bedienung
 - Grau in Grau unter 4,5 : 1, Schrift unter 11 px
 - Dialoge für Dinge, die am Ort gehen
+- Bewegung, die nichts erklärt: Einblenden beim Scrollen, Schweben, Pulsieren, Federn an Menüs
 
 Ausnahme: Fotos dürfen Licht, Körnung und Verlauf haben. Sie sind Inhalt, keine Oberfläche.

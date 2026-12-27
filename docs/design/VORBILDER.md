@@ -23,6 +23,13 @@ beruht die Auswahl auf Vorschaubild und Beschreibung.
 | Vorher/Nachher | [Image Compare (chatcn)](https://21st.dev/@aadixc0de/components/image-compare) | Ziehen, Klicken und Pfeiltasten; Schilder für beide Seiten | |
 | Ausgeben | [Playback Scrubber](https://21st.dev/@sltowl/components/matte-scrub-slider) | Abspielkopf auf Balken, Vergangenes kräftig, Kommendes blass | Wellenform |
 | Startseite | [Tally](https://21st.dev/community/sites?site=tally.so&section=02-section) | Das Produkt selbst ist die Bühne, knapper Titel darüber | Kritzeleien am Rand, zentrierter Aufbau |
+| Generatoren | [Thumbnail Image Viewer](https://21st.dev/@ibrandify/components/thumbnail-image-viewer) | ein großes Ergebnis, daneben kleine echte Vorschauen | Pfeile über dem Bild |
+| Ebenen, Stiftreihenfolge | [Reorder List](https://21st.dev/@ddoemonn/components/reorder-list), [Drag Item](https://21st.dev/@ai2/components/item-drag) | gegriffene Zeile hebt sich, die anderen rücken nach | Karten je Zeile |
+| Textprobe, Grenzen | [Clip Trimmer](https://21st.dev/@kokonutd/components/kokonut-clip-trimmer) | Griffe an senkrechten Grenzen, Inhalt dazwischen sofort sichtbar | Zeitleiste, dunkler Kasten |
+| Anlässe | [Live Preview Form](https://21st.dev/@dhxwhy/components/live-preview-form) | Felder füllen sich in der Vorschau, der Platz leuchtet mit | Kreditkarten-Optik |
+| Auswahl im einfachen Modus | [Option Picker](https://21st.dev/@goosen-x/components/gooseui-option-picker) | Ring statt Farbfläche | große Radien |
+
+Die Funde der letzten fünf Zeilen (Runde zwei) beruhen auf Vorschaubild und Beschreibung, nicht auf Quelltext.
 
 ## Lücken
 
@@ -32,6 +39,11 @@ beruht die Auswahl auf Vorschaubild und Beschreibung.
   sind eigener Entwurf.
 - **Schriftprüfung mit Scan unter dem Strich, Übungsblatt mit vielen Kästchen, Zeitleiste nach Stiften, gesperrter Export:**
   kein passender Treffer, eigener Entwurf.
+- **Stiftwahl, neun Felder, Plattenfoto mit Erkennung, Ansichtenblatt, Lichtrichtung:** nichts Passendes. Farbwähler passen
+  nicht, weil Stifte feste Sorten sind.
+- **Briefmaße:** Anschriftfeld 85 × 45 mm, 20 mm von links, 45 mm von oben (DIN 5008, Form B) nach
+  [onlinebrief24](https://www.onlinebrief24.de/storage/downloads/masse_briefbogen_din_5008_typ_b.pdf) und
+  [Haufe](https://www.haufe.de/id/beitrag/perfekt-strukturiert-din-gerechte-korrespondenz-5-seitenraender-HI14225527.html).
 
 ## Prüfung mit `check`
 

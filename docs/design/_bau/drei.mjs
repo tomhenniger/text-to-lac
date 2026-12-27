@@ -106,7 +106,7 @@ if (process.argv[1]?.endsWith('drei.mjs')) {
       flaeche: mm([...schraffur(R, entlang([.18, 1, .1], 1.15), (k, m) => R.ton[k] > .3 + n(k, m)), ...schraffur(R, entlang([.78, .2, -.6], 1.35), (k, m) => R.ton[k] > .6 + n(k, m)), ...schraffur(R, entlang([.62, .75, .4], 1.35), (k, m) => R.ton[k] > .8 + n(k, m))], .1),
       parallel: mm(schraffur(R, (f => k => O(k) ? f(k) : NaN)(feld(R, 45, 11)), (k, m) => R.ton[k] > .42 + n(k, m)), .1),
       kreuz: mm([[45, .36], [-45, .56], [0, .74], [90, .88]].flatMap(([w, s]) => schraffur(R, (f => k => O(k) ? f(k) : NaN)(feld(R, w, 11)), (k, m) => R.ton[k] > s + n(k, m))), .1) };
-    // Tonwerte klein, für Punktbild und Fadenbild
+    // Tonwerte klein, für Punktbild
     const tw = 208, th = 144; aus.kanneTon = { w: tw, h: th, t: Array.from({ length: tw * th }, (_, i) => { const x = (i % tw) * 5 + 2, y = floor(i / tw) * 5 + 2, k = y * W + x; return Math.round((R.art[k] ? R.ton[k] : 0) * 99); }).join(',') };
     // Drehfolge
     aus.folge = [-50, -10, 30, 70, 110, 150].map(az => { const q = strahlen({ sdf: kanne, az, el: 24, mitte: [2, 3, 0], einheit: .23, W: 520, H: 360, licht: [-.62, .78, .5], schritt: .72 }); return { kanten: mm(kanten(q, { winkel: .72, tiefe: 5, glatt: 7, tol: .3, kurz: 14 }), .1), flaeche: mm(schraffur(q, k => q.art[k] === 1 ? (q.py[k] + q.px[k] * .18) / 2.1 : NaN, k => q.ton[k] > .42, { kurz: 5 }), .1) }; }); }

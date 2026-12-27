@@ -9,10 +9,16 @@ Mit dem Stifthalter eines Bambu-Lab-Druckers (A2L) echte Striche aufs Papier bri
 
 1. **Text schreiben**, in einer eingebauten Ein-Linien-Schrift oder in der eigenen Handschrift
 2. **Zeichnung nachzeichnen**, aus Foto oder Scan oder von Hand auf einer blassen Vorlage
-3. **Handschrift erfassen**, einfach in rund 5 Minuten oder detailliert in 20 bis 30
+3. **Handschrift erfassen**, einfach in rund 5 Minuten oder detailliert in 20 bis 30, auf Wunsch mit einer Textprobe von 10 Minuten
 
-Alles landet auf einem Blatt und geht als `.lac` in die Bambu Suite, dazu SVG und PNG. Weitere Werkzeuge (QR, Spirograph,
-3D, Foto-Stile) sind Zugabe und liegen nie im Weg dieser drei.
+Dazu kommen **Generatoren**, vom schattierten 3D-Modell über Ansichtenblatt und Muster bis zum QR-Code. Sie haben eine eigene
+Auswahl mit echten Vorschauen und müssen mit ihren Vorgaben schon gut aussehen. Beim ersten Besuch stehen die drei Wege vorn.
+
+Alles landet auf einem Blatt und geht als `.lac` in die Bambu Suite, dazu SVG und PNG. Zwei Dinge gelten für jeden Weg:
+
+- **Wohin auf dem Papier** sagt man, statt es auszumessen: lostippen, einen Rahmen ziehen, einen Anlass wählen oder das Papier
+  auf der Platte fotografieren.
+- **Womit gezeichnet wird**, ist je Ebene und je Textstelle wählbar. Die Reihenfolge der Stifte steht vor dem Ausgeben fest.
 
 Alles läuft im Browser: kein Server, kein Konto, Deutsch und Englisch.
 
@@ -38,6 +44,8 @@ Nachziehen; Telefon zum Fotografieren und für kurze Texte.
 | Einstieg | „Was möchtest du aufs Papier bringen?“ | letztes Dokument |
 | Aufbau | ein Schritt nach dem anderen, große Vorschau | Menü, Werkzeuge, Blatt, Bereiche |
 | Einstellungen | wenige, in Alltagsworten | alle, mit Einheit und Zahl |
+| Platz auf dem Blatt | lostippen, neun Felder, Foto der Platte | dazu Koordinaten, Hilfslinien, Ausrichten |
+| Stifte | ein Stift oder fünf fertige Verteilungen im Text | je Ebene, übertragen, ersetzen, eigene Stifte |
 | Ebenen, Kürzel | unsichtbar, nicht nötig | ja |
 | Ausgabe | derselbe Bildschirm mit Simulation und Sperre | derselbe |
 
@@ -57,7 +65,9 @@ Ein-Linien-Schriftzug „Handschrift“, Grün `#00ae42` der einzige Akzent.
 4. **Auffälliges zuerst.** Beim Einlesen und Prüfen steht oben, was einen Menschen braucht.
 5. **Jederzeit aufhören können.** Erfassen, Nachzeichnen und Dokumente sichern sich selbst.
 6. **Ein Weg, zwei Tiefen.** Einfach und Pro teilen Dokument, Bausteine und Sprache. Es gibt keine Funktion doppelt.
-7. **Nie halb fertig.** Jede Fläche hat Leer-, Lade- und Fehlerzustand, beide Themen und beide Sprachen.
+7. **Bewegung ist eine Auskunft.** Sie zeigt, woher etwas kommt oder dass es gespeichert ist, und hält nie auf.
+8. **Unsicheres wird gefragt, nicht geraten.** Erkanntes nennt seine Genauigkeit in Millimetern oder zeigt die Stelle.
+9. **Nie halb fertig.** Jede Fläche hat Leer-, Lade- und Fehlerzustand, beide Themen und beide Sprachen.
 
 ## Was es nicht sein soll
 

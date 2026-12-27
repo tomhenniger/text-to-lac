@@ -17,7 +17,9 @@ export const LISTE = [
   ...['brief', 'umschlag', 'postkarte', 'klappkarte', 'etikett'].map((a, i) => ['anlass-' + a, 'anlass', (i % 2 ? 'dunkel' : 'hell') + '+a-' + a, D]), ['anlass-brief-dunkel', 'anlass', 'dunkel+a-brief', D],
   ['platte', 'platte', 'hell', D], ['platte-dunkel', 'platte', 'dunkel', D], ['platte-ecken', 'platte', 'dunkel+ecken', D], ['platte-ecken-hell', 'platte', 'hell+ecken', D], ['platte-unsicher', 'platte', 'hell+unsicher', D], ['platte-unsicher-dunkel', 'platte', 'dunkel+unsicher', D], ['einmessen', 'einmessen', 'hell', D], ['einmessen-dunkel', 'einmessen', 'dunkel', D],
   ['textprobe-ipad', 'textprobe-ipad', 'hell', P], ['textprobe-ipad-dunkel', 'textprobe-ipad', 'dunkel', P], ['textprobe-pruefen', 'textprobe-pruefen', 'hell', D], ['textprobe-pruefen-dunkel', 'textprobe-pruefen', 'dunkel', D], ['textprobe-geklaert', 'textprobe-pruefen', 'hell+geklaert', D],
+  ['bewegung', 'bewegung', 'hell+standbild', D, { ganz: true }], ['bewegung-dunkel', 'bewegung', 'dunkel+standbild', D, { ganz: true }],
   ['generatoren', 'generatoren', 'hell', D], ['generatoren-dunkel', 'generatoren', 'dunkel', D], ['generator-3d', 'generator-3d', 'hell', D], ['generator-3d-dunkel', 'generator-3d', 'dunkel+stil-kreuz', D], ['ansichtenblatt', 'generator-3d', 'hell+blatt', D], ['ansichtenblatt-dunkel', 'generator-3d', 'dunkel+blatt', D], ['drehfolge', 'generator-3d', 'hell+folge', D],
+  ['index', 'index', 'hell', D, { ganz: true, nur: 1 }], ['index-dunkel', 'index', 'dunkel', D, { nur: 1 }],
   ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
 const filter = process.argv[2], roh = process.argv.includes('--roh');
