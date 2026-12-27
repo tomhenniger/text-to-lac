@@ -353,6 +353,8 @@ export function annotate(list: readonly Measure[], axes: readonly Axis[], f: Fie
     }
     return (n / 20) * Math.hypot(b[0] - a[0], b[1] - a[1]);
   };
+  /** Dicht an einer Maßlinie läse sich ein Hinweis wie ihre Zahl. */
+  const beside = (r: Rect): boolean => out.lines.some(({ kind, seg: [a, b] }) => kind === 'dim' && hits(r, { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) }, 3));
   // Hinweislinien: Kandidaten rund um die Ansicht, die kürzeste freie gewinnt.
   const reach = { x0: -hx, x1: hx, y0: -hy, y1: hy };
   const grow = (r: Rect): void => {
@@ -445,11 +447,12 @@ export function annotate(list: readonly Measure[], axes: readonly Axis[], f: Fie
       const y0 = [cy - height / 2, cy + height / 2] as const;
       // Jedes Stück, um das die Ansicht samt Maßen wächst, kostet Maßstab.
       const bigger = Math.max(0, reach.x0 - x[0]) + Math.max(0, x[1] - reach.x1) + Math.max(0, reach.y0 - y0[0]) + Math.max(0, y0[1] - reach.y1);
+      const near = beside({ x: x[0], y: y0[0], w: width, h: height }) ? 30 : 0;
       let best: { p: Placed; cost: number } | null = null;
       for (const o of some) {
         const b = build(cx, cy, o);
         if (!b) continue;
-        const cost = b.long + b.steep + bigger * 0.9;
+        const cost = b.long + b.steep + bigger * 0.9 + near;
         if (!best || cost < best.cost) best = { p: b.p, cost };
       }
       if (best) tries.push(best);
