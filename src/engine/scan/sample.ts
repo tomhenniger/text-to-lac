@@ -19,9 +19,9 @@ const SCALE = 14;
 
 /** Liest eine linierte Seite der Textprobe als Striche ein. */
 export function scanSamplePage(img: Rgba, { onProgress }: ScanOptions = {}): SamplePage {
-  const { sheet, align } = locate(img);
+  const { sheet, align, bow } = locate(img);
   if (sheet.id?.extent !== 'sample') throw new EngineError('scan-not-sample', { de: 'Das ist keine Seite der Textprobe.', en: 'This page does not belong to the writing sample.' });
-  const warp = flatten(img, sheet, align);
+  const warp = flatten(img, sheet, align, bow);
   onProgress?.(0.2);
   const baselines = sampleLines(sheet);
   // Zwischen Anleitung oben und Fußzeile, von Blattrand zu Blattrand: Wer über die Linie hinausschreibt, verliert nichts.

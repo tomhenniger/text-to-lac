@@ -1,5 +1,5 @@
 import type { FontFace } from '../font/face.ts';
-import type { GlyphPosition, Stroke } from '../types.ts';
+import type { GlyphPosition, Point, Stroke } from '../types.ts';
 
 /** Ein geschriebener Strich in mm auf dem Blatt, y nach unten. Zeit (ms) und Druck (0..1) je Punkt, wenn bekannt. */
 export interface PenStroke {
@@ -41,6 +41,8 @@ export interface AlignedLetter {
   pieces: Piece[];
   /** Geht der Stift ohne Absetzen zum nächsten Buchstaben weiter? */
   joined: boolean;
+  /** Grenze zum nächsten Buchstaben in mm auf dem Blatt, von oben nach unten in Schreibneigung; null am Wortende. */
+  edge: [Point, Point] | null;
 }
 
 export interface AlignedWord {

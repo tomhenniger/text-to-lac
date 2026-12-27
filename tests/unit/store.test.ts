@@ -7,6 +7,7 @@ import { drawLayer, placeLayers, type Sources } from '../../src/engine/plot/docu
 import { newTextLayer } from '../../src/engine/text/defaults.ts';
 import type { Doc, HandFont, Layer } from '../../src/engine/types.ts';
 import { read, readAll, update, write } from '../../src/store/db.ts';
+import { check, handFont } from '../../src/store/schema.ts';
 import { edit, editLayer, flush, openDoc, redo, select, undo, useEditor } from '../../src/store/editor.ts';
 import { fileName, fontFile, outlineFontId, readFile } from '../../src/store/files.ts';
 import { loadFont } from '../../src/store/fonts.ts';
@@ -80,6 +81,17 @@ describe('Dateien', () => {
     expect(fileName('a/b:c*?"<>|\u0000 d', 'lac')).toBe('a b c d.lac');
     expect(fileName('../..', 'svg')).not.toContain('/');
     expect(fileName('  ', 'png')).toBe('Handschrift.png');
+  });
+});
+
+describe('Paarabstände', () => {
+  const pairs = [{ left: 'A', right: 'v', gap: -40.5, count: 3 }];
+  it('gehen durch die Datei, alte Schriften ohne sie bleiben gültig', () => {
+    expect(check(handFont, { ...font('a'), pairs }).pairs).toEqual(pairs);
+    expect('pairs' in check(handFont, font('a'))).toBe(false);
+  });
+  it.each([[{ left: 'Av', right: 'v' }], [{ gap: 1e6 }], [{ gap: NaN }], [{ count: -1 }]])('weist %j ab', (bad) => {
+    expect(() => check(handFont, { ...font('a'), pairs: [{ ...pairs[0], ...bad }] })).toThrow();
   });
 });
 

@@ -9,7 +9,8 @@ import { Aligner } from './align.ts';
 import { harvest } from './harvest.ts';
 import { strokesOf } from './pieces.ts';
 import { coverage, PROBE_TEXTS, words } from './texts.ts';
-import type { AlignInput, AlignResult } from './types.ts';
+import { check, handFont } from '../../store/schema.ts';
+import type { AlignInput, AlignResult, PenStroke } from './types.ts';
 
 const hand = (name: string): HandFont => toHandFont([fontScript(name)], name);
 const font = (...names: string[]): FontFace[] => names.map((n) => faceOf(hand(n)));
@@ -102,7 +103,36 @@ describe('Zuordnung', () => {
     expect(h.font.style.slantDeg).toBeGreaterThan(2);
     expect(h.font.style.slantDeg).toBeLessThan(12);
     expect(h.font.style.connect).toBeLessThan(0.05);
-    expect(h.pairs.length).toBeGreaterThan(50);
+    expect(h.font.pairs!.length).toBeGreaterThan(50);
+    expect(check(handFont, h.font)).toEqual(h.font);
+    // Noch einmal übernehmen misst dieselben Paare, statt sie anzuhängen.
+    const again = harvest(p.result, print.strokes, h.font, { lang: 'de', source: 'screen', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
+    expect(again.font.pairs!.length).toBe(h.font.pairs!.length);
+  });
+  it.each([['Druck', 'EMSNixish', 0], ['verbunden', 'HersheySans1', 1]] as const)('Grenzen folgen der Neigung und trennen die Buchstaben (%s)', (_, name, connect) => {
+    const slantDeg = 22;
+    const page = writePage('Die alte Dame liest abends gern dicke Romane und trinkt dabei Tee.', fontScript(name), { ...style, slantDeg, connect, trouble: 0 }, 4);
+    const { result } = solve({ text: page.text, strokes: page.strokes, start: font('EMSReadability') });
+    let edges = 0;
+    let clean = 0;
+    for (const { letters } of result.words) {
+      expect(letters.at(-1)!.edge).toBeNull();
+      letters.forEach(({ edge, pieces }, i) => {
+        if (!edge) return;
+        const [[tx, ty], [bx, by]] = edge;
+        expect((Math.atan2(tx - bx, by - ty) * 180) / Math.PI).toBeCloseTo(result.slantDeg, 0);
+        const right = (p: PenStroke['points'][number]): number => p[0] - (bx + ((tx - bx) * (by - p[1])) / (by - ty));
+        const share = (l: typeof pieces, side: number): number => {
+          const all = strokesOf(l, page.strokes).flat();
+          return all.filter((q) => right(q) * side > -0.25).length / all.length;
+        };
+        edges++;
+        if (share(pieces, -1) > 0.8 && share(letters[i + 1]!.pieces, 1) > 0.8) clean++;
+      });
+    }
+    expect(result.slantDeg).toBeGreaterThan(14);
+    expect(edges).toBeGreaterThan(30);
+    expect(clean / edges).toBeGreaterThan(0.9);
   });
   it('nimmt Verbindungen als eigene Glyphen auf', () => {
     const h = harvest(c.result, joined.strokes, hand('EMSReadability'), { lang: 'en', source: 'paper', id: 'tp', now: '2026-12-27T00:00:00.000Z' });

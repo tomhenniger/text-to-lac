@@ -1,6 +1,6 @@
 import { EngineError } from '../engine/errors.ts';
 import type { ParamValue, ParamValues } from '../engine/params.ts';
-import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, Paper, PathItem, Point, Stroke, StyleProfile, Transform, Underlay, Variation } from '../engine/types.ts';
+import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, PairSpacing, Paper, PathItem, Point, Stroke, StyleProfile, Transform, Underlay, Variation } from '../engine/types.ts';
 
 /**
  * Prüft fremde Daten und baut sie Feld für Feld neu auf. Was nicht zum Schema gehört, kommt nie mit,
@@ -108,8 +108,14 @@ const style = object<StyleProfile>({
   wordSpacing: num(0.1, 10),
   connect: num(0, 1),
 });
+const letter: Check<string> = (v, at, n) => {
+  const c = glyphKey(v, at, n);
+  if ([...c].length !== 1) throw new FormatError(at, 'kein einzelnes Zeichen');
+  return c;
+};
+const pair = object<PairSpacing>({ left: letter, right: letter, gap: num(-2000, 2000), count: int(0, 1e6) });
 export const handFont: Check<HandFont> = (v, at, n) => {
-  const f = object<HandFont>({
+  const f = object<Omit<HandFont, 'pairs'>>({
     format: oneOf('handschrift-font'),
     version: oneOf(2),
     id,
@@ -123,7 +129,8 @@ export const handFont: Check<HandFont> = (v, at, n) => {
     style,
   })(v, at, n);
   if (new Set(f.glyphs.map((g) => g.key)).size !== f.glyphs.length) throw new FormatError(at, 'doppeltes Zeichen');
-  return f;
+  const { pairs } = v as Record<string, unknown>;
+  return pairs === undefined ? f : { ...f, pairs: list(pair, 20_000)(pairs, `${at}.pairs`, n) };
 };
 
 const mm = num(-10_000, 10_000);

@@ -56,6 +56,9 @@ describe('Textprobe vom Papier', () => {
     expect(s.foundRight / s.written).toBeGreaterThan(0.85);
     expect(s.sureRight / Math.max(1, s.sure)).toBeGreaterThan(0.97);
   }, 60_000);
+  it('liest stark gewölbtes Papier', () => {
+    expect(onPaper(page, 'de', { ...PHONE, bend: 3.5 }, 4).kept).toBeGreaterThan(0.95);
+  }, 60_000);
   it('hängt Seiten in Druckreihenfolge untereinander', () => {
     const sheets = createSampleSheets('de', 'A4');
     const stroke = [[20, 40], [30, 40]] as [number, number][];

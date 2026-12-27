@@ -1,5 +1,5 @@
 import { bbox, resample, simplify } from '../geometry.ts';
-import type { Glyph, GlyphEntry, GlyphPosition, HandFont, Lang, Point, Stroke, StyleProfile } from '../types.ts';
+import type { Glyph, GlyphEntry, GlyphPosition, HandFont, Lang, PairSpacing, Point, Stroke, StyleProfile } from '../types.ts';
 import { LSB, RSB } from '../font/face.ts';
 import { JOINS, WORDS } from '../template/charset.ts';
 import { slantOf } from './frame.ts';
@@ -7,16 +7,8 @@ import { strokesOf } from './pieces.ts';
 import { apart, DIM, dotsOf, splat, type Template, template } from './shape.ts';
 import type { AlignedLetter, AlignResult, PenStroke } from './types.ts';
 
-/** Abstand eines Buchstabenpaars in Font-Einheiten, zusätzlich zu Vorbreiten und `style.letterSpacing`. */
-export interface PairSpacing {
-  left: string;
-  right: string;
-  gap: number;
-  count: number;
-}
 export interface Harvest {
   font: HandFont;
-  pairs: PairSpacing[];
   /** Neue Varianten je Schlüssel. */
   added: { key: string; count: number }[];
   /** Zeichen des Texts ohne einen einzigen sicheren Treffer. */
@@ -93,7 +85,7 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
 
   const gaps: { left: string; right: string; gap: number }[] = [];
   const spaces: number[] = [];
-  let pairs = 0;
+  let edges = 0;
   let joins = 0;
   const pool = new Map<string, Taken[]>();
   const put = (key: string, t: Taken): void => void (pool.get(key) ?? pool.set(key, []).get(key)!).push(t);
@@ -108,7 +100,7 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
     w.letters.forEach((l, i) => {
       const n = w.letters[i + 1];
       if (!n?.pieces.length || !l.pieces.length || !isLetter(l.char) || !isLetter(n.char)) return;
-      pairs++;
+      edges++;
       if (l.joined) joins++;
     });
     const [a, b] = [seen[j]!.at(-1), seen[j + 1]?.[0]];
@@ -198,17 +190,20 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
         letterSpacing: round(letterSpacing),
         spacingJitter: round(spreadOf([...byPair.values()].filter((v) => v.length > 1).flatMap((v) => v.map((x) => x - median(v))))),
         wordSpacing: Math.round(Math.max(0.3, (median(spaces) || base.spaceWidth) / base.spaceWidth) * 100) / 100,
-        connect: pairs ? Math.round((joins / pairs) * 100) / 100 : 0,
+        connect: edges ? Math.round((joins / edges) * 100) / 100 : 0,
       }
     : base.style;
 
+  // Wenige Messungen zählen nur zum Teil; ein einzelnes verrutschtes Paar soll nicht in jedem Wort auffallen.
+  const seenPairs: PairSpacing[] = [...byPair].flatMap(([k, v]) => {
+    const [left, right] = [...k];
+    return measured && v.length > 1 ? [{ left: left!, right: right!, gap: round((median(v) * v.length) / (v.length + 1)), count: v.length }] : [];
+  });
+  const pairs = [...(base.pairs ?? []).filter((p) => !seenPairs.some((s) => s.left === p.left && s.right === p.right)), ...seenPairs];
+
   const chars = new Set(result.words.flatMap((w) => w.letters.map((l) => l.char)));
   return {
-    font: { ...base, updatedAt: opts.now, glyphs: [...entries.values()].filter((e) => e.variants.length), style },
-    pairs: [...byPair].flatMap(([k, v]) => {
-      const [left, right] = [...k];
-      return v.length > 1 ? [{ left: left!, right: right!, gap: round(median(v)), count: v.length }] : [];
-    }),
+    font: { ...base, updatedAt: opts.now, glyphs: [...entries.values()].filter((e) => e.variants.length), style, ...(pairs.length && { pairs }) },
     added,
     without: [...chars].filter((c) => !pool.has(c)),
   };
