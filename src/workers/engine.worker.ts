@@ -1,6 +1,7 @@
 import { Aligner } from '../engine/align/align.ts';
 import { EngineError } from '../engine/errors.ts';
 import type { FontFace } from '../engine/font/face.ts';
+import { trialOf } from '../engine/font/trial.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
 import type { GeneratorInput } from '../engine/generators/index.ts';
 import { loadModel } from '../engine/model3d/load.ts';
@@ -22,7 +23,7 @@ import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
 import type { Layer } from '../engine/types.ts';
 import { read } from '../store/db.ts';
-import { loadFont } from '../store/fonts.ts';
+import { helperFaces, loadFont } from '../store/fonts.ts';
 import { decodeImage } from './decode.ts';
 import type { JobKind, Jobs, Reply, Request } from './jobs.ts';
 
@@ -95,6 +96,7 @@ const handlers: Handlers = {
     return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
   },
   scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  trial: async (request) => trialOf(request, await helperFaces()),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
   plate: async ({ imageId, corners, turn }, onProgress) => readPlate(await needImage(imageId), { corners, turn, onProgress }),
   plateSheet: async ({ imageId, lens, corners, snap }) => sheetFromCorners(await needImage(imageId), lens, corners, snap),
@@ -102,7 +104,10 @@ const handlers: Handlers = {
   plateImage: async ({ imageId, lens }) => encodePng(plateImage(await needImage(imageId), lens)),
   looseSheet: async ({ imageId, corners, paper }) => readLooseSheet(await needImage(imageId), corners, paper),
   palette: async ({ imageId, count }) => extractPalette(shrink(await needImage(imageId), 300), count),
-  preview: async ({ imageId, longest }) => shrink(await needImage(imageId), longest),
+  preview: async ({ imageId, longest }) => {
+    const img = await needImage(imageId);
+    return { ...shrink(img, longest), full: [img.w, img.h] };
+  },
   route: ({ groups }) => planRoute(groups),
   lac: async ({ groups, offset }) => buildLac(groups, await thumbnail(groups), offset),
   png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),

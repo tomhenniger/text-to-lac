@@ -81,7 +81,7 @@ function drawContent(layer: Layer, paper: Paper, src: Sources, onProgress?: (don
       const input = layer.assetId ? src.asset(layer.assetId) : undefined;
       if (layer.assetId && !input) return { ...EMPTY, unavailable: 'asset' };
       const face = layer.fontId ? src.font(layer.fontId) : undefined;
-      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', ...(layer.lang && { lang: layer.lang }), ...(face && { lettering: faceLettering(face) }) }, onProgress) };
+      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', ...(face && { lettering: faceLettering(face) }) }, onProgress) };
     }
     case 'path': {
       const groups = new Map<string | null, StrokeGroup>();

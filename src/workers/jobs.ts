@@ -12,6 +12,7 @@ import type { ProofPlan, ProofRequest, ProofSheet } from '../engine/proof/sheet.
 import type { ScannedPage } from '../engine/scan/index.ts';
 import type { SamplePage } from '../engine/scan/sample.ts';
 import type { SampleRequest } from '../engine/template/pdf.ts';
+import type { Trial, TrialRequest } from '../engine/font/trial.ts';
 import type { SheetRequest } from '../engine/template/sheet.ts';
 import type { Quad } from '../engine/trace/sheet.ts';
 import type { Layer, Paper, Stroke } from '../engine/types.ts';
@@ -22,6 +23,8 @@ export interface Jobs {
   draw: [{ layer: Layer; paper: Paper; preview?: boolean }, LayerDrawing];
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
+  /** Probetext in einer Schrift, wie sie gerade ist, auch ungespeichert; sagt, was ergänzt ist. */
+  trial: [TrialRequest, Trial];
   detectSheet: [{ imageId: string }, Quad | null];
   /** Foto der Platte lesen; `corners` und `turn` sind die Antworten auf `PlateReading.ask`. */
   plate: [{ imageId: string; corners?: Quad; turn?: Turn }, PlateReading];
@@ -33,8 +36,8 @@ export interface Jobs {
   /** Foto nur vom Blatt, ohne Platte: Plätze darauf, Lage aus dem Papier des Dokuments. */
   looseSheet: [{ imageId: string; corners: Quad; paper: Paper }, { lens: Lens; sheet: PlateSheet } | null];
   palette: [{ imageId: string; count: number }, string[]];
-  /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. */
-  preview: [{ imageId: string; longest: number }, Rgba];
+  /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. `full` sind die Pixel des Originals. */
+  preview: [{ imageId: string; longest: number }, Rgba & { full: [w: number, h: number] }];
   route: [{ groups: PlotGroup[] }, PlotGroup[]];
   /** `offset` ist der Versatz des Druckers (`printerOffset()`), Pflicht, damit ihn niemand vergisst. */
   lac: [{ groups: PlotGroup[]; offset: Offset }, Uint8Array<ArrayBuffer>];
@@ -60,7 +63,7 @@ export interface Jobs {
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, proofSheet: 30, proofReview: 120, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, trial: 20, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, proofSheet: 30, proofReview: 120, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

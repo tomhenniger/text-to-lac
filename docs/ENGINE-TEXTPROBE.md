@@ -68,7 +68,10 @@ sich kein Fehler selbst bestätigt.
 - Enge, kleine Schrift mit dickem Stift verschmilzt auf dem Papier. Ein feiner Stift hilft; auf dem Bildschirm
   tritt das nicht auf.
 - Kurze Texte ohne erfasstes Minimum lernen wenig: Bei 277 Zeichen echter Druckschrift galten je Seite 0 bis 30 % der Buchstaben als
-  sicher. Mit Minimum sind es in Druckschrift über 80 %, verbunden rund ein Drittel (simuliert).
+  sicher.
+- Der Kurztext (rund 200 Zeichen) lohnt sich nur mit erfasstem Minimum und abgesetzten Buchstaben: digital 95,8 % übernommen,
+  davon alle richtig (5 Seiten, echte Zeichen), vom Papier 80,7 / 97,9 % (3 Seiten). Verbunden sind es nur 35 und 27 %, ein Drittel der
+  Buchstaben bleibt ohne Form. Nachmessen: `node tools/pruefstand/textprobe.ts prüfen --uji --start minimum --länge kurz [--papier]`.
 - Wer große Teile streicht und neu anfängt, bekommt eine falsche Zuordnung mit niedriger Sicherheit. Besser ein neues Blatt.
 - Über 4 mm Wölbung ist die Seitenkennung unlesbar. Es kommt eine Fehlermeldung, kein falsches Ergebnis. Das gilt für die
   Kästchenseiten genauso.

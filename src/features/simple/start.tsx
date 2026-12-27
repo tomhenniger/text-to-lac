@@ -2,26 +2,28 @@ import type { ReactNode } from 'react';
 import { openFiles, newDocument, openSaved, pickFiles } from '../../app/files.ts';
 import { report } from '../../app/notify.ts';
 import { HelpButton } from '../../app/parts.tsx';
-import { go } from '../../app/route.ts';
+import { go, showSheet } from '../../app/route.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { DocThumb } from '../../app/thumb.tsx';
 import { useFormat } from '../../i18n/format.ts';
 import { useLang, useTexts } from '../../i18n/index.ts';
-import { useEditor } from '../../store/editor.ts';
 import { useLibrary } from '../../store/library.ts';
 import { Button } from '../../ui/button.tsx';
 import { Icon } from '../../ui/icon.tsx';
-import house from './foto-haus.jpg';
+import house from '../../ui/foto-haus.jpg';
 import art from './start-art.json';
 import './start.css';
 import { texts } from './texts.ts';
 
 const write = async (): Promise<void> => {
   await newDocument();
-  await (await import('./new-text.ts')).addTextLayer();
-  // Die leere Ebene gehört zum neuen Blatt: Rückgängig beginnt bei der ersten eigenen Änderung.
-  useEditor.setState({ past: [] });
+  await (await import('../../app/page-text.ts')).startText();
   go('text');
+};
+
+const occasion = async (): Promise<void> => {
+  await newDocument();
+  await (await import('./occasion-model.ts')).startOccasion();
 };
 
 /** Start des einfachen Modus: drei Bögen auf dem Tisch, darunter die letzten Projekte. */
@@ -57,7 +59,7 @@ export default function Start() {
         <section className="start-recent" aria-label={t.recent}>
           {docs.length > 0 && <h2>{t.recent}</h2>}
           {docs.map((d) => (
-            <button key={d.id} type="button" className="start-doc" onClick={() => void openSaved(d.id).then(() => go('text')).catch(report)}>
+            <button key={d.id} type="button" className="start-doc" onClick={() => void openSaved(d.id).then(showSheet).catch(report)}>
               <span>
                 <DocThumb id={d.id} version={d.updatedAt} landscape={58} portrait={76} />
               </span>
@@ -68,6 +70,9 @@ export default function Start() {
             </button>
           ))}
           <div className="start-more">
+            <Button variant="ghost" icon="brief" onClick={() => void occasion().catch(report)}>
+              {t.occasions}
+            </Button>
             <Button variant="ghost" icon="kacheln" onClick={() => go('werkzeuge')}>
               {t.generators}
             </Button>

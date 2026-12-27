@@ -4,7 +4,7 @@ import { coarsen, type Mesh, yUpToZUp } from '../model3d/mesh.ts';
 import { renderView, type SectionPlane, type Shading, type ViewStyle } from '../model3d/render.ts';
 import { gridSheet, type GridView, technicalSheet } from '../model3d/sheet.ts';
 import { bool, flag, label, num, number, type ParamValues, select, str, text } from '../params.ts';
-import type { Drawing } from '../types.ts';
+import type { Drawing, Lang } from '../types.ts';
 import { bbox, mapStrokes } from '../geometry.ts';
 import { drawing } from './common.ts';
 import type { Generator } from './types.ts';
@@ -190,6 +190,17 @@ export const model: Generator = {
     text('author', label('Gezeichnet von', 'Drawn by'), '', { maxLength: 40, visibleIf: { key: 'titleBlock', in: [true] } }),
     text('date', label('Datum', 'Date'), '', { maxLength: 20, visibleIf: { key: 'titleBlock', in: [true] } }),
 
+    select(
+      'lang',
+      label('Sprache im Blatt', 'Language on the sheet'),
+      [
+        ['de', 'Deutsch', 'German'],
+        ['en', 'Englisch', 'English'],
+      ],
+      'de',
+      sheet,
+    ),
+
     number('count', label('Ansichten', 'Views'), 1, 24, 1, 8, '', grid),
     number('columns', label('Spalten', 'Columns'), 1, 8, 1, 4, '', grid),
     number('gap', label('Abstand', 'Gap'), 0, 40, 1, 10, 'mm', grid),
@@ -246,7 +257,7 @@ export const model: Generator = {
             text: { title: str(v, 'title'), author: str(v, 'author'), date: str(v, 'date') },
           },
           pen,
-          c.lang,
+          str(v, 'lang') as Lang,
           c.lettering,
         ),
         0.05,

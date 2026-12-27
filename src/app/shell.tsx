@@ -7,6 +7,7 @@ import { TipProvider } from '../ui/button.tsx';
 import { GestureProvider } from '../ui/context.tsx';
 import { useMedia } from '../ui/media.ts';
 import { BRAND } from '../ui/wordmark.ts';
+import { arrive } from './arrive.ts';
 import { Boundary } from './boundary.tsx';
 import { listenClipboard } from './clipboard.ts';
 import { listenKeys } from './commands.ts';
@@ -25,7 +26,7 @@ function connect(): () => void {
   const off = [watchDrawings(), watchGuides(), watchTravel(), watchSummary(), listenKeys(), listenClipboard()];
   start().then((taken) => {
     if (taken) notify({ tone: taken.failed.length ? 'warning' : 'info', title: { de: texts.taken.de(taken.fonts.length), en: texts.taken.en(taken.fonts.length) }, ...(taken.failed.length && { text: { de: texts.takenFailed.de(taken.failed.join(', ')), en: texts.takenFailed.en(taken.failed.join(', ')) } }) });
-  }, report);
+  }, report).then(arrive).catch(report);
   // Nach der ersten eigenen Arbeit bitten, die Daten zu behalten. Vorher wäre die Frage grundlos.
   const once = useEditor.subscribe((s, old) => {
     if (s.savedAt === null || s.savedAt === old.savedAt) return;

@@ -37,12 +37,11 @@ export const feature = defineFeature({
   Startansicht unter 230 KB gzip bleiben (Skripte und Stile), `pages.spec.ts` misst das in beiden Modi. Falle: Wer aus `engine/plot/document.ts` oder `engine/generators`
   fest importiert und beim Start geladen wird, zieht alle Generatoren mit.
 - **Ansicht**: Adresse `/app/?ansicht=<id>&…`, wechseln mit `go(id, params)`, zurück mit `back()`. Ohne `mode` gilt sie in
-  beiden Modi. `export.tsx`, `capture.tsx`, `plate.tsx` und zwei Ansichten in `simple` zeigen noch `Pending`; ist der letzte
-  Platzhalter ersetzt, `src/app/pending.tsx` löschen.
+  beiden Modi.
 - **Befehl**: eine Quelle für Menü, Kürzel, ⌘K und Kürzelliste. Kennung mit Ordner davor. `when` blendet aus, `enabled` graut
   aus, `again` stellt ihn in ein zweites Menü, `words` sind Suchwörter in beiden Sprachen. Knöpfe holen Name, Kürzel und
   Sperre mit `useCommand(id)`. `app.test.ts` meldet doppelte Kennungen und Kürzel.
-- **Noch nicht angelegt**, weil es sie noch nicht gibt: Schriften verwalten, Kurze Einführung, Stifthalter einrichten.
+- **Noch nicht angelegt**, weil es sie noch nicht gibt: Kurze Einführung, Stifthalter einrichten.
 - **Werkzeug**: `load` liefert ein `CanvasTool`, `options` füllt die Optionsleiste. Plätze (Gruppe/Rang): Text 10/0, Stift 10/10,
   Bézier 10/20, Knoten 10/30, Radierer 10/40, Nachzeichnen 20/0, Formen 20/10. Der aktive Stift unten ist `toolFoot`.
 - **Bereich**: gleiches `dock` heißt Reiter im selben Kasten. Breite und Ausblenden gehen, Umordnen noch nicht.
@@ -84,6 +83,31 @@ Im Pro-Modus bestellt der Rahmen die Zeichenfläche. Ein Ordner legt mit `useSta
 - **Umwandeln** und alles andere, was eine fertige Zeichnung braucht, wartet mit `drawnOut(ids)`.
 - `data-tool` an der Zeichenfläche nennt das geladene Werkzeug; Browsertests warten darauf, bevor sie aufs Blatt klicken.
 
+`WizardFrame` (`src/app/wizard-frame.tsx`) trägt geführte Abläufe wie Erfassen und Plattenfoto: `start`, `middle` (Schritte), `end`,
+`leave` (Abbrechen oder „Später weiter“), `foot` mit den Knöpfen.
+
+## Fotos
+
+`PhotoDrop` ist die Fläche zum Aufnehmen, Auswählen und Hineinziehen. `photo.ts` öffnet die
+Kamera, nimmt Hineingezogenes an und gibt Adressen für `<img>`; gelesen wird das Bild im Worker. `doc.underlay` legt ein Foto unter das Blatt. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
+der man eines gibt.
+
+## Handschrift erfassen und Platte
+
+`?ansicht=erfassen&schritt=…&font=<id>`: `wahl`, `schreiben`, `papier`, `pruefen`, `textprobe`, `zuordnen` (`quelle=screen|paper`),
+`pruefblatt` (`teil=auswertung|raten`), `schriften`. Den Umfang trägt `umfang=minimum|basic|detailed|sample|text`; ohne ihn schlägt
+die Auswahl die erste Stufe vor, auf der etwas fehlt. Dazu `?ansicht=platte` und `?ansicht=einmessen`.
+
+- **Der Stand steckt in der Schrift**, nicht in der Ansicht: Jeder Strich wird gesichert, aufhören geht jederzeit. Die Textprobe liegt bis zur
+  Übernahme unter `textprobe:screen|paper`, Prüfblätter mit Auswertungen unter `pruefblatt:<Schrift>`.
+- **Schreiben** (`pen.ts`, `pad.tsx`) zeichnet im selben Zeigerereignis, ohne React. Nach dem ersten Stift zählen Finger und Ballen nicht mehr.
+  `capture.spec.ts` misst die Verzögerung; nach Änderungen dort laufen lassen.
+- **Textprobe:** Kurz (rund 200 Zeichen) nur, wenn das Minimum schon erfasst ist, sonst lang (rund 1.000 Zeichen). Warum, steht in
+  `ENGINE-TEXTPROBE.md`. Zum Ansehen kommen höchstens zehn Wörter, und nur solche mit einem Zeichen ohne sichere Form.
+- **Zuordnen:** Maßgeblich ist die Liste der Eingriffe (`match-state.ts`). Der Worker wird nachgeführt und rechnet neu, wenn er den Stand
+  verloren hat.
+- **Prüfblatt:** Übernommene Vorschläge sind gesperrt, sonst wirkten sie doppelt. Widerrufen gibt sie wieder frei.
+
 ## Dokument und Zeichnung
 
 - Ändern nur über `edit`/`editLayer` (`store/editor.ts`) oder die fertigen Wege in `app/layers.ts`. Das legt den Schritt im Verlauf an
@@ -115,7 +139,7 @@ mit `textsOf(texts)`. Eine fehlende Sprache ist ein Typfehler, sichtbarer Text d
 sind Tokens in `ui/theme.css`, nie eigene Werte. Bewegt werden nur `transform` und `opacity`, über CSS-Übergänge (die kehren von
 selbst um) oder `animate`, `glide`, `drawPath`, `Spring` aus `ui/motion.ts`. `prefers-reduced-motion` ist darin schon behandelt.
 
-Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine, `Select` und Menüs liegen in `ui/menu.tsx`,
+Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine (Worte an den Enden über `ends`), `Select` und Menüs liegen in `ui/menu.tsx`,
 `Corners`, `Compare`, `Timeline`, `Steps`, `Zoomer` in `ui/parts.tsx`, `NineGrid` in `ui/nine-grid.tsx`, Handschriftliches in `ui/ink.tsx`.
 
 `Busy` nimmt in einer Fläche Platz ein, `Busy inline` steht in einer festen Zeile. Über Reglern immer `inline`, sonst rutschen sie beim
@@ -128,5 +152,5 @@ Radix scheitert daran.
 
 `pnpm typecheck`, `lint`, `test`, `e2e`. Die Browsertests laufen gegen den Build mit CSP und scheitern an jedem Konsolenfehler und jedem
 Verstoß. Neue Ansichten bekommen eine eigene Datei `tests/e2e/<ordner>.spec.ts` und einen axe-Durchgang in beiden Themen;
-Muster und Hilfen in `app.spec.ts`, ein volles Projekt liegt in `tests/fixtures/brief.handschrift`. Wer in Vitest etwas aus `src/app`
+`tabThrough` aus `keyboard.ts` geht sie mit Tab durch. Muster und Hilfen in `app.spec.ts`, ein volles Projekt liegt in `tests/fixtures/brief.handschrift`. Wer in Vitest etwas aus `src/app`
 lädt, importiert zuerst `tests/unit/dom.ts`.

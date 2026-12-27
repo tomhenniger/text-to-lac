@@ -1,0 +1,27 @@
+/* Nachzeichnen: Foto, Ecken, Vergleich. */
+.trace-page { height: 100%; display: grid; place-items: center; padding: 36px; position: relative; container-type: size; }
+.trace-fit { width: min(100cqw, 100cqh * var(--ratio)); }
+.trace-result { padding-bottom: 92px; }
+.trace-fit canvas { display: block; width: 100%; height: 100%; }
+.trace-paper { background: var(--color-papier); color: var(--color-tinte-schwarz); position: relative; box-shadow: var(--shadow-blatt); }
+.trace-paper > * { position: absolute; inset: 0; }
+.trace-paper > .trace-faint { opacity: 0.35; }
+.ui-compare .trace-paper { box-shadow: none; }
+.trace-views { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--color-flaeche); border-radius: var(--radius-md); }
+.trace-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.trace-wait > .ui-empty { background: var(--color-flaeche); border-radius: var(--radius-lg); padding: 18px 22px; width: 280px; pointer-events: auto; box-shadow: var(--shadow-blatt); }
+.trace-quiet { position: absolute; top: 0; left: 0; right: 0; }
+.trace-quiet > .ui-bar { border-radius: 0; }
+.trace-start { height: 100%; display: grid; place-items: center; padding: 32px 24px; }
+.trace-start > div { max-width: 560px; display: grid; gap: 20px; justify-items: center; text-align: center; }
+.trace-start h1 { font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: 600; }
+.trace-start > div > svg { width: min(100%, 460px); box-shadow: var(--shadow-blatt); }
+.trace-pens li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 40px; }
+.trace-pens li > button, .trace-pens li > span:first-child { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.trace-pens li > button { min-height: 44px; border-radius: var(--radius-md); }
+@media (max-width: 1000px) { .ui-steps:has(button, [aria-current]) li:not([aria-current]) { display: none; } .ui-steps li[aria-current]::before { display: none; } }
+@media (max-width: 640px) {
+  .trace-page { padding: 20px; }
+  .trace-result { padding: 16px 16px 72px; }
+  .trace-views { bottom: 12px; }
+}

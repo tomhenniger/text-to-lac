@@ -1,5 +1,4 @@
-import { dist, strokeLength } from '../geometry.ts';
-import { distToSegment } from '../edit.ts';
+import { dist, distToSegment, strokeLength } from '../geometry.ts';
 import type { Point, Stroke } from '../types.ts';
 
 const thereAndBack = (s: Stroke): Stroke => [...s, ...s.slice(0, -1).reverse()];

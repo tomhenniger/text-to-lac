@@ -24,8 +24,8 @@ const next = applyReview(font, review, { changes: ['slant', 'width'], glyphs: ['
 const rounds = pickGuesses(review.words, face, seed);     // Ratespiel; aus einer Textprobe: realWords(result, strokes, size)
 ```
 
-- **`plan` und `review` sind reine Daten.** Beide behalten, dann bleiben frühere Auswertungen vergleichbar. Einen Platz in der
-  Datenbank gibt es dafür noch nicht.
+- **`plan` und `review` sind reine Daten.** Beide behalten, dann bleiben frühere Auswertungen vergleichbar. Die
+  Oberfläche speichert sie je Schrift (`features/capture/test-sheet.tsx`).
 - `readable: false` heißt: Der Stift ist zu hell oder zu breit, um das Foto auszuwerten. Vor dem Druck sagen.
 - `label` ist der fertige Satz in beiden Sprachen, `UNITS` nennt die Einheit je Wert. Es gibt bewusst keine Gesamtnote.
 - Gemessen wird gegen die Schrift von **heute**, nicht gegen den Stand beim Druck. Wer übernimmt und dasselbe Foto noch einmal
@@ -62,7 +62,7 @@ const rounds = pickGuesses(review.words, face, seed);     // Ratespiel; aus eine
    Ergänztes sind gesperrt, sonst zeigten beide Karten dieselbe Tinte. Reicht das Material nicht, kommen weniger Runden; im
    Versuch waren es nach einem ausgefüllten Blatt immer 6. Es braucht echte Wörter aus einer Auswertung (`review.words`) oder
    einer Textprobe (`realWords`), eine nur aus Einzelbuchstaben erfasste Schrift hat keine. „Ohne Drucken“ geht es also über
-   die Textprobe. Gespeichert werden die Wörter bisher nirgends.
+   die Textprobe. Die Wörter einer Auswertung liegen in der gespeicherten `review`.
 
 ## Schwächen
 

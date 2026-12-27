@@ -1,7 +1,7 @@
 # Changelog 27.12.2026
 
 Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Oberfläche; einzelne Bildschirme
-(Export, Erfassen, Plattenfoto, Nachzeichnen, Generatoren) folgen. v1 liegt unter `legacy/`.
+(Erfassen, Plattenfoto) folgen. v1 liegt unter `legacy/`.
 
 ## Neue Features
 
@@ -46,7 +46,18 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Neue Oberfläche:** einfacher Modus mit Startbildschirm und Pro-Modus mit Werkzeugen, Ebenen, Stiften und Verlauf. Umschalten behält Blatt und Arbeit.
 - **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
 - **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
+- **Einfacher Modus fertig:** Text direkt auf dem Blatt schreiben, Stifte im Text, Platz auf dem Blatt; Brief, Umschlag, Karten und Etiketten mit Feldern zum Losschreiben; Zeichnungen in drei Schritten nachzeichnen.
+- **Generatoren mit 3D:** ein Bogen mit allen Mustern, Codes und Zeichnungen, daneben Vorschau und Regler. Modelle am Blatt drehen, Licht setzen, Ansichtenblatt und Drehfolge. Fotos als Punktbild, Aufnahmen als Tonspur. Was auf dem Blatt liegt, lässt sich wieder neu einstellen.
+- **Ausgeben** in beiden Modi: Simulation, Reihenfolge der Stifte, Sperre mit Auswegen bei Überstand, eine Datei je Stift, SVG, PNG und Projektdatei. Die Dauer ist eine Schätzung und heißt auch so.
+- **Startseite** in beiden Sprachen mit einer Bühne, auf der man sofort schreibt. Alte Adressen aus v1 leiten weiter.
 - Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+- **Handschrift erfassen:** Umfang wählen vom Minimum bis zur Textprobe, am Bildschirm oder auf Papier schreiben, jederzeit aufhören und
+  später weitermachen. Beim Prüfen ist gekennzeichnet, was ergänzt wurde. Eigene Schriften verwalten, sichern und laden.
+- **Textprobe:** Zeile für Zeile abschreiben. Unsichere Wörter zeigt die App mit verschiebbaren, geneigten Buchstabengrenzen.
+- **Prüfblatt:** ausgeben, ausfüllen, fotografieren. Die App sagt in Worten, was anders ist, und passt die Schrift auf Wunsch an.
+  Dazu ein Ratespiel: Welches Wort ist von dir?
+- **Foto der Platte:** Papiere finden, direkt auf dem Foto schreiben, Felder antippen, Lage übernehmen.
+- **Lage einmessen** Schritt für Schritt: Kreuz ausgeben, messen, Versatz übernehmen.
 - **Pro-Modus: Text direkt auf dem Blatt**, frei, im Rahmen oder im Kreis. Einzelne Zeichen und Zeilen lassen sich verschieben, Buchstaben gegen eine andere Form tauschen.
 - **Pro-Modus: Stifte** je Ebene und je Textstelle, übertragen per Pipette, Kopieren und „Überall ersetzen“. Gesperrte Ebenen bleiben unberührt.
 - **Pro-Modus: Pfade von Hand** mit Stift, Bézier, Knoten und Radierer. Text und Generatoren lassen sich in Striche umwandeln.
@@ -63,6 +74,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 - Punkt, Komma, Doppelpunkt und Semikolon saßen in Hershey Sans, Hershey Serif und der Beschriftung zu hoch.
 - Seitenkennung wird auch auf gewölbtem Papier gelesen (bis 4 mm statt 1,2 mm).
+- Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
+- Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.
 - Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
@@ -70,6 +83,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Labyrinth, Spirograph, Raumfüller, Funktionsgraph, Klangwelle, Papier und Stifttest zeichnen sauberer und mit besseren Vorgaben.
 - Striche, die auf sich selbst umkehren, verlieren im Export nicht mehr ihre Spitze.
 - „Bild in einem Zug“ zieht keine langen Querlinien mehr durchs Bild.
+- **Ansichtenblatt auf Englisch:** Das Schriftfeld stand immer auf Deutsch. Die Sprache auf dem Blatt lässt sich jetzt wählen.
 
 ## Sonstiges
 

@@ -21,6 +21,8 @@ interface SimpleFrameProps {
   /** Oben in der Spalte; auf dem iPad hochkant links neben dem Rest. */
   lead?: ReactNode;
   foot?: ReactNode;
+  /** Schwebt oben über der Zeichenfläche. */
+  above?: ReactNode;
   /** Über dem unteren Rand der Zeichenfläche: Papier, Stift, Zoom. */
   below?: ReactNode;
   /** Leiste unter der Zeichenfläche, etwa die Zeitleiste. */
@@ -31,7 +33,7 @@ interface SimpleFrameProps {
 }
 
 /** Gerüst im einfachen Modus: Kopf, dann Zeichenfläche mit Spalte oder eine ganze Seite. */
-export function SimpleFrame({ back, middle, end, side, lead, foot, below, bar, stage, children }: SimpleFrameProps) {
+export function SimpleFrame({ back, middle, end, side, lead, foot, above, below, bar, stage, children }: SimpleFrameProps) {
   const t = useTexts(texts);
   return (
     <DensityProvider value="simple">
@@ -56,7 +58,7 @@ export function SimpleFrame({ back, middle, end, side, lead, foot, below, bar, s
             </span>
           </div>
         </header>
-        {stage ? <Free stage={stage} below={below} bar={bar} /> : <main className="ui-page">{children}</main>}
+        {stage ? <Free stage={stage} above={above} below={below} bar={bar} /> : <main className="ui-page">{children}</main>}
         {side && (
           <aside className="ui-side ui-edge" data-side="right">
             <div className="ui-scroll">
@@ -77,7 +79,7 @@ export function SimpleFrame({ back, middle, end, side, lead, foot, below, bar, s
   );
 }
 
-function Free({ stage, below, bar }: { stage: Omit<Stage, 'insets'>; below: ReactNode; bar: ReactNode }) {
+function Free({ stage, above, below, bar }: { stage: Omit<Stage, 'insets'>; above: ReactNode; below: ReactNode; bar: ReactNode }) {
   const free = useRef<HTMLDivElement>(null);
   const insets = useFreeArea(free);
   const phone = useMedia('(max-width: 640px)');
@@ -85,8 +87,9 @@ function Free({ stage, below, bar }: { stage: Omit<Stage, 'insets'>; below: Reac
   return (
     <div className="flex min-h-0 min-w-0 flex-col" style={{ gridArea: 'v', pointerEvents: 'none' }}>
       <main className="ui-free relative min-h-0 flex-1">
-        {/* Gemessen wird ohne die schwebenden Knöpfe am unteren Rand. */}
-        <div ref={free} className="absolute inset-x-0 top-0" style={{ bottom: below ? 60 : 0, pointerEvents: 'none' }} />
+        {/* Gemessen wird ohne das, was am Rand darüber schwebt. */}
+        <div ref={free} className="absolute inset-x-0" style={{ top: above ? 48 : 0, bottom: below ? 60 : 0, pointerEvents: 'none' }} />
+        {above}
         {below && <div className="ui-below ui-edge" data-side="bottom">{below}</div>}
       </main>
       {bar && <div className="ui-edge" data-side="bottom" style={{ pointerEvents: 'auto' }}>{bar}</div>}

@@ -1,7 +1,7 @@
 import { bbox } from '../geometry.ts';
 import { components, type Mask } from '../centerline/mask.ts';
 import { otsu, shrink, toGray } from '../imaging/image.ts';
-import type { Rgba } from '../imaging/raster.ts';
+import type { Field, Rgba } from '../imaging/raster.ts';
 import type { Point } from '../types.ts';
 
 export type Quad = [Point, Point, Point, Point];
@@ -15,18 +15,16 @@ export function detectSheet(img: Rgba): Quad | null {
   const gray = toGray(shrink(img, 480));
   const { w, h } = gray;
   const level = otsu(gray);
-  const mask = { data: Uint8Array.from(gray.data, (v) => (v > level ? 1 : 0)), w, h };
-  const sheet = components(mask, 1, 4).sort((a, b) => b.pixels.length - a.pixels.length)[0];
-  if (!sheet || sheet.pixels.length < w * h * 0.15) return null;
-  const pts = Array.from(sheet.pixels, (p): Point => [p % w, Math.floor(p / w)]);
-  const quad = hullQuad(pts);
-  const area = Math.abs(quad.reduce((s, p, i) => s + p[0] * quad[(i + 1) % 4]![1] - quad[(i + 1) % 4]![0] * p[1], 0)) / 2;
-  // Die Zeichnung reißt Löcher ins Blatt; für „ist es ein Viereck?“ zählt die Fläche samt Löchern.
-  const own: Mask = { data: new Uint8Array(w * h), w, h };
-  for (const p of sheet.pixels) own.data[p] = 1;
-  const holes = components(own, 0, 8).filter((c) => c.minX > 0 && c.minY > 0 && c.maxX < w - 1 && c.maxY < h - 1);
-  const covered = sheet.pixels.length + holes.reduce((s, c) => s + c.pixels.length, 0);
-  if (area < w * h * 0.2 || covered < area * 0.85) return null;
+  let best = brightQuad(gray, level);
+  if (!best) return null;
+  // Liegt eine Ecke im Schatten, fehlt sie bei dieser Schwelle. Dunkler suchen gilt, solange das Viereck
+  // so voll bleibt wie zuvor; ein heller Streifen auf dem Tisch zöge sonst eine Ecke zu sich.
+  for (const k of [0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65]) {
+    const next = brightQuad(gray, level * k);
+    if (!next || next.covered < Math.min(1, best.covered) - 0.01 || next.area > best.area * 1.25) break;
+    if (next.area > best.area) best = next;
+  }
+  const { quad, area } = best;
   const b = bbox([quad])!;
   const fills = b.minX < w * 0.015 && b.minY < h * 0.015 && b.maxX > w * 0.985 && b.maxY > h * 0.985 && area > w * h * 0.95;
   if (fills) return null;
@@ -35,6 +33,22 @@ export function detectSheet(img: Rgba): Quad | null {
     const p = quad[(start + i) % 4]!;
     return [(p[0] + 0.5) / w, (p[1] + 0.5) / h];
   }) as Quad;
+}
+
+/** Die größte Fläche heller als `level`, wenn sie ein Viereck füllt. */
+function brightQuad(gray: Field, level: number): { quad: Quad; area: number; covered: number } | null {
+  const { w, h } = gray;
+  const mask = { data: Uint8Array.from(gray.data, (v) => (v > level ? 1 : 0)), w, h };
+  const sheet = components(mask, 1, 4).sort((a, b) => b.pixels.length - a.pixels.length)[0];
+  if (!sheet || sheet.pixels.length < w * h * 0.15) return null;
+  const quad = hullQuad(Array.from(sheet.pixels, (p): Point => [p % w, Math.floor(p / w)]));
+  const area = Math.abs(quad.reduce((s, p, i) => s + p[0] * quad[(i + 1) % 4]![1] - quad[(i + 1) % 4]![0] * p[1], 0)) / 2;
+  // Die Zeichnung reißt Löcher ins Blatt; für „ist es ein Viereck?“ zählt die Fläche samt Löchern.
+  const own: Mask = { data: new Uint8Array(w * h), w, h };
+  for (const p of sheet.pixels) own.data[p] = 1;
+  const holes = components(own, 0, 8).filter((c) => c.minX > 0 && c.minY > 0 && c.maxX < w - 1 && c.maxY < h - 1);
+  const covered = (sheet.pixels.length + holes.reduce((s, c) => s + c.pixels.length, 0)) / area;
+  return area < w * h * 0.2 || covered < 0.85 ? null : { quad, area, covered };
 }
 
 /** Größtes Viereck in der Hülle einer Punktmenge, im Uhrzeigersinn ab oben links. */

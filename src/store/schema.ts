@@ -193,7 +193,7 @@ const CONTENT: { [K in Layer['type']]: Check<Extract<Layer, { type: K }> extends
   image: object({ type: oneOf('image'), imageId: id, width, style: text(40), params, palette: list(hex, 16), fontId: orNull(id) }) as never,
   path: object({ type: oneOf('path'), paths: list(pathItem, 200_000) }) as never,
   svg: object({ type: oneOf('svg'), source: text(12e6), width, params }) as never,
-  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id), fontId: maybe(id), lang: maybe(oneOf('de', 'en')) }) as never,
+  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id), fontId: maybe(id) }) as never,
 };
 
 const layer: Check<Layer> = (v, at, n) => {

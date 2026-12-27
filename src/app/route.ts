@@ -46,8 +46,22 @@ export function setMode(mode: Mode): void {
   const stays = view !== '' && VIEWS.some((v) => v.id === view && (v.mode ?? mode) === mode);
   setSettings({ mode });
   if (stays) return;
-  go(mode === 'simple' && useEditor.getState().doc.layers.length ? 'text' : '', {}, true);
+  if (mode === 'simple' && useEditor.getState().doc.layers.length) go(...sheetView(), true);
+  else go('', {}, true);
+}
+
+/** Ebenen eines Anlasses heißen `anlass:<anlass>:<feld>`. So findet das Blatt nach dem Pro-Modus oder aus einer Datei zu seinen Feldern zurück. */
+export const OCCASION = 'anlass';
+/** Nachgezogene Zeichnung im einfachen Modus. */
+export const TRACE = 'nachzeichnen';
+/** Generatoren. `art` wählt die Kachel, `form` ihre Spielart, `dazu` und `ebene` sagen, dass es zum offenen Blatt gehört. */
+export const GENERATORS_VIEW = 'werkzeuge';
+export const LINES = { schritt: 'linien' };
+function sheetView(): [view: string, params: Record<string, string>] {
+  const { layers } = useEditor.getState().doc;
+  if (layers.some((l) => l.id.startsWith(`${OCCASION}:`))) return [OCCASION, {}];
+  return layers.length && layers.every((l) => l.type === 'trace') ? [TRACE, LINES] : ['text', {}];
 }
 
 /** Zum Blatt mit dem offenen Dokument, in beiden Modi. */
-export const showSheet = (): void => go(settings.getState().mode === 'pro' ? '' : 'text');
+export const showSheet = (): void => (settings.getState().mode === 'pro' ? go('') : go(...sheetView()));

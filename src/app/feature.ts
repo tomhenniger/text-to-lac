@@ -105,6 +105,8 @@ export interface FileHandler {
   /** `at`: Stelle auf dem Blatt in mm. Der erste Treffer mit der kleinsten `order` gewinnt. */
   open: (file: File, at: readonly [number, number] | null) => Promise<void>;
   order?: number;
+  /** Zeigt selbst, wo es mit der Datei weitergeht. Sonst kommt das Blatt nach vorn. */
+  own?: boolean;
 }
 
 export interface Feature {

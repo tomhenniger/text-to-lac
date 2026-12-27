@@ -3,6 +3,7 @@ import { findViolations } from '../engine/output/guard.ts';
 import { placeLayers } from '../engine/plot/document.ts';
 import { timeline } from '../engine/plot/timeline.ts';
 import type { Doc, Drawing } from '../engine/types.ts';
+import { printerOffset } from '../store/printers.ts';
 import type { Drawn } from './drawings.ts';
 
 export interface PenSummary {
@@ -43,7 +44,7 @@ export function summarize(doc: Doc, drawn: ReadonlyMap<string, Drawn>): Summary 
     length: all.drawLength,
     seconds: all.duration,
     pens,
-    violations: findViolations(groups),
+    violations: findViolations(groups, printerOffset()),
     partial: doc.layers.some((l) => l.visible && drawn.get(l.id)?.state !== 'ready'),
   };
 }

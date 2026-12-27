@@ -275,8 +275,6 @@ export interface GeneratorLayer {
   assetId: string | null;
   /** Handschrift für Beschriftungen, etwa Maße und Anschriften; ohne Angabe die schlichte Schrift. */
   fontId?: string | undefined;
-  /** Sprache fester Wörter in der Zeichnung, etwa im Schriftfeld. */
-  lang?: Lang | undefined;
 }
 
 export type LayerContent = TextLayer | TraceLayer | ImageStyleLayer | PathLayer | SvgLayer | GeneratorLayer;

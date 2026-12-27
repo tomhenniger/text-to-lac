@@ -223,7 +223,7 @@ export class SheetView {
     const { w, h } = this.props!.paper;
     if (what === 'sheet' && this.props!.fillWidth) {
       const { left, right, top } = this.insets;
-      return { x: left + 20, y: top + 20, scale: (this.w - left - right - 40) / w };
+      return { x: left + 20, y: top + 20, scale: Math.max(MIN_SCALE, (this.w - left - right - 40) / w) };
     }
     return fit(what === 'sheet' ? { minX: 0, minY: 0, maxX: w, maxY: h } : what, this.w, this.h, this.insets);
   }

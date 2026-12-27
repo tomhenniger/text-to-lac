@@ -1,8 +1,8 @@
 import { EngineError } from '../errors.ts';
 import { type Job, runSync } from '../job.ts';
 import { plainLettering } from '../lettering.ts';
-import { type ParamValues, resolveParams } from '../params.ts';
-import type { Drawing } from '../types.ts';
+import { defaults, type ParamValues, resolveParams } from '../params.ts';
+import type { Drawing, Lang } from '../types.ts';
 import { qr, spotify } from './codes.ts';
 import { contours } from './contours.ts';
 import { flow } from './flow.ts';
@@ -36,6 +36,9 @@ export function generator(id: string): Generator {
   return g;
 }
 
+/** Werte einer neuen Zeichnung: Vorgaben, Voreinstellung, Sprache fester Wörter, darüber `over`. */
+export const startValues = (g: Generator, lang: Lang, over: ParamValues = {}, preset = g.presets[0]): ParamValues => ({ ...defaults(g.params), ...preset?.values, ...(g.params.some((p) => p.key === 'lang') && { lang }), ...over });
+
 const MAX_POINTS = 3_000_000;
 
 /** Zeichnet mit geprüften Werten, mit Fortschritt und abbrechbar. Fehlt eine nötige Datei, ist das Ergebnis leer. */
@@ -43,7 +46,7 @@ export function* generateJob(id: string, params: ParamValues, env: GeneratorEnv)
   const g = generator(id);
   if (g.needs && env.input?.kind !== g.needs.kind) return { groups: [], w: 0, h: 0 };
   const values = resolveParams(g.params, g.upgrade?.(params) ?? params);
-  const made = g.run(values, { lang: 'de', lettering: plainLettering, quality: 'full', ...env, penWidth: Math.max(0.05, env.penWidth) });
+  const made = g.run(values, { lettering: plainLettering, quality: 'full', ...env, penWidth: Math.max(0.05, env.penWidth) });
   const d = 'groups' in made ? made : yield* made;
   if (d.groups.reduce((n, q) => n + q.strokes.reduce((m, s) => m + s.length, 0), 0) > MAX_POINTS)
     throw new EngineError('too-dense', { de: 'Das werden zu viele Linien. Nimm einen größeren Abstand.', en: 'That makes too many lines. Use a wider spacing.' });

@@ -2,7 +2,7 @@ import { addLayers, newLayer } from '../../app/layers.ts';
 import { openFiles, pickFiles } from '../../app/files.ts';
 import { errorLabel, notify, report } from '../../app/notify.ts';
 import { chooseTool, SELECT } from '../../app/tool.ts';
-import { generator } from '../../engine/generators/index.ts';
+import { generator, startValues } from '../../engine/generators/index.ts';
 import { defaults, type ParamValues } from '../../engine/params.ts';
 import { photoStyle, type PhotoStyle } from '../../engine/trace/styles.ts';
 import { TRACE_PARAMS } from '../../engine/trace/auto.ts';
@@ -26,8 +26,7 @@ const store = { mesh: addMesh, audio: addAudio, image: addImage } as const;
 
 export const generatorContent = (id: string, presetId: string, assetId: string | null = null, over: ParamValues = {}): GeneratorLayer => {
   const g = generator(id);
-  const preset = g.presets.find((p) => p.id === presetId) ?? g.presets[0];
-  return { type: 'generator', generator: id, assetId, lang: settings.getState().lang, params: { ...defaults(g.params), ...preset?.values, ...over } };
+  return { type: 'generator', generator: id, assetId, params: startValues(g, settings.getState().writingLang, over, g.presets.find((p) => p.id === presetId)) };
 };
 
 /** Fragt nach der Datei, die ein Generator braucht. `null`: abgebrochen. */

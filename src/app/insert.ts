@@ -1,5 +1,5 @@
 import { DEFAULT_FONT_ID } from '../engine/font/builtin.ts';
-import { generator } from '../engine/generators/index.ts';
+import { generator, startValues } from '../engine/generators/index.ts';
 import { defaults, type ParamValues } from '../engine/params.ts';
 import { SVG_PARAMS } from '../engine/svg/index.ts';
 import { newTextLayer } from '../engine/text/defaults.ts';
@@ -9,6 +9,7 @@ import { useEditor } from '../store/editor.ts';
 import { loadFont } from '../store/fonts.ts';
 import { addAudio, addImage, addMesh, readSvgFile } from '../store/imports.ts';
 import { addOutlineFont } from '../store/library.ts';
+import { settings } from '../store/settings.ts';
 import { addLayers, margin, newLayer } from './layers.ts';
 import { notify } from './notify.ts';
 
@@ -39,10 +40,7 @@ export async function insertSvg(file: File, at: Point | null): Promise<void> {
   const width = room(120);
   place({ type: 'svg', source: await readSvgFile(file), width, params: defaults(SVG_PARAMS) }, title(file), at, width);
 }
-const generated = (id: string, assetId: string, over: ParamValues = {}): LayerContent => {
-  const g = generator(id);
-  return { type: 'generator', generator: id, params: { ...defaults(g.params), ...g.presets[0]?.values, ...over } as ParamValues, assetId };
-};
+const generated = (id: string, assetId: string, over: ParamValues = {}): LayerContent => ({ type: 'generator', generator: id, params: startValues(generator(id), settings.getState().writingLang, over), assetId });
 export async function insertModel(file: File, at: Point | null): Promise<void> {
   place(generated('model', await addMesh(file)), title(file), at, 150);
 }
