@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Notice } from '../ui/status.tsx';
-import { openFiles } from './files.ts';
+import { dropTarget, openFiles } from './files.ts';
 import { notify, report, useNotice } from './notify.ts';
 import { showSheet, useRoute } from './route.ts';
 import { texts } from './texts.ts';
@@ -65,14 +65,18 @@ function DropZone() {
     const { signal } = stop;
     // dragenter und dragleave zählen, denn sie kommen für jedes Element unterwegs.
     let depth = 0;
-    addEventListener('dragenter', (e) => { if (hasFiles(e)) setOver(++depth > 0); }, { signal });
-    addEventListener('dragleave', (e) => { if (hasFiles(e)) setOver(--depth > 0); }, { signal });
+    addEventListener('dragenter', (e) => { if (hasFiles(e)) setOver(++depth > 0 && !dropTarget.take); }, { signal });
+    addEventListener('dragleave', (e) => { if (hasFiles(e)) setOver(--depth > 0 && !dropTarget.take); }, { signal });
     addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); }, { signal });
     addEventListener('drop', (e) => {
       depth = 0;
       setOver(false);
       if (!hasFiles(e)) return;
       e.preventDefault();
+      if (dropTarget.take) {
+        dropTarget.take([...(e.dataTransfer?.files ?? [])]);
+        return;
+      }
       const seen = sheet.host.isConnected && (document.documentElement.dataset.mode === 'pro' || useRoute.getState().view !== '');
       const box = sheet.host.getBoundingClientRect();
       const files = [...(e.dataTransfer?.files ?? [])];

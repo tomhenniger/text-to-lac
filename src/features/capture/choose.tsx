@@ -22,7 +22,8 @@ import { tasks } from '../../workers/client.ts';
 import { demoStrips } from './demo.ts';
 import { PageView } from './page-art.tsx';
 import { ProofView } from './proof.tsx';
-import { type Choice, minutesOf, openOf, type Session, slotsOf, step } from './session.ts';
+import { type Choice, type Session, step } from './session.ts';
+import { minutesOf, openOf, slotsOf } from './cells.ts';
 import { texts } from './texts.ts';
 import { sampleTextFor } from './sample.ts';
 

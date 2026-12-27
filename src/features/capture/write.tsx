@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { go } from '../../app/route.ts';
+import { go, useRoute } from '../../app/route.ts';
 import { WizardFrame } from '../../app/wizard-frame.tsx';
 import { applyStyle, captureGlyph, type CaptureTask, dropGlyph, newFont, putGlyph } from '../../engine/font/build.ts';
 import { nextStep } from '../../engine/font/next.ts';
@@ -13,10 +13,10 @@ import { newId, now } from '../../store/ids.ts';
 import { Button, IconButton } from '../../ui/button.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { Progress } from '../../ui/status.tsx';
-import { type CellInk, type CellSize, cellSize, filledCells, pagesOf, type Shape, shapeOf } from './cells.ts';
+import { type CellInk, type CellSize, cellSize, filledCells, pagesOf, type Shape, shapeOf, slotsOf } from './cells.ts';
 import { inkContext, listenPen, usePen } from './pen.ts';
 import { ProofView, useProof } from './proof.tsx';
-import { type Choice, type Session, slotsOf, step } from './session.ts';
+import { type Choice, type Session, step } from './session.ts';
 import { createSaver } from './saver.ts';
 import { texts as frame } from './texts.ts';
 import { texts } from './write-texts.ts';
@@ -39,7 +39,7 @@ export default function Write({ font, choice, text, lang }: Session) {
   const label = useLabel();
   const extent = choice === 'sample' ? 'minimum' : choice;
   /** Der nächste kleine Schritt nach dem gewählten Umfang, sonst der Umfang selbst. */
-  const [round, setRound] = useState<readonly CaptureTask[] | null>(null);
+  const [round, setRound] = useState<readonly CaptureTask[] | null>(() => (font && useRoute.getState().params.runde ? (nextStep(font, lang, text)?.tasks ?? null) : null));
   const slots = useMemo(() => {
     if (round) return round;
     const all = slotsOf(extent, lang, text);
@@ -137,7 +137,7 @@ export default function Write({ font, choice, text, lang }: Session) {
     await saver.close();
     to();
   };
-  const review = (): Promise<void> => leave(() => (saver.fontId() ? step('pruefen', { font: saver.fontId(), umfang: choice }) : step('wahl', {}, true)));
+  const review = (): Promise<void> => leave(() => (saver.fontId() ? step('pruefen', { font: saver.fontId(), umfang: choice, runde: null }) : step('wahl', { runde: null }, true)));
 
   // Vor den Kürzeln der Anwendung: Hier widerruft ⌘Z einen Strich, nicht das Dokument.
   const keys = useRef<(e: KeyboardEvent) => void>(null);

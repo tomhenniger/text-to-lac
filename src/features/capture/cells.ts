@@ -1,7 +1,19 @@
-import type { CaptureTask } from '../../engine/font/build.ts';
+import { type CaptureTask, openTasks, textTasks } from '../../engine/font/build.ts';
 import { LSB, V1_METRICS } from '../../engine/font/face.ts';
 import { bbox, mapStrokes } from '../../engine/geometry.ts';
-import type { Glyph, HandFont, Point, Stroke } from '../../engine/types.ts';
+import { type Extent, slotList } from '../../engine/template/charset.ts';
+import { charsOf } from '../../engine/template/sheet.ts';
+import type { Glyph, HandFont, Lang, Point, Stroke } from '../../engine/types.ts';
+
+/** Alle Kästchen eines Umfangs, auch die schon beschriebenen. */
+export const slotsOf = (choice: Extent, lang: Lang, text: string): readonly CaptureTask[] =>
+  choice === 'text' ? charsOf(text).map((key) => ({ key, variant: 0, position: 'any', kind: 'glyph' })) : slotList(choice, lang).filter((s) => s.position === 'any');
+
+export const openOf = (font: HandFont | null, choice: Extent, lang: Lang, text: string): readonly CaptureTask[] =>
+  !font ? slotsOf(choice, lang, text) : choice === 'text' ? textTasks(font, text) : openTasks(font, choice, lang, false);
+
+/** Rund drei Sekunden je Kästchen, zwanzig je Satz; so rechnet auch `nextStep`. */
+export const minutesOf = (tasks: readonly CaptureTask[]): number => Math.max(1, Math.round(tasks.reduce((s, t) => s + (t.kind === 'sentence' ? 20 : 3), 0) / 60));
 
 /** Übungsblatt am Bildschirm: wie viele Kästchen passen und wo ihre Linien liegen. */
 

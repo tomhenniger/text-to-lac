@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { go, useRoute } from '../../app/route.ts';
-import { type CaptureTask, newFont, openTasks, textTasks } from '../../engine/font/build.ts';
-import { type Extent, slotList } from '../../engine/template/charset.ts';
-import { charsOf, type PaperFormat } from '../../engine/template/sheet.ts';
+import { newFont } from '../../engine/font/build.ts';
+import type { Extent } from '../../engine/template/charset.ts';
+import type { PaperFormat } from '../../engine/template/sheet.ts';
 import type { HandFont, Lang } from '../../engine/types.ts';
 import { usualPaper } from '../../app/files.ts';
 import { textsOf } from '../../i18n/index.ts';
 import { newId, now } from '../../store/ids.ts';
 import { addFont, useLibrary } from '../../store/library.ts';
-import { settings, useSettings } from '../../store/settings.ts';
+import { useSettings } from '../../store/settings.ts';
 import { texts } from './texts.ts';
 
 /** Stationen der Ansicht `erfassen`, als `schritt` in der Adresse. Der Stand selbst steckt immer in der Schrift. */
@@ -60,15 +60,3 @@ export async function createFont(choice: Choice): Promise<HandFont> {
   await addFont(font);
   return font;
 }
-
-/** Alle Kästchen eines Umfangs, auch die schon beschriebenen. */
-export const slotsOf = (choice: Extent, lang: Lang, text: string): readonly CaptureTask[] =>
-  choice === 'text' ? charsOf(text).map((key) => ({ key, variant: 0, position: 'any', kind: 'glyph' })) : slotList(choice, lang).filter((s) => s.position === 'any');
-
-export const openOf = (font: HandFont | null, choice: Extent, lang: Lang, text: string): readonly CaptureTask[] =>
-  !font ? slotsOf(choice, lang, text) : choice === 'text' ? textTasks(font, text) : openTasks(font, choice, lang, false);
-
-/** Rund drei Sekunden je Kästchen, zwanzig je Satz; so rechnet auch `nextStep`. */
-export const minutesOf = (tasks: readonly CaptureTask[]): number => Math.max(1, Math.round(tasks.reduce((s, t) => s + (t.kind === 'sentence' ? 20 : 3), 0) / 60));
-
-export const writingLang = (): Lang => settings.getState().writingLang;

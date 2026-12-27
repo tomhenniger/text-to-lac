@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { encodePng } from '../../src/engine/imaging/png.ts';
+import { createSheets } from '../../src/engine/template/sheet.ts';
+import { filled, request } from '../support/page.ts';
 import { APP, expect, test } from './fixtures.ts';
-import { writeCells } from './pen.ts';
+import { handOf, writeAt, writeCells } from './pen.ts';
 
 const MINIMUM = [...'abcdefghijklmnopqrstuvwxyzß.,!?'];
 type Settings = Partial<{ mode: 'simple' | 'pro'; theme: 'hell' | 'dunkel'; lang: 'de' | 'en'; writingLang: 'de' | 'en' }>;
@@ -93,3 +97,67 @@ for (const theme of ['hell', 'dunkel'] as const)
       await writeCells(page, ['a']);
       await axe(page);
     });
+
+const sheets = createSheets({ ...request, extent: 'detailed' });
+const photoOf = async (page: number, cover?: [number, number]): Promise<Buffer> => {
+  const { image } = filled(sheets[page]!, { pxPerMm: 8 });
+  // Eine Ecke wird vom Daumen verdeckt.
+  if (cover) for (let y = 0; y < image.h * 0.12; y++) for (let x = 0; x < image.w * 0.16; x++) image.data.set([176, 140, 120, 255], 4 * ((cover[1] ? image.h - 1 - y : y) * image.w + (cover[0] ? image.w - 1 - x : x)));
+  return Buffer.from(await encodePng(image));
+};
+
+test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, sichern und verwalten', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const foreign: string[] = [];
+  page.on('request', (r) => {
+    const { protocol, origin } = new URL(r.url());
+    if (protocol.startsWith('http') && (origin !== new URL(APP).origin || r.method() !== 'GET')) foreign.push(`${r.method()} ${r.url()}`);
+  });
+  await open(page, '?ansicht=erfassen&schritt=papier');
+  await axe(page);
+  const pick = async (button: string, files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: button }).click();
+    await (await chooser).setFiles(files);
+  };
+  const png = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer });
+  await pick('auswählen', [png('eins.png', await photoOf(0)), png('zwei.png', await photoOf(1, [1, 0]))]);
+  await expect(page.getByRole('status').filter({ hasText: '1 von 2 Blättern fertig' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Die Ecke oben rechts ist nicht mit auf dem Foto' })).toBeVisible({ timeout: 60_000 });
+  await axe(page);
+  await pick('Neues Foto wählen', [png('zwei-neu.png', await photoOf(1))]);
+  await expect(page.getByText('2 von 2 Blättern fertig')).toBeVisible({ timeout: 60_000 });
+  expect(foreign).toEqual([]);
+  await page.getByRole('button', { name: 'Weiter zum Prüfen' }).click();
+  await expect(page).toHaveURL(/schritt=pruefen/);
+  await expect(page.locator('.ui-screen[data-state="in"] h1')).toHaveText(/Zeichen solltest du dir ansehen|fertig zum Schreiben|bis zum Minimum/);
+  await axe(page);
+  await page.screenshot({ path: info.outputPath('pruefen.png') });
+
+  // Ein Zeichen neu schreiben, widerrufen, benennen.
+  await page.getByRole('button', { name: /^g, \d+ Formen|^g, eine Form/ }).click();
+  await page.getByRole('button', { name: 'Neu schreiben' }).click();
+  const pad = (await page.getByRole('img', { name: 'Schreibfläche für g' }).boundingBox())!;
+  await writeAt(page, await handOf('g'), [pad.x + pad.width * 0.4, pad.y + pad.height * 0.64], (pad.height * 0.4) / 700);
+  await axe(page);
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await page.getByRole('button', { name: 'Widerrufen' }).click();
+  await expect(page.getByRole('button', { name: 'Widerrufen' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Handschrift sichern' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Alltagsschrift');
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Als Datei laden' }).click();
+  const data = JSON.parse(readFileSync(await (await file).path(), 'utf8')) as { name: string };
+  expect(JSON.stringify(data)).toContain('Alltagsschrift');
+  await page.getByRole('button', { name: 'Damit schreiben' }).click();
+  await expect(page).toHaveURL(/ansicht=text/);
+
+  // In der Verwaltung: löschen und zurückholen.
+  await open(page, '?ansicht=erfassen&schritt=schriften');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Alltagsschrift');
+  await axe(page);
+  await page.getByRole('button', { name: 'Mehr zu „Alltagsschrift“' }).click();
+  await page.getByRole('menuitem', { name: 'Löschen' }).click();
+  await page.getByRole('button', { name: 'Wiederherstellen' }).click();
+  await expect(page.getByRole('button', { name: 'Mehr zu „Alltagsschrift“' })).toBeVisible();
+});

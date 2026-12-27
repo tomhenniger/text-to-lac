@@ -4,8 +4,7 @@ import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
 import { proofOf } from '../../src/engine/font/proof.ts';
 import { bbox } from '../../src/engine/geometry.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
-import { cellSize, filledCells, inkOf, pagesOf, shapeOf } from '../../src/features/capture/cells.ts';
-import { slotsOf } from '../../src/features/capture/session.ts';
+import { cellSize, filledCells, inkOf, pagesOf, shapeOf, slotsOf } from '../../src/features/capture/cells.ts';
 
 const A: Stroke[] = [[[0.4, 0], [0.7, -0.68], [1, 0]]];
 

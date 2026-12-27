@@ -3,7 +3,7 @@ import { newFont } from '../../engine/font/build.ts';
 import type { Proof } from '../../engine/font/proof.ts';
 import type { HandFont, Lang } from '../../engine/types.ts';
 import { drawing } from '../../workers/client.ts';
-import { slotsOf } from './session.ts';
+import { slotsOf } from './cells.ts';
 
 const cache = new Map<string, Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Proof>>>();
 
