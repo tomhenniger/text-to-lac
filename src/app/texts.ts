@@ -48,7 +48,6 @@ export const texts = defineTexts({
   crashed: { de: 'Hier ist etwas kaputtgegangen', en: 'Something broke here' },
   crashedText: { de: 'Dein Projekt ist gesichert. Lade die Seite neu, um weiterzuarbeiten. Zur Sicherheit kannst du es vorher als Datei ablegen.', en: 'Your project is saved. Reload the page to keep working. To be safe, you can save it as a file first.' },
   crashedPart: { de: 'Der Rest läuft weiter.', en: 'Everything else keeps working.' },
-  pending: { de: 'Dieser Bildschirm entsteht noch.', en: 'This screen is still being built.' },
   retry: { de: 'Noch einmal versuchen', en: 'Try again' },
   reload: { de: 'Neu laden', en: 'Reload' },
   saveWork: { de: 'Arbeit sichern', en: 'Save my work' },

@@ -209,3 +209,40 @@ test('Unterlage: Eine gespiegelte, gerade gerückte Nachzeichnung deckt sich in 
   expect(simple.mirrored).toBe(true);
   for (const k of ['ratio', 'x', 'w', 'h'] as const) expect(simple[k], k).toBeCloseTo(pro[k], 2);
 });
+
+for (const [name, size] of [['Schreibtisch', [1440, 900]], ['iPad hoch', [820, 1180]], ['Telefon', [390, 844]]] as const)
+  test(`Projekte: ${name}: auch das älteste lässt sich finden, öffnen, löschen und zurückholen`, async ({ page }, info) => {
+    await page.setViewportSize({ width: size[0], height: size[1] });
+    await open(page);
+    // Fünf Projekte, der Start zeigt drei.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((done) => { const r = indexedDB.open('handschrift'); r.onsuccess = () => done(r.result); });
+      const tx = db.transaction('docs', 'readwrite');
+      for (let i = 1; i <= 5; i++) {
+        const updatedAt = new Date(Date.UTC(2026, 0, i)).toISOString();
+        const paper = { preset: 'A4P', w: 210, h: 297, matX: 20, matY: 20, rotation: 0 };
+        tx.objectStore('docs').put({ id: `p${i}`, updatedAt, doc: { v: 2, id: `p${i}`, name: `Projekt ${i}`, paper, layers: [], underlay: null } });
+      }
+      await new Promise((done) => (tx.oncomplete = done));
+      db.close();
+    });
+    await page.reload();
+    await settled(page);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: info.outputPath('start.png') });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Alle Projekte' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('listitem')).toHaveCount(5);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: info.outputPath('alle.png') });
+    await dialog.getByRole('button', { name: '„Projekt 1“ löschen' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(4);
+    await dialog.getByRole('button', { name: 'Schließen' }).click();
+    await page.getByRole('button', { name: 'Wiederherstellen' }).click();
+    await page.getByRole('button', { name: 'Alle Projekte' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(5);
+    await dialog.getByRole('button', { name: /^Projekt 1/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Projekt 1').first()).toBeVisible();
+  });

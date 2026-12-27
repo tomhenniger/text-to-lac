@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react';
-
 export type Duration = 'druck' | 'kurz' | 'mittel' | 'lang' | 'feder' | 'buchstabe' | 'bild';
 export type Ease = 'ruhig' | 'hin' | 'weg' | 'feder' | 'feder-fest';
 
@@ -19,12 +17,6 @@ export const ease = (e: Ease): string => token(`--ease-${e}`);
 
 const query = (): MediaQueryList => matchMedia('(prefers-reduced-motion: reduce)');
 export const reducedMotion = (): boolean => query().matches;
-export const useReducedMotion = (): boolean =>
-  useSyncExternalStore((f) => {
-    const q = query();
-    q.addEventListener('change', f);
-    return () => q.removeEventListener('change', f);
-  }, reducedMotion);
 
 type Frame = { transform?: string; opacity?: number; strokeDashoffset?: number };
 interface Options {

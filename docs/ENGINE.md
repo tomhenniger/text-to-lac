@@ -347,7 +347,7 @@ spiegelt jede Ebene an ihrer senkrechten Mitte; waagerecht gespiegelt heißt zus
 ## Von Hand bearbeiten
 
 ```ts
-import { erase, hitStroke, itemStroke, joinStrokes, smoothStroke, strokesIn, toBezier, toLine } from './engine/edit.ts';
+import { erase, hitStroke, itemStroke, joinStrokes, smoothStroke, strokesIn, toBezier } from './engine/edit.ts';
 
 const lines = strokes;                              // Punkte im Maß der Ebene
 const hit = hitStroke(lines, [40, 60], 1.5);        // Nummer des Strichs oder null

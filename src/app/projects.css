@@ -1,0 +1,6 @@
+.projects { max-height: min(60dvh, 560px); overflow-y: auto; margin-inline: -8px; }
+.projects > li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--color-linie); padding-right: 8px; }
+.projects > li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 6px 8px; text-align: left; }
+@media (hover: hover) { .projects > li > button:first-child:hover .font-semibold { text-decoration: underline; text-underline-offset: 3px; } }
+.projects-thumb { width: 52px; display: grid; place-items: center; flex: none; }
+.projects .ui-doc-thumb { display: block; background: var(--color-papier); box-shadow: var(--shadow-blatt); }

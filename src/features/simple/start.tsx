@@ -3,6 +3,7 @@ import { openFiles, newDocument, openSaved, pickFiles } from '../../app/files.ts
 import { report } from '../../app/notify.ts';
 import { HelpButton } from '../../app/parts.tsx';
 import { go, showSheet } from '../../app/route.ts';
+import { openOverlay } from '../../app/ui-state.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { DocThumb } from '../../app/thumb.tsx';
 import { useFormat } from '../../i18n/format.ts';
@@ -70,6 +71,11 @@ export default function Start() {
             </button>
           ))}
           <div className="start-more">
+            {docs.length > 0 && (
+              <Button variant="ghost" onClick={() => openOverlay('projects')}>
+                {t.allProjects}
+              </Button>
+            )}
             <Button variant="ghost" icon="brief" onClick={() => void occasion().catch(report)}>
               {t.occasions}
             </Button>

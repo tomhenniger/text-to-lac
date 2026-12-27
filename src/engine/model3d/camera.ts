@@ -74,7 +74,6 @@ export const VIEWS = {
   bottom: [0, -90],
   iso: [45, 35.26438968],
 } as const satisfies Record<string, readonly [yaw: number, pitch: number]>;
-export type ViewName = keyof typeof VIEWS;
 
 export const center = (m: Mesh): Vec3 => [(m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2];
 

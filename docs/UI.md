@@ -41,7 +41,6 @@ export const feature = defineFeature({
 - **Befehl**: eine Quelle für Menü, Kürzel, ⌘K und Kürzelliste. Kennung mit Ordner davor. `when` blendet aus, `enabled` graut
   aus, `again` stellt ihn in ein zweites Menü, `words` sind Suchwörter in beiden Sprachen. Knöpfe holen Name, Kürzel und
   Sperre mit `useCommand(id)`. `app.test.ts` meldet doppelte Kennungen und Kürzel.
-- **Noch nicht angelegt**, weil es sie noch nicht gibt: Kurze Einführung, Stifthalter einrichten.
 - **Werkzeug**: `load` liefert ein `CanvasTool`, `options` füllt die Optionsleiste. Plätze (Gruppe/Rang): Text 10/0, Stift 10/10,
   Bézier 10/20, Knoten 10/30, Radierer 10/40, Nachzeichnen 20/0, Formen 20/10. Der aktive Stift unten ist `toolFoot`.
 - **Bereich**: gleiches `dock` heißt Reiter im selben Kasten. Breite und Ausblenden gehen, Umordnen noch nicht.

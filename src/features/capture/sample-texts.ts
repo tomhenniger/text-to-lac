@@ -32,7 +32,6 @@ export const texts = defineTexts({
 
   look: { de: (n: number) => (n === 1 ? 'Noch 1 Wort ansehen' : `Noch ${n} Wörter ansehen`), en: (n: number) => (n === 1 ? '1 word to check' : `${n} words to check`) },
   taken: { de: (n: string) => `${n} Buchstaben sind sicher zugeordnet und werden übernommen.`, en: (n: string) => `${n} letters are matched with confidence and will be used.` },
-  why: { de: (c: string) => `In diesen Wörtern stecken Buchstaben, die sonst fehlen: ${c}.`, en: (c: string) => `These words hold letters you would otherwise miss: ${c}.` },
   list: { de: 'Wörter zum Ansehen', en: 'Words to check' },
   edgeOf: { de: (a: string, b: string) => `Grenze zwischen ${de(a)} und ${de(b)}`, en: (a: string, b: string) => `Boundary between ${en(a)} and ${en(b)}` },
   unsureOf: { de: (a: string) => `${de(a)} ist unsicher`, en: (a: string) => `${en(a)} is uncertain` },
