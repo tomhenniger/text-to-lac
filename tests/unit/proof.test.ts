@@ -124,11 +124,11 @@ describe('Ratespiel', () => {
     // Schlimmster Fall: Alles eben Geschriebene steckt schon in der Schrift.
     const unit = (w: ProofReview['words'][number]): number => w.size / face.metrics.cap;
     const glyphs = new Map(face.glyphs);
-    for (const w of review.words)
+    for (const [n, w] of review.words.entries())
       [...w.text].forEach((c, i) => {
         const old = face.glyphs.get(c)![0]!;
         const shift = bbox(old.strokes)!.minX - bbox(w.letters[i]!)!.minX / unit(w);
-        const g: Glyph = { ...old, id: `neu-${w.text}-${i}`, strokes: w.letters[i]!.map((s) => s.map(([x, y]): Point => [Math.round((x + 0.1 * y) / unit(w) + shift), Math.round(-y / unit(w))])) };
+        const g: Glyph = { ...old, id: `neu-${n}-${i}`, strokes: w.letters[i]!.map((s) => s.map(([x, y]): Point => [Math.round((x + 0.1 * y) / unit(w) + shift), Math.round(-y / unit(w))])) };
         glyphs.set(c, [...glyphs.get(c)!, g]);
       });
     const rich: FontFace = { ...face, glyphs };
@@ -144,7 +144,7 @@ describe('Ratespiel', () => {
       const [a, b] = r.cards.map((c) => bbox(c)!);
       expect((a!.maxX - a!.minX) / (b!.maxX - b!.minX)).toBeGreaterThan(0.7);
       expect((a!.maxX - a!.minX) / (b!.maxX - b!.minX)).toBeLessThan(1.4);
-      const own = glyphs.get([...r.text][1]!)!.find((g) => g.id === `neu-${r.text}-1`)!;
+      const own = glyphs.get([...r.text][1]!)!.find((g) => g.id === `neu-${review.words.indexOf(w)}-1`)!;
       expect(sameInk(w.letters[1]!, own.strokes, face.metrics.xHeight)).toBe(true);
     }
   });
