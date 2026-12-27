@@ -1,0 +1,35 @@
+import type { Rgba } from '../engine/imaging/raster.ts';
+import type { PlotGroup } from '../engine/output/guard.ts';
+import type { Frame } from '../engine/output/picture.ts';
+import type { LayerDrawing } from '../engine/plot/document.ts';
+import type { ScannedPage } from '../engine/scan/index.ts';
+import type { SheetRequest } from '../engine/template/sheet.ts';
+import type { Quad } from '../engine/trace/sheet.ts';
+import type { Layer, Paper } from '../engine/types.ts';
+
+/** Aufträge an den Worker: Eingabe, Ergebnis. Bilder und Schriften holt er sich selbst aus der Datenbank. */
+export interface Jobs {
+  draw: [{ layer: Layer; paper: Paper }, LayerDrawing];
+  /** Ausgefüllte Vorlage lesen. */
+  scan: [{ file: Blob }, ScannedPage];
+  detectSheet: [{ imageId: string }, Quad | null];
+  palette: [{ imageId: string; count: number }, string[]];
+  /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. */
+  preview: [{ imageId: string; longest: number }, Rgba];
+  route: [{ groups: PlotGroup[] }, PlotGroup[]];
+  lac: [{ groups: PlotGroup[] }, Uint8Array<ArrayBuffer>];
+  png: [{ groups: PlotGroup[]; pxPerMm: number; frame: Frame }, Uint8Array<ArrayBuffer>];
+  template: [SheetRequest, Uint8Array<ArrayBuffer>];
+  /** Prüft eine STL vor dem Ablegen und nennt die Zahl der Dreiecke. */
+  checkMesh: [{ data: ArrayBuffer }, number];
+}
+export type JobKind = keyof Jobs;
+
+/** Höchstdauer in Sekunden. */
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, checkMesh: 30 };
+
+export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
+export type Reply =
+  | { id: number; type: 'progress'; done: number }
+  | { id: number; type: 'done'; result: unknown }
+  | { id: number; type: 'failed'; code: string | null; label: { de: string; en: string }; violations?: unknown };

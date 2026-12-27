@@ -78,3 +78,6 @@ export const tsp: Generator = {
     return drawing(path.length > 1 ? [path] : [], gray.w * k, gray.h * k);
   },
 };
+
+/** Ablage der Spitzen in der Datenbank: Float32, 0..1. Fremde Bytes werden auf den Bereich gestutzt. */
+export const audioFromBytes = (data: ArrayBuffer): Float32Array => new Float32Array(data.slice(0, data.byteLength - (data.byteLength % 4))).map((v) => (v >= 0 && v <= 1 ? v : 0));
