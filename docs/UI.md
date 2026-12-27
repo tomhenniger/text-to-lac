@@ -55,7 +55,7 @@ export const feature = defineFeature({
 `simple/start.tsx`.
 
 Es gibt **eine** Zeichenfläche (`sheet`), sie bleibt beim Wechsel der Ansicht stehen. Eine Ansicht bestellt mit `stage`
-(oder `useStage`), was sie zeigen soll: Werkzeug (`null` = nur ansehen), Lineale, Zeichenbereich, `overlays`, `under` (Foto auf
+(oder `useStage`), was sie zeigen soll: Werkzeug (`null` = nur ansehen), Lineale, `overlays`, `under` (Foto auf
 dem Papier), `over` (HTML an einer Blattstelle mit `Anchored`), `hide` und `frame`. Für Leisten, die beim Umbau von ihrem Rand
 kommen sollen, reicht `className="ui-edge" data-side="top|right|bottom|left"`. `useStage` braucht feste Bezüge: Listen und
 Knoten mit `useMemo` halten.
@@ -109,6 +109,19 @@ die Auswahl die erste Stufe vor, auf der etwas fehlt. Dazu `?ansicht=platte` und
 - **Zuordnen:** Maßgeblich ist die Liste der Eingriffe (`match-state.ts`). Der Worker wird nachgeführt und rechnet neu, wenn er den Stand
   verloren hat.
 - **Prüfblatt:** Übernommene Vorschläge sind gesperrt, sonst wirkten sie doppelt. Widerrufen gibt sie wieder frei.
+
+- **Vom Foto in den Editor** (`plate/arrive.ts`): `settled()` geht nach einem sicheren Papier gleich zurück, `toEditor(i)` nach der Wahl. `openPlate()`
+  (`app/plate.ts`, Befehl `plate.photo`) öffnet das Foto, `backToSheet()` führt in die Ansicht zurück, aus der man kam, samt Aufgabe. Foto, Klärung und
+  Auswahl sind zusammen ein Schritt im Verlauf. `view.fit('whole')` zeigt das ganze Papier auch auf dem Telefon.
+- **Ecken der Platte** (`plate/plate-art.tsx`): `PlateSketch` ist die Skizze, `PlateGuide` das Raster, das über `over` auch in der Lupe von `Corners` liegt.
+
+## Wo der Stift nicht hinkommt
+
+- Gerechnet wird in `engine/reach.ts`: `limits` (Grenzen in Blatt-mm), `unreachable` (Schraffur, Kanten, Maße), `reachableBox` (größtes aufrechtes Rechteck).
+  Es sind dieselben Grenzen wie in der Sperre vor dem Export; `reach.test.ts` hält beide zusammen.
+- `app/dead.tsx` zeichnet: `DeadZones` unter der Tinte, `redInk` als `overlay`, `DeadHint` mit dem Vorschlag aus `engine/better.ts`. Geladen über
+  `useDead()`, abschaltbar mit `app.area` (Einstellung `deadZones`).
+- **Neues gehört in `writableArea(paper, printerOffset())`**, nie an eine feste Stelle. `new-content.test.ts` prüft das auf vielen Papierlagen.
 
 ## Dokument und Zeichnung
 

@@ -23,6 +23,8 @@ const title = (file: File): string => file.name.replace(/\.[^.]+$/, '');
 /** Fläche, auf der Neues landet: mit Rand und nur, wo der Stift hinkommt. */
 const area = (): Box => writableArea(useEditor.getState().doc.paper, printerOffset());
 const room = (most = Infinity): number => Math.floor(Math.min(most, area().maxX - area().minX));
+const inkOf = (content: LayerContent, name: string): Promise<Box | null> =>
+  tasks.run('draw', { layer: newLayer(content, name), paper: useEditor.getState().doc.paper, preview: true }).then((d) => bbox(d.groups.flatMap((g) => g.strokes)), () => null);
 /** Fallen gelassen wird mittig unter den Zeiger, sonst oben auf die freie Fläche und nie größer als sie. */
 async function place(content: LayerContent, name: string, at: Point | null, width: number): Promise<void> {
   if (at) {
@@ -31,8 +33,7 @@ async function place(content: LayerContent, name: string, at: Point | null, widt
   }
   const a = area();
   // Wie hoch es wird, zeigt erst die Zeichnung. Misslingt sie, kommt die Ebene trotzdem und nennt dort den Grund.
-  const drawn = await tasks.run('draw', { layer: newLayer(content, name), paper: useEditor.getState().doc.paper, preview: true }).catch(() => null);
-  const ink = (drawn && bbox(drawn.groups.flatMap((g) => g.strokes))) ?? { minX: 0, minY: 0, maxX: width, maxY: width };
+  const ink = (await inkOf(content, name)) ?? { minX: 0, minY: 0, maxX: width, maxY: width };
   const [w, h] = [ink.maxX - ink.minX || 1, ink.maxY - ink.minY || 1];
   const scale = Math.min(1, (a.maxX - a.minX) / w, (a.maxY - a.minY) / h);
   addLayers([newLayer(content, name, { x: (a.minX + a.maxX - w * scale) / 2 - ink.minX * scale, y: a.minY - ink.minY * scale, scale })]);
@@ -49,8 +50,15 @@ export async function textContent(text: string, fontId = DEFAULT_FONT_ID, over: 
 }
 export async function insertText(text: string, at: Point | null = null, fontId?: string, name?: string): Promise<void> {
   const words = text.replace(/\r\n?/g, '\n').slice(0, 200_000);
-  const [x, y] = at ?? [area().minX, area().minY];
-  addLayers([newLayer(await textContent(words, fontId, { width: room() }), name ?? words.trim().split('\n')[0]!.slice(0, 40), { x, y })]);
+  const content = await textContent(words, fontId, { width: room() });
+  const called = name ?? words.trim().split('\n')[0]!.slice(0, 40);
+  let [x, y] = at ?? [0, 0];
+  if (!at) {
+    // Schwünge ragen über die erste Zeile und den linken Rand hinaus; auch sie sollen erreichbar sein.
+    const ink = await inkOf(content, called);
+    [x, y] = [area().minX - Math.min(0, ink?.minX ?? 0), area().minY - Math.min(0, ink?.minY ?? 0)];
+  }
+  addLayers([newLayer(content, called, { x, y })]);
 }
 
 export async function insertImage(file: File, at: Point | null): Promise<void> {

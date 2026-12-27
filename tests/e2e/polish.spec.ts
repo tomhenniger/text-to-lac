@@ -89,7 +89,8 @@ for (const lang of ['de', 'en'] as const)
     const chooser = page.waitForEvent('filechooser');
     await page.locator('.ui-photo-drop button').last().click();
     await (await chooser).setFiles({ name: 'platte.png', mimeType: 'image/png', buffer });
-    await expect(page.locator('.plate-ways')).toBeVisible({ timeout: 40_000 });
+    await page.getByRole('button', { name: /Foto ansehen|View photo/ }).click({ timeout: 40_000 });
+    await expect(page.locator('.plate-ways')).toBeVisible();
     await settled(page);
     await page.screenshot({ path: info.outputPath('platte.png') });
     const rows = new Map<number, number>();

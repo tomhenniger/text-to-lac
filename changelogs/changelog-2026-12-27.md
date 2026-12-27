@@ -5,6 +5,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Neue Features
 
+- **Vom Foto direkt in den Editor:** Ist ein Papier auf der Platte sicher erkannt, geht es ohne weiteren Klick zurück, in beiden Modi und zur selben Aufgabe. Papier, Lage und Linien sind übernommen, das Foto liegt darunter. Bei mehreren Papieren genügt ein Tipp. Widerrufen nimmt alles mit einem Schritt zurück.
+- **Der Editor zeigt, wo der Stift nicht hinkommt:** Schraffur mit Maß auf dem Papier, auch gedreht und im Foto, Tinte darin rot. Ein Hinweis sagt, wie das Papier besser liegt. Abschaltbar unter „Ansicht“ und in „Platz“.
 - **Handschrift vom Papier.** Einfache Vorlage auf einer A4-Seite, detaillierte mit Verbindungen, Wörtern und
   Sätzen, als PDF im Browser erzeugt. Fotos werden in jeder Drehung gelesen, die Striche liegen im Schnitt
   0,02 mm neben der Wahrheit (v1: 0,17 mm). Alte ausgefüllte Vorlagen gehen weiter.
@@ -70,6 +72,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## UI-Änderungen
 
+- **Ecken der Platte von Hand:** Skizze und Text zeigen, dass die äußeren Ecken der ganzen Platte gemeint sind. Raster, Rand der Klebefläche und Stiftlinie liegen beim Ziehen live über dem Foto, und wo hinten ist, lässt sich gleich mit einstellen.
+- „Foto der Platte“ steht jetzt in jedem Editor im Kopf, auf der Startseite und im Pro-Modus beim Papier.
 - **Pro-Modus: Ebenen sofort ziehen.** Ein geschriebener Text lässt sich am Rand seines Rahmens oder mit ⌘/Strg verschieben, ein anderer Text gleich beim Ziehen. Ein Klick daneben führt zur Auswahl. „Strich“ greift auch Text, Generatoren und Nachzeichnungen, und V, Escape oder „Zum Blatt“ führen vom Vergleichen zurück aufs Blatt.
 - Eigenschaften, Suche auf dem iPad, Prüfansicht, Plattenfoto und Telefonleiste passen ohne Scrollen und ohne abgeschnittene Wörter. Der Pro-Modus zeigt dieselben Kacheln wie der einfache.
 - Vor dem Ausgeben mit mehreren Stiften steht, dass das Anhalten zum Stiftwechsel ungeprüft ist. „Über“ und die Startseite nennen die Zählung der Seitenaufrufe.
@@ -79,6 +83,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- **Neues landet im erreichbaren Teil:** Text, Zeichnungen, Generatoren, 3D-Modelle und Vorlagen kommen auch auf gedrehtem oder überstehendem Papier dorthin, wo der Stift hinkommt. Bisher zählte nur gerade liegendes Papier.
+- Kopfzeile auf dem Telefon: Der Name des Projekts liegt nicht mehr über den Knöpfen.
 - **Ansichtenblatt füllt immer das Blatt:** Es richtet sich in beiden Modi nach dem Papier, auch in alten Projekten und beim Wechsel von Format oder Ausrichtung. Verschieben, Vergrößern und Drehen entfallen, der gedruckte Maßstab stimmt damit immer. Der Platz wird besser genutzt, und ein zu großer Maßstab wird gemeldet. Die Drehfolge füllt das Blatt beim Umschalten.
 - Zahlenfelder übernehmen die Eingabetaste nur noch einmal. X und Y sprangen vorher doppelt so weit.
 - **Bereiche im Pro-Modus** lassen sich nicht mehr seitlich rollen, und bei schmaler Spalte wird nichts mehr abgeschnitten.

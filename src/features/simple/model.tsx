@@ -123,7 +123,7 @@ function Sheet({ form, draft, paper, shown, set, host }: { form: Form; draft: Dr
   };
   const box = useMemo(() => {
     if (!drawing) return null;
-    const at = drawing.place ?? centeredBox(paper, drawing.w, drawing.h);
+    const at = drawing.place ?? centeredBox(paper, drawing);
     return { minX: -at.x / at.scale, minY: -at.y / at.scale, maxX: (paper.w - at.x) / at.scale, maxY: (paper.h - at.y) / at.scale };
   }, [drawing, paper]);
   const groups = useMemo(() => (drawing ? drawing.groups.map((g) => ({ strokes: g.strokes, color: g.color ?? draft.pen.color, width: draft.pen.width })) : []), [drawing, draft.pen]);

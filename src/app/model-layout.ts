@@ -1,6 +1,7 @@
-import type { Box } from '../engine/geometry.ts';
+import { bbox, type Box } from '../engine/geometry.ts';
 import type { ParamValues } from '../engine/params.ts';
 import { writableArea } from '../engine/place.ts';
+import type { LayerDrawing } from '../engine/plot/document.ts';
 import type { Layer, Paper, Transform } from '../engine/types.ts';
 import { printerOffset } from '../store/printers.ts';
 
@@ -9,12 +10,14 @@ export type ModelLayout = 'single' | 'technical' | 'grid';
 
 const area = (paper: Paper): Box => writableArea(paper, printerOffset());
 const HAIR = { left: 1, top: 1, right: 1, bottom: 1 };
-/** Mittig, wo der Stift hinkommt: mit Rand, sonst bis an die Kante, und erst dann kleiner. */
-export function centeredBox(paper: Paper, w: number, h: number): Transform {
+/** Mittig, wo der Stift hinkommt: mit Rand, sonst bis an die Kante, und erst dann kleiner. Schwünge über die Maße der Zeichnung hinaus zählen mit. */
+export function centeredBox(paper: Paper, { w, h, groups }: Pick<LayerDrawing, 'w' | 'h' | 'groups'>): Transform {
+  const ink = bbox([...groups.flatMap((g) => g.strokes), [[0, 0], [w, h]]])!;
+  const [iw, ih] = [ink.maxX - ink.minX, ink.maxY - ink.minY];
   const [a, b] = [area(paper), writableArea(paper, printerOffset(), HAIR)];
-  const box = w <= a.maxX - a.minX + 0.5 && h <= a.maxY - a.minY + 0.5 ? a : b;
-  const scale = Math.min(1, (box.maxX - box.minX) / w, (box.maxY - box.minY) / h);
-  return { x: (box.minX + box.maxX - w * scale) / 2, y: (box.minY + box.maxY - h * scale) / 2, scale, rotation: 0 };
+  const box = iw <= a.maxX - a.minX + 0.5 && ih <= a.maxY - a.minY + 0.5 ? a : b;
+  const scale = Math.min(1, (box.maxX - box.minX) / iw, (box.maxY - box.minY) / ih);
+  return { x: (box.minX + box.maxX - iw * scale) / 2 - ink.minX * scale, y: (box.minY + box.maxY - ih * scale) / 2 - ink.minY * scale, scale, rotation: 0 };
 }
 /** Maße, mit denen die Drehfolge das Papier füllt. */
 export function gridSize(paper: Paper): { w: number; h: number } {

@@ -196,12 +196,19 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
    der Matte gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
    zugleich. Das Foto liegt maßstäblich unter dem Entwurf; erkannte Linien und Kästchen werden zu Plätzen, auf die man
    tippt. Es wird nie mitgezeichnet und verlässt den Browser nicht. Ecken und Blattrand lassen sich von Hand nachziehen,
-   die geschätzte Abweichung in mm steht dabei. Ein gedreht liegendes Blatt behält seine Drehung (`Paper.rotation`). Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
-   Anlegeecke).
+   die geschätzte Abweichung in mm steht dabei. Ein gedreht liegendes Blatt behält seine Drehung (`Paper.rotation`).
+   Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die Anlegeecke). Ist genau ein Papier sicher erkannt,
+   geht es ohne weiteren Klick zurück in den Editor, aus dem man kam; bei mehreren genügt ein Tipp auf das Papier. Direkt im
+   Foto zu schreiben bleibt für Formulare und mehrere Papiere. Von Hand gezogen werden die äußeren Ecken der ganzen Platte,
+   vorn samt Griffleiste; Raster, Rand der Klebefläche und Stiftlinie liegen dabei live über dem Foto.
    Grund: Der A2L hat keine Kamera von oben (`support_birdseye: false`), und eine Website kommt nicht an die
    Druckerkamera. Das Foto über Bambu Handy landet erst in der Suite, also nach dem Entwurf, und bleibt die Gegenprobe.
 5. **Schnell ausrichten**: Neun-Felder-Raster (oben links bis unten rechts) mit Randabstand, Einrasten an Rand, Mitte,
    Linien und anderen Ebenen, Pfeiltasten für feine Schritte.
+
+**Wo der Stift nicht hinkommt**, steht immer auf dem Blatt: Schraffur, Kante und Maß, bei gedrehtem Papier mit gedreht,
+Tinte darin rot wie im Export (A4 hoch hat hinten in der Vorgabe 44 mm). Neues landet im erreichbaren Teil. Liegt zu viel
+außerhalb, nennt ein Hinweis, wie weit das Papier zu schieben oder dass es zu drehen ist. Einmal abschaltbar.
 
 **Passt es auf dem echten Papier?** Es muss klar sein, wo das Blatt auf der Matte liegt: Anlegeecke wählen, die
 Vorschau zeigt Matte und Blatt. „Lage einmessen“ zeichnet ein Kreuz auf ein Probeblatt; man misst zwei Abstände zum

@@ -158,17 +158,23 @@ export function Corners({ src, ratio, value, onChange, uncertain, grid, over, la
   const gesture = useGesture();
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<{ i: number; w: number; h: number } | null>(null);
+  // Beim Drücken verliert die vorige Ecke den Fokus, in Safari auch die gedrückte: Solange gezogen wird, bleibt die Lupe.
+  const dragging = useRef(false);
   const zoomInto = (i: number): void => setActive({ i, w: root.current!.clientWidth, h: root.current!.clientHeight });
   const move = (i: number, x: number, y: number): void => onChange(value.map((p, k) => (k === i ? [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))] : p)) as Quad);
   const drag = useDrag<{ i: number; dx: number; dy: number; box: DOMRect }>({
     start(e) {
       const i = Number(e.currentTarget.dataset.corner);
       const box = root.current!.getBoundingClientRect();
+      dragging.current = true;
       zoomInto(i);
       return { i, dx: value[i]![0] - (e.clientX - box.left) / box.width, dy: value[i]![1] - (e.clientY - box.top) / box.height, box };
     },
     move: (e, s) => move(s.i, (e.clientX - s.box.left) / s.box.width + s.dx, (e.clientY - s.box.top) / s.box.height + s.dy),
-    end: () => setActive(null),
+    end: () => {
+      dragging.current = false;
+      setActive(null);
+    },
   });
   const line = `M${value.map(([x, y]) => `${x * 100} ${y * 100}`).join('L')}Z`;
   const stroke = uncertain ? 'var(--color-warnung)' : 'var(--color-akzent)';
@@ -194,8 +200,7 @@ export function Corners({ src, ratio, value, onChange, uncertain, grid, over, la
           aria-label={names[CORNERS[i]!]}
           style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
           onPointerDown={drag}
-          // Beim Wechsel zur nächsten Ecke gehört die Lupe schon ihr.
-          onBlur={() => setActive((a) => (a?.i === i ? null : a))}
+          onBlur={() => dragging.current || setActive(null)}
           onKeyUp={(e) => e.key.startsWith('Arrow') && gesture(false)}
           onKeyDown={(e) => {
             const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

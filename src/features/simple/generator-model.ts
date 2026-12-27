@@ -281,7 +281,7 @@ export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { pa
     return;
   }
   if (!add) await openDoc(newDoc(newId(), title, paper));
-  addLayers([newLayer(draft.content, title, drawn.place ? centered(paper, SINGLE, SINGLE) : centeredBox(paper, drawn.w, drawn.h), draft.pen)]);
+  addLayers([newLayer(draft.content, title, drawn.place ? centered(paper, SINGLE, SINGLE) : centeredBox(paper, drawn), draft.pen)]);
   if (!add) useEditor.setState({ past: [] });
   dropDrafts();
   showSheet();
