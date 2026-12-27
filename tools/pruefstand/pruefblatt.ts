@@ -1,10 +1,10 @@
-/** Prüfstand des Prüfblatts: node tools/pruefstand/pruefblatt.ts [abstimmen] [verbunden] [werte|foto|zeilen] */
+/** Prüfstand des Prüfblatts: node tools/pruefstand/pruefblatt.ts [abstimmen] [verbunden] [werte|foto|zeilen|gemischt] */
 import type { ChangeKind, LineStatus } from '../../src/engine/proof/review.ts';
 import { head, line, n, one, pool } from './pool.ts';
-import { CAMS, JOINED, KINDS, LINE_CASES, PHOTO_CASES, type ProofOutcome, type Value, VALUE_CASES } from './pruefblatt-one.ts';
+import { CAMS, JOINED, KINDS, LINE_CASES, MIXED_CASES, PHOTO_CASES, type ProofOutcome, type Value, VALUE_CASES } from './pruefblatt-one.ts';
 
 const tune = process.argv.includes('abstimmen');
-const parts: Record<string, [number, number]> = { werte: [0, VALUE_CASES], foto: [VALUE_CASES, PHOTO_CASES], zeilen: [VALUE_CASES + PHOTO_CASES, LINE_CASES] };
+const parts: Record<string, [number, number]> = { werte: [0, VALUE_CASES], foto: [VALUE_CASES, PHOTO_CASES], zeilen: [VALUE_CASES + PHOTO_CASES, LINE_CASES], gemischt: [VALUE_CASES + PHOTO_CASES + LINE_CASES, MIXED_CASES] };
 const wanted = Object.keys(parts).filter((p) => process.argv.includes(p));
 const cases = (wanted.length ? wanted : Object.keys(parts)).flatMap((p) => Array.from({ length: parts[p]![1] }, (_, i) => parts[p]![0] + i + (process.argv.includes('verbunden') ? JOINED : 0)));
 const done = (await pool(cases.map((i) => () => one<ProofOutcome | null>('pruefblatt-one.ts', tune ? -1 - i : i)), 9)).filter((x) => x !== null);
@@ -44,13 +44,23 @@ if (photos.length) {
   console.log('');
   table(photos.flatMap((x) => x.values));
 }
+const STATES: LineStatus[] = ['scored', 'partial', 'foreign', 'empty'];
 const lines = done.filter((x) => x.mode === 'zeilen');
 if (lines.length) {
-  const states: LineStatus[] = ['scored', 'partial', 'foreign', 'empty'];
   console.log(`\n### Zeilen, ${lines.length} Blätter\n`);
   console.log(head(['geschrieben', 'gewertet', 'angefangen', 'fremd', 'leer']).join('\n'));
   for (const kind of KINDS) {
     const all = lines.flatMap((x) => x.status[kind]);
-    console.log(line([kind, ...states.map((s) => String(all.filter((x) => x === s).length))]));
+    console.log(line([kind, ...STATES.map((s) => String(all.filter((x) => x === s).length))]));
   }
+}
+const mixed = done.filter((x) => x.mode === 'gemischt');
+if (mixed.length) {
+  console.log(`\n### Fotos mit nur einer ganzen Zeile, ${4 * mixed.length} Blätter\n`);
+  console.log(head(['geschrieben', 'gewertet', 'angefangen', 'fremd', 'leer']).join('\n'));
+  const pairs = mixed.flatMap((x) => x.pairs);
+  for (const [want, name] of [['scored', 'ganz'], ['partial', 'drei Wörter'], ['foreign', 'anderer Text'], ['empty', 'leer']] as const)
+    console.log(line([name, ...STATES.map((s) => String(pairs.filter(([w, g]) => w === want && g === s).length))]));
+  const off = mixed.flatMap((x) => x.slantOff);
+  console.log(`\nAusgewertet ${off.length} von ${3 * mixed.length} Blättern mit Schrift; Neigung ${n(pick(off, 0.5), 1)}° daneben (90 %: ${n(pick(off, 0.9), 1)}°), falsche Vorschläge für andere Werte: ${mixed.reduce((s, x) => s + x.wrong, 0)}`);
 }

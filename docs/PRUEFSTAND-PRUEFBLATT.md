@@ -5,7 +5,7 @@ Danach wird übernommen und dasselbe Blatt noch einmal ausgewertet: Der Untersch
 darf kaum noch etwas ändern.
 
 ```sh
-node tools/pruefstand/pruefblatt.ts              # alles; einzeln: werte, foto, zeilen
+node tools/pruefstand/pruefblatt.ts              # alles; einzeln: werte, foto, zeilen, gemischt
 node tools/pruefstand/pruefblatt.ts verbunden    # eigene Zeilen in verbundener Schrift
 node tools/pruefstand/pruefblatt.ts abstimmen    # die Schriften, an denen eingestellt wird
 node tools/pruefstand/pruefblatt-bild.ts docs/pruefstand
@@ -73,9 +73,20 @@ Einheiten beim Buchstabenabstand sind bei 3,25 mm Versalhöhe knapp 0,5 mm.
 | ganz | 60 | 0 | 0 | 0 |
 | ein Wort fehlt | 60 | 0 | 0 | 0 |
 | halb | 0 | 60 | 0 | 0 |
-| anderer Text | 2 | 0 | 58 | 0 |
+| anderer Text | 4 | 0 | 56 | 0 |
 | anderer Text 2 | 0 | 0 | 60 | 0 |
 | Sätze vertauscht | 0 | 10 | 50 | 0 |
+
+### Fotos mit nur einer ganzen Zeile, 200 Blätter
+
+| geschrieben | gewertet | angefangen | fremd | leer |
+|---|--:|--:|--:|--:|
+| ganz | 139 | 0 | 11 | 0 |
+| drei Wörter | 0 | 100 | 0 | 0 |
+| anderer Text | 0 | 20 | 30 | 0 |
+| leer | 0 | 0 | 0 | 300 |
+
+Ausgewertet 123 von 150 Blättern mit Schrift; Neigung 0,8° daneben (90 %: 2,1°), falsche Vorschläge für andere Werte: 1
 
 „Unterschied nach Übernehmen“ ist der Rest gegenüber vorher, nur bei echten, vorgeschlagenen Unterschieden. Auf den Fotos ist
 die Wahrheit überall Neigung +6°, Weite 1,08 und Größe 1,10, mit blauem, schwarzem und grauem Stift, Deutsch und Englisch, A4 und
@@ -137,12 +148,25 @@ Dieselben Prüfungen, die eigenen Zeilen echt verbunden geschrieben.
 | anderer Text 2 | 0 | 0 | 60 | 0 |
 | Sätze vertauscht | 0 | 10 | 50 | 0 |
 
+### Fotos mit nur einer ganzen Zeile, 200 Blätter
+
+| geschrieben | gewertet | angefangen | fremd | leer |
+|---|--:|--:|--:|--:|
+| ganz | 103 | 0 | 47 | 0 |
+| drei Wörter | 0 | 100 | 0 | 0 |
+| anderer Text | 0 | 15 | 35 | 0 |
+| leer | 0 | 0 | 0 | 300 |
+
+Ausgewertet 69 von 150 Blättern mit Schrift; Neigung 0,6° daneben (90 %: 1,6°), falsche Vorschläge für andere Werte: 2
+
 ## Wie gemessen wird
 
 - Eingestellt auf EMSReadability, EMSTech, EMSElfin, EMSFelix und den UJI-Schreibern `trn`; gemessen auf EMSNixish,
   EMSOsmotron, HersheySans1 und den Schreibern `tst`. Die geprüfte Schrift steht nie unter den Startvorlagen.
-- Die Prüfmenge lief zweimal: Nach dem ersten Lauf waren die Fehlerbereiche zu eng und der Buchstabenabstand wurde zu oft
-  vorgeschlagen. Beides wurde an der Abstimmmenge weiter gefasst, die Messung selbst blieb gleich.
+- Die Prüfmenge lief viermal. Danach geändert wurden: die Fehlerbereiche (zu eng) und der Buchstabenabstand (zu oft
+  vorgeschlagen), das Entfernen der Strichellinie (Reste an Buchstaben, gesehen auch an EMSNixish und zwei `tst`-Schreibern),
+  zuletzt Blätter mit nur einer ganzen Zeile (zu oft fremd, Weite und Abstände zu oft vorgeschlagen). Die Schwellen kamen jedes
+  Mal aus der Abstimmmenge, ganz unberührt ist die Prüfmenge damit nicht mehr.
 - Ein zusätzlicher Versuch außerhalb dieses Programms: Bei der verzierten Schrift EMSAllure galten 3 von 84 richtig
   geschriebenen Zeilen als fremd.
 - „Wahrheit im Bereich“ auf den 150 Fotos beider Schriftarten: Neigung und Größe je 149, Weite 138, Buchstabenabstand 140,

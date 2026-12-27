@@ -42,13 +42,16 @@ export interface Value {
 export type ProofOutcome =
   | { mode: 'werte'; hand: string; values: Value[]; replace: number; replaceAgain: number }
   | { mode: 'foto'; cam: string; seen: number; real: number; offMm: number; ms: number; status: LineStatus[]; values: Value[] }
-  | { mode: 'zeilen'; status: Record<(typeof KINDS)[number], LineStatus[]> };
+  | { mode: 'zeilen'; status: Record<(typeof KINDS)[number], LineStatus[]> }
+  | { mode: 'gemischt'; cam: string; pairs: [want: LineStatus, got: LineStatus][]; slantOff: number[]; wrong: number };
 
 export const VALUE_CASES = 50;
 export const PHOTO_CASES = 75;
 export const LINE_CASES = 20;
+/** Fotos, auf denen Zeilen leer, angefangen oder fremd sind; je Fall drei Blätter mit nur einer ganzen Zeile und ein leeres. */
+export const MIXED_CASES = 50;
 /** Dieselben Fälle noch einmal mit verbundener Schrift: 8 von 10 Buchstabenpaaren ohne Absetzen. */
-const ROUND = VALUE_CASES + PHOTO_CASES + LINE_CASES;
+const ROUND = VALUE_CASES + PHOTO_CASES + LINE_CASES + MIXED_CASES;
 export const JOINED = ROUND;
 
 async function main(i: number): Promise<ProofOutcome | null> {
@@ -112,6 +115,32 @@ async function main(i: number): Promise<ProofOutcome | null> {
     const hits = there.filter((d) => d < 0.3);
     const { first, values } = await compare(s, lines, truth);
     return { mode: 'foto', cam, seen: hits.length / there.length, real: back.filter((d) => d < 0.3).length / back.length, offMm: hits.reduce((a, b) => a + b, 0) / hits.length, ms, status: first.lines.map((l) => l.status), values };
+  }
+  if (at >= VALUE_CASES + PHOTO_CASES + LINE_CASES) {
+    const k = at - VALUE_CASES - PHOTO_CASES - LINE_CASES;
+    const lang: Lang = k % 2 ? 'en' : 'de';
+    const s = await setup(Math.floor(k / 2) % 5, lang);
+    if (!s) return null;
+    const [cam, camera] = CAMS[Math.floor(k / 10)]!;
+    const [a, b, c] = s.plan.lines.map((l) => l.text) as [string, string, string];
+    const some = (t: string): string => t.split(' ').slice(0, 3).join(' ');
+    const sheets: [string[], LineStatus[]][] = [
+      [[a, some(b), ''], ['scored', 'partial', 'empty']],
+      [['', b, some(c)], ['empty', 'scored', 'partial']],
+      [[a, '', OTHER[lang][3]!], ['scored', 'empty', 'foreign']],
+      [['', '', ''], ['empty', 'empty', 'empty']],
+    ];
+    const out = { mode: 'gemischt' as const, cam, pairs: [] as [LineStatus, LineStatus][], slantOff: [] as number[], wrong: 0 };
+    sheets.forEach(([texts, want], n) => {
+      const seed = at * 4 + n;
+      const written = joined ? joinedLines(s.plan, s.face, { slantDeg: 5 }, seed, texts) : handLines(s.plan, varied(s.face, 0.4, 1, seed), { slantDeg: 5 }, seed, texts);
+      const r = reviewLines(s.plan, s.face, scanProof(proofPhoto(s.sheet, written, camera, seed, INKS[n % 3]!), [s.plan]).lines, s.start);
+      want.forEach((w, i) => out.pairs.push([w, r.lines[i]!.status]));
+      const slant = r.changes.find((x) => x.kind === 'slant');
+      if (slant) out.slantOff.push(Math.abs(slant.to - slant.from - 5));
+      out.wrong += r.changes.filter((x) => x.suggested && x.kind !== 'slant').length;
+    });
+    return out;
   }
   const k = at - VALUE_CASES - PHOTO_CASES;
   const lang: Lang = k % 2 ? 'en' : 'de';

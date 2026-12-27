@@ -53,7 +53,8 @@ const rounds = pickGuesses(review.words, face, seed);     // Ratespiel; aus eine
 1. **Lesen** (`scan.ts`): Eckmarken, Kennung (auch bei gewölbtem Papier), dann die Wölbung an den bekannten Strichen des Druckers messen.
    Deren Umgebung wird ausgeschnitten, was bleibt, ist die eigene Schrift. Von der Strichellinie
    bleibt nur stehen, was sichtbar mehr Tinte trägt als ein unberührter Strich.
-2. **Beurteilen**: Die Zuordnung der Textprobe prüft je Zeile, ob dort der gedruckte Satz steht.
+2. **Beurteilen**: Die Zuordnung der Textprobe prüft je Zeile, ob dort der gedruckte Satz steht. Ist sie unsicher, entscheidet, wie
+   gut die Formen zur Schrift passen. Ein ausgelassenes Wort stört nicht, ein halber Satz zählt nicht.
 3. **Messen** (`fit.ts`): Eine gemeinsame Verzerrung (Weite, Neigung, Höhe) legt alle Formen der Schrift auf das Geschriebene. Einzelne
    andere Formen zählen dabei kaum. Der Fehlerbereich entsteht aus zufällig neu gezogenen Zeichen.
 4. **Formen**: Was danach noch deutlich abweicht und sich in mehreren Belegen gleicht, wird als neue Form vorgeschlagen.
@@ -69,7 +70,14 @@ const rounds = pickGuesses(review.words, face, seed);     // Ratespiel; aus eine
   gedrucktes Blatt ausfüllen und einlesen.
 - Verbundene Schrift: Ein verziertes Anfangswort kann die ganze Zeile als fremd erscheinen lassen (im Versuch mit EMSAllure
   3 von 84).
-- Fremder Text wird selten für den Satz gehalten (im Versuch 2 von 360 Zeilen).
+- Fremder Text wird selten für den Satz gehalten (im Versuch 4 von 360 Zeilen,
+  alle in Druckschrift).
+- **Nur eine ganze Zeile** auf dem Blatt wird in Druckschrift 139-mal von 150 erkannt, verbunden nur 103-mal; sonst heißt sie
+  `foreign`. Die Oberfläche sollte dazu „nicht sicher erkannt“ sagen und um alle drei Sätze bitten. Mit einer Zeile werden
+  Weite und Abstände erst bei doppelt so großem Unterschied vorgeschlagen. Unter 25 gut lesbaren Buchstaben gibt es
+  keine Werte; bei einer Zeile kamen sie auf 123 von 150 Blättern in Druckschrift und auf 69 von 150 verbunden zustande.
+- Verbundene Schrift: Halb geschriebene Sätze heißen selten `foreign` statt `partial` (3 von 60), gewertet werden sie nicht. Bei
+  derselben Hand wurden in 25 Blättern 3 einzelne Formen zu Unrecht vorgeschlagen, nach dem Übernehmen erneut 3.
 - `low` und `high` sind auf 95 % angelegt. Gemessen lag die Wahrheit auf Fotos bei Neigung und Größe in 99 % der Fälle darin, bei
   Weite und Abständen in 92 bis 93 %, bei der Steigung in 86 %.
 - Wo Buchstaben die Strichellinie berühren, bleiben vereinzelt Zipfel bis 0,3 mm; ein Satzpunkt genau auf der Linie kann

@@ -132,14 +132,23 @@ function judgeTogether(lines: readonly WrittenLine[], start: readonly StartFont[
   });
 }
 
-/** Beurteilt alle Zeilen: erst gemeinsam, dann jede übrige allein und zuletzt mit Hilfe der erkannten. */
-export function judgeLines(lines: readonly WrittenLine[], start: readonly StartFont[], expected: (text: string) => number): Judged[] {
+const foundText = (text: string, there: readonly boolean[]): string => words(text).filter((_, k) => there[k]).join(' ');
+
+/**
+ * Beurteilt alle Zeilen: erst gemeinsam, dann jede übrige allein, dann mit Hilfe der erkannten. Eine einzelne Zeile in
+ * verbundener Schrift ist oft unsicher zugeordnet; dann entscheidet `misfit`, wie gut die Formen zur Schrift passen.
+ */
+export function judgeLines(lines: readonly WrittenLine[], start: readonly StartFont[], expected: (text: string) => number, misfit: (line: WrittenLine) => number): Judged[] {
   const out = lines.map((l): Judged => ({ status: 'empty', ...nothing(l) }));
   const present = [...lines.keys()].filter((i) => lines[i]!.strokes.length >= 3 && inkOf(lines[i]!.strokes) >= expected(lines[i]!.text) * 0.04);
   const judge = (group: readonly number[]): Judged[] => (group.length ? judgeTogether(group.map((i) => lines[i]!), start, expected) : []);
   judge(present).forEach((j, k) => (out[present[k]!] = j));
   const open = (): number[] => present.filter((i) => out[i]!.status !== 'scored');
   if (present.length > 1) for (const i of open()) out[i] = judge([i])[0]!;
+  for (const i of open()) {
+    const [j, line] = [out[i]!, lines[i]!];
+    if (j.used >= 0.75 && j.share >= 0.75 && j.trust >= 0.55 && misfit({ ...line, text: foundText(line.text, j.words) }) < FITTING) out[i] = { ...j, status: 'scored' };
+  }
   const known = present.filter((i) => out[i]!.status === 'scored');
   if (known.length)
     for (const i of open()) {
@@ -153,7 +162,9 @@ export function judgeLines(lines: readonly WrittenLine[], start: readonly StartF
 const formsIn = (face: FontFace, c: string): Glyph[] => face.glyphs.get(c)!.slice(0, 8);
 /** So weit dürfen Buchstaben einer Zeile im Mittel von ihrer Form abweichen, in x-Höhen. */
 const STRANGE = 0.12;
-/** So viele Buchstaben einer Zeile müssen mindestens gut lesbar sein. */
+/** Bis hier passen sie eindeutig: Richtige Sätze lagen in der Abstimmung unter 0,05, fremde über 0,1. */
+const FITTING = 0.07;
+/** So viele Buchstaben einer Zeile müssen gut lesbar sein, wenn die Formen nicht eindeutig passen. */
 const LEGIBLE = 0.65;
 
 /** Ordnet Zeilen gemeinsam zu, sie lernen voneinander, und legt die Formen der Schrift darüber. */
@@ -180,11 +191,15 @@ function measure(lines: readonly WrittenLine[], face: FontFace, start: readonly 
   const intrinsic = tan(slantOf([...face.glyphs].filter(([k, [g]]) => /^\p{L}$/u.test(k) && !isSupplement(g!)).flatMap(([, v]) => v[0]!.strokes)) ?? 0);
   const k = result.xHeight / scale;
   const fit = fitShape(samples, { wide: k, lean: (tan(result.slantDeg) - intrinsic - t0) * k, tall: k });
-  const strange = lines.map((l, line) => {
-    const mine = read.flatMap((r, i) => (r.line === line ? [i] : []));
-    return mine.length < LEGIBLE * [...l.text.replace(/\s/gu, '')].length || median(mine.filter((i) => samples[i]!.counts).map((i) => fit.letters[i]!.off)) > STRANGE;
+  const off = lines.map((_, line) => {
+    const v = read.flatMap((r, i) => (r.line === line && samples[i]!.counts ? [fit.letters[i]!.off] : []));
+    return v.length ? median(v) : Infinity;
   });
-  return { result, input, read, samples, intrinsic, fit, strange };
+  const strange = lines.map((l, line) => {
+    const legible = read.filter((r) => r.line === line).length >= LEGIBLE * [...l.text.replace(/\s/gu, '')].length;
+    return off[line]! > (legible ? STRANGE : FITTING);
+  });
+  return { result, input, read, samples, intrinsic, fit, off, strange };
 }
 
 /**
@@ -202,7 +217,7 @@ export function reviewLines(plan: ProofPlan, face: FontFace, written: readonly (
   const expected = (text: string): number => [...text].reduce((s, c) => s + inkOf(face.glyphs.get(c)?.[0]?.strokes ?? []), 0) * unit;
 
   const sheet = plan.lines.map((l, i): WrittenLine => ({ text: l.text, baseline: l.baseline, strokes: written[i] ?? [] }));
-  const judged = judgeLines(sheet, [own, ...start], expected);
+  const judged = judgeLines(sheet, [own, ...start], expected, (line) => measure([line], face, [own, ...start], scale, xh).off[0]!);
   const review: ProofReview = {
     stamp: plan.stamp,
     fontId: face.id,
@@ -214,7 +229,7 @@ export function reviewLines(plan: ProofPlan, face: FontFace, written: readonly (
     words: [],
   };
   let kept = [...sheet.keys()].filter((i) => judged[i]!.status === 'scored');
-  const pickLines = (): WrittenLine[] => kept.map((i) => ({ ...sheet[i]!, text: words(sheet[i]!.text).filter((_, k) => judged[i]!.words[k]).join(' ') }));
+  const pickLines = (): WrittenLine[] => kept.map((i) => ({ ...sheet[i]!, text: foundText(sheet[i]!.text, judged[i]!.words) }));
   const reject = (i: number): void => void (review.lines[i] = { ...review.lines[i]!, status: 'foreign', words: 0 });
   let m = kept.length ? measure(pickLines(), face, [own, ...start], scale, xh) : null;
   if (m) {
@@ -265,7 +280,9 @@ export function reviewLines(plan: ProofPlan, face: FontFace, written: readonly (
   const leanOf = (s: typeof shape): number => Math.atan((s.wide * (intrinsic + t0) + s.lean) / s.tall) * DEG;
   const leanNow = Math.atan(intrinsic + t0) * DEG;
   const cap = median([...'ABDEFHIKLMNPRTZ'].flatMap((c) => (face.glyphs.get(c) ?? []).slice(0, 1)).flatMap((g) => bbox(g.strokes)?.maxY ?? [])) || metrics.cap;
-  const add = (kind: ChangeKind, from: number, to: number, margin: number, least: number): void => {
+  const add = (kind: ChangeKind, from: number, to: number, spread: number, least: number): void => {
+    // Aus einem einzigen Satz streuen Weite und Abstände stärker, als die Auslosung der Zeichen zeigt.
+    const margin = kept.length === 1 && (kind === 'width' || kind === 'spacing' || kind === 'words') ? 2 * spread : spread;
     const off = Math.abs(to - from);
     const sure = off > least && off > margin;
     review.changes.push({ kind, from, to, low: to - margin, high: to + margin, sure, suggested: sure && kind !== 'rise', label: describe(kind, from, to) });

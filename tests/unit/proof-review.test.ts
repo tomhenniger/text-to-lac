@@ -6,7 +6,8 @@ import type { FontFace } from '../../src/engine/font/face.ts';
 import { applyReview, type ChangeKind, type ProofReview, reviewLines } from '../../src/engine/proof/review.ts';
 import { createProofSheet, type ProofRequest } from '../../src/engine/proof/sheet.ts';
 import type { Glyph, HandFont, Point } from '../../src/engine/types.ts';
-import { complete, handLines, ownFont, varied } from '../support/proof.ts';
+import { scanProof } from '../../src/engine/proof/scan.ts';
+import { complete, handLines, joinedLines, ownFont, proofPhoto, varied } from '../support/proof.ts';
 
 const PEN = { color: '#000000', width: 0.3, kind: 'fine' } as const;
 const request = (face: FontFace, over: Partial<ProofRequest> = {}): ProofRequest => ({ face, lang: 'de', format: 'A4', seed: 7, pen: PEN, date: '2026-12-27', ...over });
@@ -112,5 +113,22 @@ describe('Zeilen, die nicht zählen', () => {
     const none = reviewLines(plan, face, handLines(plan, face, {}, 2, OTHER[lang]), start);
     expect(none.lines.every((l) => l.status === 'foreign')).toBe(true);
     expect([none.changes, none.glyphs, none.words]).toEqual([[], [], []]);
+  });
+
+  it.each([
+    ['de', 'EMSNixish', false, ['slant']],
+    // Die Zuordnung allein ist hier zu unsicher, erkannt wird die Zeile an ihren Formen. Zu wenige Buchstaben für Werte.
+    ['en', 'EMSNixish', true, []],
+  ] as const)('%s %s: Foto mit nur einer ganzen Zeile, die anderen angefangen und leer', async (lang, id, joined, values) => {
+    const face = await complete(await ownFont(id), id);
+    const sheet = createProofSheet(request(face, { lang }));
+    const [a, b] = sheet.plan.lines.map((l) => l.text) as [string, string];
+    const texts = [a, b.split(' ').slice(0, 3).join(' '), ''];
+    const written = (joined ? joinedLines : handLines)(sheet.plan, face, { slantDeg: 5 }, 1, texts);
+    const { lines } = scanProof(proofPhoto(sheet, written), [sheet.plan]);
+    const r = reviewLines(sheet.plan, face, lines, startFor(id));
+    expect(r.lines.map((l) => l.status)).toEqual(['scored', 'partial', 'empty']);
+    // Ein Satz reicht für die Neigung, nicht für Weite und Abstände.
+    expect(suggested(r)).toEqual(values);
   });
 });
