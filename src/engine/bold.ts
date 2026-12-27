@@ -16,7 +16,8 @@ export const passes = (width: number, pen: number): number => (width <= pen * 1.
 export function thickenStrokes(strokes: readonly Stroke[], width: number, pen: number): Stroke[] {
   const n = passes(width, pen);
   if (n === 1) return [...strokes];
-  if ((n * strokes.reduce((sum, s) => sum + strokeLength(s), 0)) / (pen * 0.6) > MAX_POINTS)
+  // Länge, Ecken und die runden Enden zählen je Zug.
+  if (n * strokes.reduce((sum, s) => sum + strokeLength(s) / (pen * 0.6) + s.length + 20, 0) > MAX_POINTS)
     throw new EngineError('too-many-passes', {
       de: 'Für diese Strichstärke bräuchte der Stift zu viele Züge. Nimm einen breiteren Stift oder eine kleinere Strichstärke.',
       en: 'This stroke weight would take the pen too many passes. Use a wider pen or a lower stroke weight.',
