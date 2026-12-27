@@ -44,8 +44,8 @@ const onTransform = (next: ReadonlyMap<string, Transform>, kind: TransformKind, 
 const onResize = (id: string, frame: Box, phase: Phase): void =>
   gestureStep([id], 'frame', phase, (l) => {
     if (l.type !== 'text') return l;
-    const [x, y] = transformer(l.transform)([frame.minX, 0]);
-    return { ...l, width: Math.round((frame.maxX - frame.minX) * 10) / 10, transform: { ...l.transform, x, y } };
+    const [x, y] = transformer(l.transform)([frame.minX, l.frame ? frame.minY : 0]);
+    return { ...l, width: Math.round((frame.maxX - frame.minX) * 10) / 10, ...(l.frame && { frame: { ...l.frame, height: Math.round((frame.maxY - frame.minY) * 10) / 10 } }), transform: { ...l.transform, x, y } };
   });
 
 /** Was sich beim Widerrufen und Wiederholen geändert hat, samt alter Lage. */

@@ -144,7 +144,7 @@ const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 100
 const maybe = <T>(c: Check<T>): Check<T | undefined> => (v, at, n) => (v === undefined ? undefined : c(v, at, n));
 const pen = object<Pen>({ color: hex, width: num(0.05, 20), kind: maybe(oneOf('fine', 'gel', 'marker', 'watercolor')), speed: maybe(num(PEN_SPEED.min, PEN_SPEED.max)), name: maybe(name) });
 const second = object<SecondStroke>({ kind: oneOf('shadow', 'outline'), pen, dx: num(-50, 50), dy: num(-50, 50), distance: num(0, 50) });
-const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen, process: oneOf('draw', 'fill', 'cut'), lineWidth: maybe(num(0.05, 30)), second: maybe(second) });
+const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen, process: oneOf('draw', 'fill', 'cut'), lineWidth: maybe(num(0.05, 30)), second: maybe(second), mirrored: maybe(bool) });
 const markList: Check<PenMark[]> = (v, at, n) => {
   const marks = list(object<PenMark>({ from: int(0, 200_000), to: int(0, 200_000), pen }), 50_000)(v, at, n);
   if (marks.some((m, i) => m.to <= m.from || (i > 0 && m.from < marks[i - 1]!.to))) throw new FormatError(at, 'Stellen überschneiden sich');
@@ -193,7 +193,7 @@ const CONTENT: { [K in Layer['type']]: Check<Extract<Layer, { type: K }> extends
   image: object({ type: oneOf('image'), imageId: id, width, style: text(40), params, palette: list(hex, 16), fontId: orNull(id) }) as never,
   path: object({ type: oneOf('path'), paths: list(pathItem, 200_000) }) as never,
   svg: object({ type: oneOf('svg'), source: text(12e6), width, params }) as never,
-  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id) }) as never,
+  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id), fontId: maybe(id), lang: maybe(oneOf('de', 'en')) }) as never,
 };
 
 const layer: Check<Layer> = (v, at, n) => {

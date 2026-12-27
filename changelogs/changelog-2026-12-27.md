@@ -47,15 +47,23 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
 - **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
 - Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+- **Pro-Modus: Text direkt auf dem Blatt**, frei, im Rahmen oder im Kreis. Einzelne Zeichen und Zeilen lassen sich verschieben, Buchstaben gegen eine andere Form tauschen.
+- **Pro-Modus: Stifte** je Ebene und je Textstelle, übertragen per Pipette, Kopieren und „Überall ersetzen“. Gesperrte Ebenen bleiben unberührt.
+- **Pro-Modus: Pfade von Hand** mit Stift, Bézier, Knoten und Radierer. Text und Generatoren lassen sich in Striche umwandeln.
+- **Pro-Modus: Bild nachzeichnen** mit Vorher/Nachher, verschiebbaren Blattecken und dem Foto als Vorlage unter der Zeichnung.
+- **Pro-Modus: alle Generatoren** in einer Übersicht mit Vorschau, das 3D-Modell mit mehreren Ansichten, Schattierung und Licht.
+- Ebenen spiegeln, Lücken beim Nachzeichnen schließen, Maße und Anschriften in der eigenen Handschrift.
 
 ## UI-Änderungen
 
 - Alle Bausteine nach den neuen Entwürfen, mit Tastatur, Screenreader, Touch-Größen und Rücksicht auf „weniger Bewegung“.
+- Pro-Modus auf dem iPad hochkant: Bereiche klappen zur Symbolspalte zusammen. Auf Telefonbreite gilt der einfache Modus.
 
 ## Bugfixes
 
 - Punkt, Komma, Doppelpunkt und Semikolon saßen in Hershey Sans, Hershey Serif und der Beschriftung zu hoch.
 - Seitenkennung wird auch auf gewölbtem Papier gelesen (bis 4 mm statt 1,2 mm).
+- Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.

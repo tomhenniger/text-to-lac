@@ -1,5 +1,3 @@
-.props { padding: 8px 12px 10px; display: grid; gap: 6px; }
-.props-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .layer-name { flex: 1; min-width: 0; height: 22px; padding: 0 4px; margin-left: -4px; background: var(--color-feld); border-radius: var(--radius-sm); user-select: text; -webkit-user-select: text; }
 .ui-row .ui-thumb[data-off] { opacity: 0.75; }
 .ui-row:not([aria-selected="true"]) .ui-row-btn[data-quiet]:not(:focus-visible) { opacity: 0; }
@@ -12,3 +10,42 @@
 .step-list button[aria-current] { background: var(--color-akzent-sanft); }
 .step-list button[data-later], .step-list button[data-later] * { color: var(--color-aus); }
 @media (pointer: coarse) { .pen-list li, .step-list button { height: 44px; } }
+
+/* Stiftwahl */
+.pen-wait { height: 498px; }
+.tool-pen { display: grid; justify-items: center; align-content: center; gap: 3px; width: 32px; height: 44px; border-radius: var(--radius-md); font-size: var(--text-xs); line-height: 1; }
+.tool-pen > i { width: 20px; height: 20px; border-radius: var(--radius-md); box-shadow: 0 0 0 2px var(--color-papier), 0 0 0 3px var(--color-linie-stark); }
+.pen-body { padding: 12px; display: grid; gap: 8px; }
+.pen-sample { width: 100%; height: 46px; background: var(--color-papier); }
+.pen-kind { display: grid; grid-template-columns: 78px 1fr; align-items: center; }
+.pen-kind > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pen-kind button, .pen-inks button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; border-radius: var(--radius-md); }
+.pen-kind i { width: 14px; border-radius: 2px; background: currentColor; }
+.pen-inks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.pen-kind button[aria-checked="true"], .pen-inks button[aria-checked="true"], .pen-own[aria-pressed="true"] { background: var(--color-feld); box-shadow: inset 0 0 0 1.5px var(--color-akzent-text); }
+.pen-own { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: var(--radius-md); }
+.pen-own > .ui-quiet { margin-left: auto; }
+.pen-section { border-top: 1px solid var(--color-linie); padding: 4px; }
+.pen-section > .ui-group-title { padding: 6px 8px 2px; }
+.pen-row:disabled { color: var(--color-aus); }
+.pen-row:disabled * { color: inherit; }
+@media (hover: hover) {
+  .pen-row:not(:disabled):hover { background: var(--color-akzent); color: var(--color-auf-akzent); }
+  .pen-row:not(:disabled):hover * { color: inherit; }
+  .pen-kind button:hover, .pen-inks button:hover, .pen-own:hover, .tool-pen:hover { background-color: var(--color-schwebe); }
+}
+@media (pointer: coarse) { .pen-kind button, .pen-inks button, .pen-own { height: 44px; } }
+.ui-row:has(> [data-target]) { box-shadow: inset 0 0 0 1.5px var(--color-akzent); }
+
+/* Vorlage unter der Tinte */
+.underlay { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
+
+/* Schreiben auf dem Blatt */
+.caret { position: absolute; left: -1px; top: 0; width: 2px; background: var(--color-akzent-text); transform-origin: 1px 0; pointer-events: none; animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+.text-field { position: absolute; left: 0; top: 0; width: 1px; height: 20px; padding: 0; border: 0; opacity: 0; resize: none; overflow: hidden; font-size: 16px; line-height: 20px; white-space: pre; pointer-events: none; }
+
+.underlay-row > .ui-thumb { display: grid; place-items: center; width: 38px; height: 27px; background: none; color: inherit; }
+.underlay-row { display: flex; align-items: center; gap: 8px; min-height: 31px; padding: 0 8px 0 6px; border-top: 1px solid var(--color-linie); color: var(--color-leise); }
+@media (pointer: coarse) { .underlay-row { min-height: 44px; } }

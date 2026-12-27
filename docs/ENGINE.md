@@ -340,6 +340,10 @@ const controls = TRACE_PARAMS.filter((p) => isVisible(p, trace.params));
 Endungen passen. Das 3D-Modell dreht man mit `orbit(view, dx, dy)` aus `model3d/camera.ts`; `preview: true` am Auftrag `draw`
 zeichnet solange grob. Mehr in `ENGINE-GENERATOREN.md`.
 
+`GeneratorLayer.fontId` setzt Maße, Anschriften und andere Beschriftungen in einer Handschrift, `lang` bestimmt feste Wörter
+im Schriftfeld. `gaps` in `TRACE_PARAMS` verbindet Linien, deren Enden höchstens so weit auseinander liegen. `mirrored`
+spiegelt jede Ebene an ihrer senkrechten Mitte; waagerecht gespiegelt heißt zusätzlich um 180° gedreht.
+
 ## Von Hand bearbeiten
 
 ```ts

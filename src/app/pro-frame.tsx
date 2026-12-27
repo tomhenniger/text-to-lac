@@ -4,7 +4,7 @@ import { useFormat } from '../i18n/format.ts';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { useEditor } from '../store/editor.ts';
 import { setSettings, useSettings } from '../store/settings.ts';
-import { Button, Kbd } from '../ui/button.tsx';
+import { Button, IconButton, Kbd } from '../ui/button.tsx';
 import { ACTUAL, usePointer, useZoom } from '../ui/canvas/index.ts';
 import { Tools } from '../ui/choice.tsx';
 import { DensityProvider, useDrag } from '../ui/context.tsx';
@@ -12,6 +12,7 @@ import { Icon } from '../ui/icon.tsx';
 import { Wordmark } from '../ui/ink.tsx';
 import { useMedia } from '../ui/media.ts';
 import { Menu, MenuBar } from '../ui/menu.tsx';
+import { Popover } from '../ui/overlay.tsx';
 import { Panel } from '../ui/panel.tsx';
 import { SavedMark } from '../ui/status.tsx';
 import { Boundary } from './boundary.tsx';
@@ -23,7 +24,7 @@ import { type MenuId, MENUS } from './menus.ts';
 import { DocName } from './doc-name.tsx';
 import { ModeSwitch, UndoRedo } from './parts.tsx';
 import { go } from './route.ts';
-import { useFreeArea, useStage } from './stage.ts';
+import { useFreeArea, useOptionsBar, useStage, useStageParts } from './stage.ts';
 import { useSummary } from './summary.ts';
 import { texts } from './texts.ts';
 import { chooseTool, useTool } from './tool.ts';
@@ -37,7 +38,8 @@ export function ProFrame() {
   const rulers = useSettings((s) => s.rulers);
   const area = useSettings((s) => s.machineArea);
   const width = useSettings((s) => s.panelWidth);
-  useStage(insets && { insets, rulers, guides: true, area, onActivate: activate });
+  const parts = useStageParts();
+  useStage(insets && { ...parts, insets, rulers, guides: true, area, onActivate: activate });
   return (
     <DensityProvider value="pro">
       <div className="ui-pro" style={{ '--breite': `${width}px` } as CSSProperties}>
@@ -98,6 +100,14 @@ function OptionsRow() {
   // Die alten Optionen blenden aus, während die neuen schon bedienbar sind.
   const [shown, setShown] = useState([id]);
   if (shown[0] !== id) setShown([id, shown[0]!]);
+  const { bar } = useOptionsBar();
+  if (bar)
+    return (
+      <div className="ui-pro-options ui-edge" data-side="top" role="toolbar" aria-label={t.options(bar.label)}>
+        <span className="ui-tool-sign"><Icon name={bar.icon} size={18} /></span>
+        <div className="ui-opts ui-swap flex-1">{bar.content}</div>
+      </div>
+    );
   return (
     <div className="ui-pro-options ui-edge" data-side="top" role="toolbar" aria-label={t.options(tool ? label(tool.label) : '')}>
       <span className="ui-tool-sign">{tool && <Icon name={tool.icon} size={18} />}</span>
@@ -150,7 +160,9 @@ const DOCKS = ['top', 'middle', 'bottom'] as const;
 function Docks() {
   const t = useTexts(texts);
   const hidden = useSettings((s) => s.hiddenPanels);
+  const narrow = useMedia('(max-width: 999px)');
   const panels = PANELS.filter((p) => !hidden.includes(p.id));
+  if (narrow) return <DockColumn panels={panels} />;
   const docks = DOCKS.map((dock) => ({ dock, own: panels.filter((p) => p.dock === dock) })).filter((d) => d.own.length);
   return (
     <aside className="ui-pro-docks ui-edge" data-side="right" aria-label={t.panels}>
@@ -162,12 +174,26 @@ function Docks() {
     </aside>
   );
 }
-function Dock({ dock, panels }: { dock: string; panels: readonly PanelDef[] }) {
+/** Unter 1000 px Breite: eine Spalte mit Symbolen, jeder Bereich klappt über dem Blatt auf. */
+function DockColumn({ panels }: { panels: readonly PanelDef[] }) {
+  const t = useTexts(texts);
+  const label = useLabel();
+  return (
+    <aside className="ui-pro-docks ui-edge" data-side="right" data-narrow aria-label={t.panels}>
+      {panels.map((p) => (
+        <Popover key={p.id} label={label(p.label)} side="left" width={304} flush trigger={<IconButton icon={p.icon} label={label(p.label)} tipSide="left" />}>
+          <Dock dock={p.dock} panels={[p]} open />
+        </Popover>
+      ))}
+    </aside>
+  );
+}
+function Dock({ dock, panels, open }: { dock: string; panels: readonly PanelDef[]; open?: boolean }) {
   const label = useLabel();
   const touch = useMedia('(pointer: coarse)');
   // Auf dem Tablet beginnt der unterste Kasten zugeklappt, sonst bliebe für die Ebenen kein Platz.
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const id = chosen === undefined ? (touch && dock === 'bottom' ? null : panels[0]!.id) : chosen;
+  const id = chosen === undefined ? (touch && !open && dock === 'bottom' ? null : panels[0]!.id) : chosen;
   const active = id === null ? null : (panels.find((p) => p.id === id) ?? panels[0]!);
   const [End, PanelFoot] = [active?.end, active?.foot];
   return (

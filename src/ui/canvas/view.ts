@@ -195,6 +195,7 @@ export class SheetView {
   update(next: ViewProps): void {
     const was = this.props;
     this.props = next;
+    this.host.dataset.tool = next.tool.id;
     if (!was || was.paper.w !== next.paper.w || was.paper.h !== next.paper.h) this.refit(was !== null);
     else if ((['left', 'top', 'right', 'bottom'] as const).some((k) => was.insets[k] !== next.insets[k]) || was.rulers !== next.rulers || was.fillWidth !== next.fillWidth) this.makeRoom(was);
     if (was && was.tool !== next.tool && this.mode === 'tool') this.abort(was.tool);
@@ -544,6 +545,11 @@ export class SheetView {
     this.hand = on;
     this.cursor();
   }
+  /** Eine Taste dazwischen: Der nächste Klick ist kein Doppelklick mehr. */
+  endClick(): void {
+    this.click.at = -Infinity;
+  }
+
   key(e: KeyboardEvent): boolean {
     if (e.key === 'Escape' && this.mode !== 'none' && this.props) return this.abort(this.props.tool);
     return this.props?.tool.key?.(e, this) ?? false;

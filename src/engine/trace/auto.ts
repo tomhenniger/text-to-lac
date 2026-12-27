@@ -1,6 +1,7 @@
 import { centerlines, type Traced } from '../centerline/index.ts';
 import { clearBorder, components, fillHoles, type Mask } from '../centerline/mask.ts';
 import { EngineError } from '../errors.ts';
+import { joinTouching } from '../font/build.ts';
 import { dist, resample, strokeLength } from '../geometry.ts';
 import { boxDown, unwarp } from '../imaging/image.ts';
 import { homography } from '../imaging/homography.ts';
@@ -16,6 +17,7 @@ export const TRACE_PARAMS: readonly Param[] = [
   number('despeckle', L('Entstören', 'Remove specks'), 0, 5, 0.1, 0.8, 'mm', { hint: L('Flecken unter dieser Größe fallen weg.', 'Specks below this size are dropped.') }),
   number('minLength', L('Mindestlänge', 'Minimum length'), 0, 10, 0.1, 1, 'mm', { v1: 'inpLMin' }),
   number('smoothing', L('Glätten', 'Smoothing'), 0, 100, 1, 25, '%'),
+  number('gaps', L('Lücken schließen', 'Close gaps'), 0, 3, 0.1, 0, 'mm', { hint: L('Verbindet Linien, deren Enden höchstens so weit auseinander liegen.', 'Joins lines whose ends are no further apart than this.') }),
   number('pens', L('Stifte', 'Pens'), 1, 4, 1, 1, '', { hint: L('Teilt die Striche nach Farbe auf mehrere Stifte auf.', 'Splits the strokes by colour across several pens.') }),
   bool('shadows', L('Licht und Schatten ausgleichen', 'Even out light and shadow'), true),
   bool('invert', L('Helle Linien auf dunklem Grund', 'Light lines on dark background'), false, { v1: 'inpInvert' }),
@@ -70,7 +72,8 @@ export function traceImage(img: Rgba, input: TraceInput, onProgress?: (done: num
     pens > 1
       ? splitByColor(traced, ch, pens, flag(p, 'invert')).map((g, i) => ({ name: `${i + 1}`, color: g.color, strokes: g.strokes.map(toMm) }))
       : [{ name: '', color: null, strokes: traced.map((t) => toMm(t.points)) }];
-  return { groups: groups.filter((g) => g.strokes.length), w, h };
+  const gap = num(p, 'gaps');
+  return { groups: groups.filter((g) => g.strokes.length).map((g) => (gap ? { ...g, strokes: joinTouching(g.strokes, gap) } : g)), w, h };
 }
 
 /** Der Farbkanal, in dem die Linie am deutlichsten steht: Gelb und helles Blau gehen im Mittelwert sonst unter. */

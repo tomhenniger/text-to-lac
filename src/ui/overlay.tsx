@@ -3,13 +3,13 @@ import { type ReactElement, type ReactNode, useRef } from 'react';
 import { useDensity } from './context.tsx';
 
 /** Fläche neben einem Knopf, etwa die Stiftwahl. Alles darin gilt sofort. */
-export function Popover({ label, trigger, open, onOpenChange, side = 'bottom', align = 'start', width, children }: { label: string; trigger: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; side?: 'top' | 'right' | 'bottom' | 'left'; align?: 'start' | 'center' | 'end'; width?: number; children: ReactNode }) {
+export function Popover({ label, trigger, open, onOpenChange, side = 'bottom', align = 'start', width, flush, children }: { label: string; trigger: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; side?: 'top' | 'right' | 'bottom' | 'left'; align?: 'start' | 'center' | 'end'; width?: number; /** Inhalt bis an den Rand. */ flush?: boolean; children: ReactNode }) {
   const density = useDensity();
   return (
     <P.Root {...(open !== undefined && { open })} {...(onOpenChange && { onOpenChange })}>
       <P.Trigger asChild>{trigger}</P.Trigger>
       <P.Portal>
-        <P.Content className="ui-popover" aria-label={label} side={side} align={align} sideOffset={6} collisionPadding={8} data-density={density} style={{ width }}>
+        <P.Content className="ui-popover" aria-label={label} side={side} align={align} sideOffset={6} collisionPadding={8} data-density={density} data-flush={flush || undefined} style={{ width }}>
           {children}
         </P.Content>
       </P.Portal>

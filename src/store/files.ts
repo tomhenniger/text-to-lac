@@ -103,7 +103,7 @@ export function renameRefs(doc: Doc, asset: (id: string) => string, font: (id: s
       case 'image':
         return { ...l, imageId: asset(l.imageId), fontId: l.fontId === null ? null : face(l.fontId) };
       case 'generator':
-        return { ...l, assetId: l.assetId === null ? null : asset(l.assetId) };
+        return { ...l, assetId: l.assetId === null ? null : asset(l.assetId), ...(l.fontId !== undefined && { fontId: face(l.fontId) }) };
       default:
         return l;
     }

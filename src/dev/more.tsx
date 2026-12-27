@@ -12,7 +12,8 @@ import { ContextMenu, Menu, MenuBar, type MenuEntry, Select } from '../ui/menu.t
 import { Dialog, Popover } from '../ui/overlay.tsx';
 import { Panel } from '../ui/panel.tsx';
 import { ParamControls } from '../ui/params.tsx';
-import { Compare, Corners, NineGrid, type Quad, Steps, Timeline, Zoomer } from '../ui/parts.tsx';
+import { NineGrid } from '../ui/nine-grid.tsx';
+import { Compare, Corners, type Quad, Steps, Timeline, Zoomer } from '../ui/parts.tsx';
 import { ReorderList } from '../ui/reorder.tsx';
 import { Slider, SliderField } from '../ui/slider.tsx';
 import { Busy, Notice, SavedMark } from '../ui/status.tsx';
