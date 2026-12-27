@@ -1,11 +1,13 @@
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { runId } from '../../app/commands.ts';
 import { cancelDrawing, redraw, useDrawings } from '../../app/drawings.ts';
-import { historyLabel } from '../../app/layers.ts';
+import { historyLabel, movable } from '../../app/layers.ts';
+import { FillsSheet } from '../../app/fills-sheet.tsx';
 import { sceneItem } from '../../app/scene.ts';
 import { report } from '../../app/notify.ts';
 import { chooseTool } from '../../app/tool.ts';
 import { passes } from '../../engine/bold.ts';
+import { fillsPaper } from '../../engine/plot/fill.ts';
 import { PLACE_CELLS } from './place-cells.ts';
 import { alignShift, writableArea } from '../../engine/place.ts';
 import { defaults, type ParamValue } from '../../engine/params.ts';
@@ -74,7 +76,7 @@ export default function LayerProps() {
     <div className="ui-props" key={layer.id}>
       <Head layer={layer} />
       <Trouble layer={layer} />
-      {!writing && <Geometry layer={layer} />}
+      {!writing && (fillsPaper(layer) ? <FillsSheet /> : <Geometry layer={layer} />)}
       {!writing && <PenRow />}
       {layer.locked ? <Locked /> : <Kind layer={layer} />}
       {!layer.locked && <Stroke layer={layer} />}
@@ -191,12 +193,12 @@ function PlaceButton({ full }: { full?: boolean }) {
   const t = useTexts(propTexts);
   const paper = useEditor((s) => s.doc.paper);
   const selection = useEditor((s) => s.selection);
-  const free = useEditor((s) => s.doc.layers.some((l) => s.selection.includes(l.id) && !l.locked));
+  const free = useEditor((s) => s.doc.layers.some((l) => s.selection.includes(l.id) && movable(l)));
   const [gap, setGap] = useState<number | null>(null);
   const area = gap === null ? writableArea(paper, printerOffset()) : writableArea(paper, printerOffset(), { left: gap, top: gap, right: gap, bottom: gap });
   const place = (cell: keyof typeof PLACE_CELLS): void => {
     const drawn = useDrawings.getState().byLayer;
-    const layers = useEditor.getState().doc.layers.filter((l) => selection.includes(l.id) && !l.locked);
+    const layers = useEditor.getState().doc.layers.filter((l) => selection.includes(l.id) && movable(l));
     const box = union(layers.flatMap((l) => sheetBox(sceneItem(l, drawn.get(l.id))) ?? []));
     if (!box) return;
     const [dx, dy] = alignShift(box, area, PLACE_CELLS[cell]);

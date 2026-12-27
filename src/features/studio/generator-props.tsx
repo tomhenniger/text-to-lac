@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { report } from '../../app/notify.ts';
+import { withLayout } from '../../app/model-layout.ts';
+import { SheetScale } from '../../app/sheet-scale.tsx';
 import { historyLabel } from '../../app/layers.ts';
 import { Thumb } from '../../app/thumb.tsx';
 import { useDrawings } from '../../app/drawings.ts';
@@ -10,7 +12,7 @@ import { type Param, type ParamValues, resolveParams } from '../../engine/params
 import type { GeneratorLayer, Layer } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
-import { editLayer } from '../../store/editor.ts';
+import { editLayer, useEditor } from '../../store/editor.ts';
 import { Button, IconButton } from '../../ui/button.tsx';
 import { OptionList, Segmented, Switch } from '../../ui/choice.tsx';
 import { useDrag, useGesture } from '../../ui/context.tsx';
@@ -66,7 +68,7 @@ export default function GeneratorProps({ layer }: { layer: Gen }) {
 const POINTS = { iso: VIEWS.iso, front: VIEWS.front, right: VIEWS.right, top: VIEWS.top } as const;
 const SHADES = ['none', 'hatch', 'cross', 'surface', 'stipple'] as const;
 /** Diese Werte haben im Feld einen eigenen Platz. */
-const SHOWN = new Set(['layout', 'yaw', 'pitch', 'shading', 'lightYaw', 'lightPitch', 'density', 'shadow', 'views']);
+const SHOWN = new Set(['layout', 'yaw', 'pitch', 'shading', 'lightYaw', 'lightPitch', 'density', 'shadow', 'views', 'scale']);
 const named = (key: string): Param['label'] => generator('model').params.find((p) => p.key === key)!.label;
 
 function Model({ layer, values }: { layer: Gen; values: ParamValues }) {
@@ -77,9 +79,11 @@ function Model({ layer, values }: { layer: Gen; values: ParamValues }) {
   const now = (Object.keys(POINTS) as (keyof typeof POINTS)[]).find((k) => Math.abs(POINTS[k][0] - Number(values.yaw)) < 0.2 && Math.abs(POINTS[k][1] - Number(values.pitch)) < 0.2 && !values.roll);
   const rest = useMemo(() => (generator('model').params as Param[]).filter((p) => !SHOWN.has(p.key)), []);
   const shaded = values.shading !== 'none';
+  const sheet = useDrawings((s) => s.byLayer.get(layer.id)?.drawing?.sheet);
   return (
     <>
-      <Segmented full label={t.layout} value={layout} onChange={(v) => setValues(layer.id, { layout: v, ...(v === 'technical' && { hidden: 'dashed' }) })} options={[{ value: 'single', label: t.single }, { value: 'technical', label: t.technical }, { value: 'grid', label: t.grid }]} />
+      <Segmented full label={t.layout} value={layout} onChange={(v) => editLayer(layer.id, historyLabel([layer.id], 'angepasst', 'Adjusted'), (l) => withLayout(l, v, useEditor.getState().doc.paper))} options={[{ value: 'single', label: t.single }, { value: 'technical', label: t.technical }, { value: 'grid', label: t.grid }]} />
+      {layout === 'technical' && <SheetScale value={String(values.scale)} sheet={sheet} onChange={(scale) => setValues(layer.id, { scale })} />}
       <Turn layer={layer} values={values} />
       {layout !== 'technical' && <Segmented full label={t.view} value={now ?? ''} onChange={(v) => v && setValues(layer.id, { yaw: POINTS[v][0], pitch: POINTS[v][1], roll: 0 })} options={(['iso', 'front', 'right', 'top'] as const).map((v) => ({ value: v, label: t[v] }))} />}
       {layout === 'grid' && <Views layer={layer} values={values} />}

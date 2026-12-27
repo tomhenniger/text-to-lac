@@ -13,6 +13,8 @@ export interface SceneItem {
   width: number;
   /** Lässt sich nicht anfassen. */
   locked?: boolean;
+  /** Liegt fest auf dem Blatt: auswählbar, aber nicht zu verschieben, zu drehen oder zu skalieren. */
+  pinned?: boolean;
   /** Eigener Rahmen in Ebenen-mm, etwa der Umbruchkasten eines Textes. Sonst zählt die Tinte. */
   frame?: Box;
   /** Seitliche Griffe ändern den Rahmen, statt zu skalieren. */

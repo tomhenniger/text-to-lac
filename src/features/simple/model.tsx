@@ -1,10 +1,11 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { GENERATORS_VIEW, go, useRoute } from '../../app/route.ts';
+import { SheetScale } from '../../app/sheet-scale.tsx';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { orbit } from '../../engine/model3d/camera.ts';
 import type { ParamValues } from '../../engine/params.ts';
 import { model } from '../../engine/generators/model.ts';
-import type { Paper } from '../../engine/types.ts';
+import type { Paper, SheetInfo } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { OptionList, Segmented, Switch } from '../../ui/choice.tsx';
@@ -54,7 +55,7 @@ export default function ModelView({ form }: { form: Form }) {
           {form === '' && <Shades v={v} set={set} />}
         </div>
       }
-      side={<div className="gen-part">{form === 'blatt' ? <SheetSide v={v} set={set} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
+      side={<div className="gen-part">{form === 'blatt' ? <SheetSide v={v} set={set} sheet={shown.drawing?.sheet} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
       foot={<Foot tile={TILE} form={form} target={target} draft={draft} shown={shown} />}
     >
       <Sheet key={`${form}${draft.content.type === 'generator' ? draft.content.assetId : ''}`} form={form} draft={draft} paper={target.paper} shown={shown} set={set} />
@@ -108,7 +109,7 @@ function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; p
   };
   const box = useMemo(() => {
     if (!drawing) return null;
-    const at = placeOn(paper, drawing.w, drawing.h);
+    const at = drawing.place ?? placeOn(paper, drawing.w, drawing.h);
     return { minX: -at.x, minY: -at.y, maxX: paper.w - at.x, maxY: paper.h - at.y };
   }, [drawing, paper]);
   const groups = useMemo(() => (drawing ? drawing.groups.map((g) => ({ strokes: g.strokes, color: g.color ?? draft.pen.color, width: draft.pen.width })) : []), [drawing, draft.pen]);
@@ -265,8 +266,8 @@ function Light({ yaw, pitch, onChange }: { yaw: number; pitch: number; onChange:
 
 /* --- Ansichtenblatt --- */
 
-const SHEET_MORE = ['w', 'h', 'scale', 'method', 'zUp', 'crease'];
-function SheetSide({ v, set }: { v: ParamValues; set: Set }) {
+const SHEET_MORE = ['method', 'zUp', 'crease'];
+function SheetSide({ v, set, sheet }: { v: ParamValues; set: Set; sheet: SheetInfo | undefined }) {
   const t = useTexts(texts);
   const toggle = (key: string, name: string) => (
     <Switch checked={v[key] === true} onChange={(on) => set({ [key]: on })}>
@@ -275,6 +276,10 @@ function SheetSide({ v, set }: { v: ParamValues; set: Set }) {
   );
   return (
     <>
+      <div>
+        <span className="ui-label">{t.scale}</span>
+        <SheetScale value={String(v.scale ?? 'auto')} sheet={sheet} onChange={(scale) => set({ scale })} />
+      </div>
       <div className="grid gap-3">
         {toggle('dimensions', t.dimensions)}
         <Switch checked={v.hidden === 'dashed'} onChange={(on) => set({ hidden: on ? 'dashed' : 'visible' })}>

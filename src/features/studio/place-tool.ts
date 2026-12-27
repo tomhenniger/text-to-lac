@@ -9,6 +9,8 @@ import { TRACE_PARAMS } from '../../engine/trace/auto.ts';
 import type { GeneratorLayer, LayerContent, Point } from '../../engine/types.ts';
 import { bbox } from '../../engine/geometry.ts';
 import { writableArea } from '../../engine/place.ts';
+import { fillsPaper } from '../../engine/plot/fill.ts';
+import { centered } from '../../app/model-layout.ts';
 import { DEFAULT_FONT_ID } from '../../engine/font/builtin.ts';
 import { useEditor } from '../../store/editor.ts';
 import { addAudio, addImage, addMesh } from '../../store/imports.ts';
@@ -51,6 +53,12 @@ export async function placeGenerator(id: string, presetId: string, where: Box | 
   const content = generatorContent(id, presetId, assetId, g.params.some((p) => p.key === 'w') ? { ...fits('w', w), ...fits('h', h) } : {});
   const pen = useStudio.getState().pen;
   const name = g.label[settings.getState().lang];
+  if (fillsPaper(content)) {
+    const size = Number(content.type === 'generator' && content.params.size) || 120;
+    addLayers([newLayer(content, name, centered(paper, size, size), pen)]);
+    setStudio({ generator: { id, preset: presetId } });
+    return;
+  }
   let ink: Box = { minX: 0, minY: 0, maxX: w, maxY: h };
   try {
     // Beim Modell fehlen der Vorschau Schatten und damit Maße.

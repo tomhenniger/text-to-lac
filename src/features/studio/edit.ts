@@ -1,5 +1,5 @@
 import { type Drawn, gesture, useDrawings } from '../../app/drawings.ts';
-import { historyLabel, namedLabel } from '../../app/layers.ts';
+import { historyLabel, movable, namedLabel } from '../../app/layers.ts';
 import { layerBox } from '../../app/scene.ts';
 import type { Box } from '../../engine/geometry.ts';
 import type { Doc, Label, Layer, PathItem, PathLayer, Pen, Point, StrokeGroup, Transform } from '../../engine/types.ts';
@@ -69,10 +69,10 @@ export function flipLayer(l: Layer, box: Box, width: number, axis: 'x' | 'y'): L
 }
 export function flip(ids: readonly string[], axis: 'x' | 'y'): void {
   const drawn = useDrawings.getState().byLayer;
-  const boxes = useEditor.getState().doc.layers.filter((l) => ids.includes(l.id) && !l.locked).flatMap((l) => layerBox(l) ?? []);
+  const boxes = useEditor.getState().doc.layers.filter((l) => ids.includes(l.id) && movable(l)).flatMap((l) => layerBox(l) ?? []);
   if (!boxes.length) return;
   const all: Box = { minX: Math.min(...boxes.map((b) => b.minX)), minY: Math.min(...boxes.map((b) => b.minY)), maxX: Math.max(...boxes.map((b) => b.maxX)), maxY: Math.max(...boxes.map((b) => b.maxY)) };
-  edit(historyLabel(ids, 'gespiegelt', 'Flipped'), (d) => ({ ...d, layers: d.layers.map((l) => (ids.includes(l.id) && !l.locked ? flipLayer(l, all, drawn.get(l.id)?.drawing?.w ?? 0, axis) : l)) }));
+  edit(historyLabel(ids, 'gespiegelt', 'Flipped'), (d) => ({ ...d, layers: d.layers.map((l) => (ids.includes(l.id) && movable(l) ? flipLayer(l, all, drawn.get(l.id)?.drawing?.w ?? 0, axis) : l)) }));
 }
 
 /** Fertig gezeichnete Ebene, sonst null: Halbes darf nicht umgewandelt werden. */
@@ -95,10 +95,10 @@ export const drawnOut = (ids: readonly string[]): Promise<void> =>
     });
   });
 const bare = { lineWidth: undefined, second: undefined, mirrored: undefined } as const;
-const asPath = (l: Layer, groups: readonly StrokeGroup[], pen: Pen, extra: Partial<Layer>): Layer => {
+const asPath = (l: Layer, groups: readonly StrokeGroup[], pen: Pen, extra: Partial<Layer>, at?: Transform): Layer => {
   const { id, name, visible, locked, transform, process } = l;
   const paths = groups.flatMap((g) => g.strokes.map((points): PathItem => ({ kind: 'line', points, color: g.color === pen.color ? null : g.color })));
-  return { id, name, visible, locked, transform, process, ...bare, type: 'path', paths, pen, ...extra } as Layer;
+  return { id, name, visible, locked, transform: at ?? transform, process, ...bare, type: 'path', paths, pen, ...extra } as Layer;
 };
 const penOf = (l: Layer, g: { pen?: Pen | undefined; color: string | null }): Pen => g.pen ?? (g.color === null ? l.pen : { ...l.pen, color: g.color, name: undefined });
 
@@ -118,7 +118,7 @@ export function toStrokes(ids: readonly string[], everyColor = false): void {
       else byPen.set(key, { pen: key ? pen : l.pen, groups: [g] });
     }
     if (everyColor && byPen.size < 2) continue;
-    made.set(l.id, [...byPen.values()].map(({ pen, groups }, i) => asPath(l, everyColor || pen !== l.pen ? groups.map((g) => ({ ...g, color: null })) : groups, pen, i ? { id: newId(), name: `${l.name} ${i + 1}` } : {})));
+    made.set(l.id, [...byPen.values()].map(({ pen, groups }, i) => asPath(l, everyColor || pen !== l.pen ? groups.map((g) => ({ ...g, color: null })) : groups, pen, i ? { id: newId(), name: `${l.name} ${i + 1}` } : {}, d.drawing!.place)));
   }
   if (!made.size) return;
   const from = doc.layers.filter((l) => made.has(l.id));

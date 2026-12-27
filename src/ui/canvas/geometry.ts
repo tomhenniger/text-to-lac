@@ -33,6 +33,7 @@ export const transformBox = (b: Box, t: Transform): Box => boxOf(corners(b).map(
 export const union = (boxes: readonly Box[]): Box | null => (boxes.length ? boxOf(boxes.flatMap(corners)) : null);
 export const grow = (b: Box, by: number): Box => ({ minX: b.minX - by, minY: b.minY - by, maxX: b.maxX + by, maxY: b.maxY + by });
 export const overlaps = (a: Box, b: Box): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+export const contains = (a: Box, b: Box): boolean => a.minX <= b.minX && a.maxX >= b.maxX && a.minY <= b.minY && a.maxY >= b.maxY;
 export const intersect = (a: Box, b: Box): Box | null => (overlaps(a, b) ? { minX: Math.max(a.minX, b.minX), minY: Math.max(a.minY, b.minY), maxX: Math.min(a.maxX, b.maxX), maxY: Math.min(a.maxY, b.maxY) } : null);
 export const inside = (b: Box, [x, y]: Point): boolean => x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
 export const center = (b: Box): Point => [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];

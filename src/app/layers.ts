@@ -1,3 +1,4 @@
+import { fillsPaper } from '../engine/plot/fill.ts';
 import type { Doc, Label, Layer, LayerContent, Paper, Pen, Transform } from '../engine/types.ts';
 import { edit, select, useEditor } from '../store/editor.ts';
 import { newId } from '../store/ids.ts';
@@ -31,6 +32,10 @@ export function addLayers(layers: readonly Layer[], label: Label = namedLabel(la
 }
 
 const free = (ids: readonly string[]): Layer[] => useEditor.getState().doc.layers.filter((l) => ids.includes(l.id) && !l.locked);
+
+/** Lässt sich verschieben, drehen und skalieren. */
+export const movable = (l: Layer): boolean => !l.locked && !fillsPaper(l);
+const loose = (ids: readonly string[]): Layer[] => free(ids).filter(movable);
 
 export function removeLayers(ids: readonly string[]): void {
   const gone = free(ids);
@@ -78,7 +83,7 @@ export function alignShift(box: Box, to: Box, edge: Edge): { dx: number; dy: num
 /** Richtet am Blatt aus oder, wenn mehrere markiert sind und `to` es will, an deren gemeinsamem Rahmen. */
 export function align(ids: readonly string[], edge: Edge, to: 'sheet' | 'selection' = 'sheet'): void {
   const { paper } = useEditor.getState().doc;
-  const boxes = new Map(free(ids).flatMap((l) => (layerBox(l) ? [[l.id, layerBox(l)!] as const] : [])));
+  const boxes = new Map(loose(ids).flatMap((l) => (layerBox(l) ? [[l.id, layerBox(l)!] as const] : [])));
   if (!boxes.size) return;
   const all = [...boxes.values()];
   const target: Box =
@@ -90,7 +95,7 @@ export function align(ids: readonly string[], edge: Edge, to: 'sheet' | 'selecti
 }
 /** Dreht um die Mitte der Ebene, im Uhrzeigersinn. */
 export function turn(ids: readonly string[], degrees: number): void {
-  const boxes = new Map(free(ids).map((l) => [l.id, layerBox(l)]));
+  const boxes = new Map(loose(ids).map((l) => [l.id, layerBox(l)]));
   if (!boxes.size) return;
   const r = (degrees * Math.PI) / 180;
   edit(historyLabel([...boxes.keys()], 'gedreht', 'Rotated'), patch([...boxes.keys()], (l) => {

@@ -1,8 +1,8 @@
 import type { FontFace } from '../font/face.ts';
 import { generate, type GeneratorInput } from '../generators/index.ts';
-import { bbox, mapStrokes, sheetToMat, simplify, strokeLength, transformer } from '../geometry.ts';
+import { bbox, type Box, mapStrokes, sheetToMat, simplify, strokeLength, transformer } from '../geometry.ts';
 import type { Rgba } from '../imaging/raster.ts';
-import { type PlotGroup, sortByPen } from '../output/guard.ts';
+import { type Offset, type PlotGroup, sortByPen } from '../output/guard.ts';
 import { outlineOf, outsideOf, thickenStrokes } from '../bold.ts';
 import { penTitle } from '../pens.ts';
 import { itemStroke } from '../edit.ts';
@@ -12,6 +12,7 @@ import { layoutText, type TextLayout } from '../text/layout.ts';
 import { traceImage } from '../trace/auto.ts';
 import { photoStrokes } from '../trace/styles.ts';
 import type { Doc, Drawing, Layer, LayerBase, Paper, Pen, Point, StrokeGroup, TextLayer } from '../types.ts';
+import { fillsPaper, onPaper, paperRoom } from './fill.ts';
 import { chain, orderStrokes } from './order.ts';
 import { rulingFor } from './signature.ts';
 
@@ -25,6 +26,8 @@ export interface Sources {
   asset(id: string): GeneratorInput | undefined;
   /** Schnell und grob, solange am Modell gedreht wird. */
   preview?: boolean;
+  /** Eingemessener Versatz des Druckers; er verschiebt die Fläche, die der Stift erreicht. */
+  offset?: Offset;
 }
 
 export interface LayerDrawing extends Drawing {
@@ -50,11 +53,16 @@ export function inkWidth(l: LayerBase & TextLayer): number {
 export const layoutLayer = (l: LayerBase & TextLayer, face: FontFace, paper: Paper): TextLayout => layoutText(l, face, rulingFor(l, paper), l.frame ? inkWidth(l) : 0);
 
 /** Zeichnet eine Ebene in ihren eigenen Koordinaten (mm, ohne Lage, Drehung und Größe). */
-export const drawLayer = (layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing => withInk(mirror(drawContent(layer, paper, src, onProgress), layer), layer);
+export function drawLayer(layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing {
+  if (!fillsPaper(layer)) return withInk(mirror(drawContent(layer, paper, src, null, onProgress), layer), layer);
+  const room = paperRoom(layer, paper, src.offset);
+  const fixed = onPaper(layer, room);
+  return { ...withInk(drawContent(fixed, paper, src, room, onProgress), fixed), place: fixed.transform };
+}
 
 const mirror = (d: LayerDrawing, layer: Layer): LayerDrawing => (layer.mirrored ? { ...d, groups: d.groups.map((g) => ({ ...g, strokes: mapStrokes(g.strokes, ([x, y]) => [d.w - x, y]) })) } : d);
 
-function drawContent(layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing {
+function drawContent(layer: Layer, paper: Paper, src: Sources, room: Box | null, onProgress?: (done: number) => void): LayerDrawing {
   const penWidth = layer.pen.width / layer.transform.scale;
   switch (layer.type) {
     case 'text': {
@@ -81,7 +89,7 @@ function drawContent(layer: Layer, paper: Paper, src: Sources, onProgress?: (don
       const input = layer.assetId ? src.asset(layer.assetId) : undefined;
       if (layer.assetId && !input) return { ...EMPTY, unavailable: 'asset' };
       const face = layer.fontId ? src.font(layer.fontId) : undefined;
-      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', ...(face && { lettering: faceLettering(face) }) }, onProgress) };
+      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', room: room && { w: room.maxX - room.minX, h: room.maxY - room.minY }, ...(face && { lettering: faceLettering(face) }) }, onProgress) };
     }
     case 'path': {
       const groups = new Map<string | null, StrokeGroup>();
@@ -133,7 +141,7 @@ export function placeLayers(doc: Doc, drawings: ReadonlyMap<string, Drawing>): P
   for (const layer of doc.layers) {
     const d = drawings.get(layer.id);
     if (!layer.visible || !d) continue;
-    const move = transformer(layer.transform);
+    const move = transformer(d.place ?? layer.transform);
     const place = (p: Point): Point => toMat(move(p));
     // Nebeneinanderliegende Züge dürfen beim Vereinfachen nicht auseinanderlaufen.
     const fine = layer.lineWidth || layer.second ? 0.05 : Infinity;

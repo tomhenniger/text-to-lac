@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { GENERATORS, startValues } from '../../src/engine/generators/index.ts';
 import { TILES } from '../../src/features/simple/catalog.ts';
@@ -32,9 +33,11 @@ const layers = [
   { ...base('svg', 'Vektorbild'), type: 'svg', source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1L9 9"/></svg>', width: 40, params: {} },
   { ...base('pfad', 'Skizze mit einem sehr langen Namen, der nie in die Zeile passt'), type: 'path', paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
   { ...base('fest', 'Gesperrt'), type: 'path', locked: true, paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
+  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10' }), assetId: 'winkel' },
   ...GENERATORS.map((g) => ({ ...base(g.id, g.id), type: 'generator', generator: g.id, params: startValues(g, 'de', g.id === 'model' ? { layout: 'grid', shading: 'hatch', views: '30/20;-120/40' } : {}), assetId: null })),
 ] as unknown as Layer[];
-const project = (own: readonly Layer[]) => ({ name: 'breite.handschrift', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'handschrift-project', version: 2, savedAt: '2026-12-27T00:00:00.000Z', docs: [{ ...doc, layers: own }], fonts: [], assets: [] })) });
+const ANGLE = readFileSync(fileURLToPath(new URL('../fixtures/winkel.3mf', import.meta.url))).toString('base64');
+const project = (own: readonly Layer[]) => ({ name: 'breite.handschrift', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'handschrift-project', version: 2, savedAt: '2026-12-27T00:00:00.000Z', docs: [{ ...doc, layers: own }], fonts: [], assets: [{ id: 'winkel', kind: 'mesh', name: 'winkel.3mf', mime: 'model/3mf', data: ANGLE }] })) });
 const doc = { format: 'handschrift-doc', version: 2, id: 'breite', name: 'Breite', paper: { preset: 'A4', w: 210, h: 297, ruling: 'lined', rulingSpacing: 9, rulingTop: 20, matX: 45, matY: 1.5 }, machine: 'A2L', resolution: 4, underlay: { imageId: 'fehlt', x: 0, y: 0, width: 100, rotation: 0, opacity: 0.35, visible: false } };
 const HOUSE = fileURLToPath(new URL('../../src/ui/foto-haus.jpg', import.meta.url));
 
@@ -79,6 +82,11 @@ const walk = async (page: Page): Promise<string[]> => {
     await expect(props.getByRole('heading', { name: l.name, level: 2 })).toBeVisible();
     await expect(l.locked ? props.getByRole('button', { name: /^(Entsperren|Unlock)$/ }) : props.getByRole('switch', { name: /Schatten|shadow/i }).first()).toBeVisible();
     await check(l.name);
+    if (l.id === 'blatt') {
+      await expect(props.getByText(/^(10:1 passt nicht auf|10:1 does not fit)/)).toBeVisible();
+      await props.getByRole('button', { name: /^(Weitere Einstellungen|More settings)$/ }).click();
+      await check('Ansichtenblatt, alles offen');
+    }
     if (l.id !== 'model') continue;
     await props.getByRole('button', { name: /^(Weitere Einstellungen|More settings)$/ }).click();
     await check('model, alles offen');

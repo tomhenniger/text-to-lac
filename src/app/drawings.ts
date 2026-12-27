@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type { LayerDrawing } from '../engine/plot/document.ts';
+import { fillsPaper } from '../engine/plot/fill.ts';
 import { layerSignature } from '../engine/plot/signature.ts';
 import type { Doc, Label, Layer, Paper } from '../engine/types.ts';
 import { holdStep, useEditor } from '../store/editor.ts';
 import { useLibrary } from '../store/library.ts';
+import { printerOffset, usePrinters } from '../store/printers.ts';
 import { drawing } from '../workers/client.ts';
 import { errorLabel } from './notify.ts';
 
@@ -72,6 +74,7 @@ const LOOSE = new Set(['id', 'name', 'visible', 'locked', 'transform', 'process'
 function sameContent(a: Layer, b: Layer, pa: Paper, pb: Paper): boolean {
   if (a === b && pa === pb) return true;
   if (a.type !== b.type || (a.type === 'generator' && a.pen.width !== b.pen.width)) return false;
+  if (fillsPaper(b) && pa !== pb) return false;
   // Strichstärke, Zweitstrich, Rahmen und „Abstand nach Stiftbreite“ rechnen mit Stift und Größe; ob es zählt, sagt die Signatur.
   const inked = b.lineWidth || b.second || (b.type === 'text' && b.frame) || ('params' in b && b.params.matchPen);
   if (inked && (a.pen.width !== b.pen.width || a.process !== b.process || a.transform.scale !== b.transform.scale || a.transform.rotation !== b.transform.rotation)) return false;
@@ -104,7 +107,7 @@ function request(id: string, k: Known): void {
   jobs.set(id, mine);
   put(id, { state: 'busy', progress: null, error: null });
   const latest = (): boolean => jobs.get(id) === mine;
-  drawing.run('draw', { layer: k.layer, paper: k.paper, ...(k.preview && { preview: true }) }, { key: id, signal: stop.signal, onProgress: (progress) => latest() && put(id, { progress }) }).then(
+  drawing.run('draw', { layer: k.layer, paper: k.paper, offset: printerOffset(), ...(k.preview && { preview: true }) }, { key: id, signal: stop.signal, onProgress: (progress) => latest() && put(id, { progress }) }).then(
     (d) => {
       if (!fits(id, d)) {
         if (!latest()) return;
@@ -150,7 +153,7 @@ function follow(doc: Doc): void {
       continue;
     }
     const preview = coarse && layer.type === 'generator' && layer.assetId !== null;
-    const next: Known = { layer, paper: doc.paper, fonts, preview, signature: layerSignature(layer, doc.paper) + fonts };
+    const next: Known = { layer, paper: doc.paper, fonts, preview, signature: layerSignature(layer, doc.paper, printerOffset()) + fonts };
     known.set(layer.id, next);
     if (was?.signature !== next.signature || was.preview !== preview) request(layer.id, next);
   }
@@ -179,8 +182,14 @@ export function watchDrawings(): () => void {
   follow(useEditor.getState().doc);
   const a = useEditor.subscribe((s, old) => s.doc !== old.doc && follow(s.doc));
   const b = useLibrary.subscribe((s, old) => s.fonts !== old.fonts && follow(useEditor.getState().doc));
+  // Ein anderer Versatz verschiebt, was der Stift auf dem Papier erreicht.
+  const c = usePrinters.subscribe(() => {
+    for (const [id, k] of known) if (fillsPaper(k.layer)) known.delete(id);
+    follow(useEditor.getState().doc);
+  });
   return () => {
     a();
     b();
+    c();
   };
 }

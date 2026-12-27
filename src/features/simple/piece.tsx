@@ -6,8 +6,11 @@ import { report } from '../../app/notify.ts';
 import { addPageText } from '../../app/page-text.ts';
 import { penName } from '../../app/pens.ts';
 import { GENERATORS_VIEW, go } from '../../app/route.ts';
+import { FillsSheet } from '../../app/fills-sheet.tsx';
 import { inkBox } from '../../app/scene.ts';
+import { SheetScale } from '../../app/sheet-scale.tsx';
 import { alignShift } from '../../engine/place.ts';
+import { fillsPaper } from '../../engine/plot/fill.ts';
 import type { Layer } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
@@ -50,6 +53,7 @@ export function PiecePanel({ layer }: { layer: Piece }) {
   const box = inkBox(layer, drawn);
   const pen = `${label(penName(layer.pen))} ${f.number(layer.pen.width, 1)}`;
   const area = roomFor(paper, defaultMargin(paper));
+  const fixed = fillsPaper(layer);
   const width = box ? box.maxX - box.minX : 0;
   const change = (de: string, en: string, to: (l: Layer) => Layer, merge?: string): void => editLayer(layer.id, { de, en }, to, merge);
   // Alte Umschläge aus Version 1 haben keine Kachel mit Reglern.
@@ -71,7 +75,13 @@ export function PiecePanel({ layer }: { layer: Piece }) {
           <Icon name="runter" size={16} className="ui-chevron" />
         </button>
       </PenPopover>
-      {box && (
+      {fixed && layer.type === 'generator' && (
+        <div className="grid gap-3">
+          <FillsSheet />
+          <SheetScale value={String(layer.params.scale ?? 'auto')} sheet={drawn?.drawing?.sheet} onChange={(scale) => change('Maßstab geändert', 'Changed scale', (l) => (l.type === 'generator' ? { ...l, params: { ...l.params, scale } } : l))} />
+        </div>
+      )}
+      {box && !fixed && (
         <>
           <Slider label={t.pieceSize} value={Math.round(width)} min={10} max={Math.max(Math.round(paper.w), Math.round(width))} unit="mm" ends={[t.small, t.large]} onChange={(w) => change('Größe geändert', 'Changed size', (l) => scaled(l, box, w / width), 'size')} />
           <div>

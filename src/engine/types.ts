@@ -321,4 +321,15 @@ export interface Drawing {
   groups: StrokeGroup[];
   w: number;
   h: number;
+  /** Feste Lage auf dem Papier; sie geht der gespeicherten Lage der Ebene vor. */
+  place?: Transform;
+  /** Nur beim Ansichtenblatt. */
+  sheet?: SheetInfo;
+}
+/** Was die Oberfläche über ein Ansichtenblatt wissen muss. */
+export interface SheetInfo {
+  /** Gezeichneter Maßstab als Faktor. */
+  scale: number;
+  /** Der gewählte Maßstab passt nicht auf das Papier; gezeichnet ist der größte passende. */
+  tooLarge: boolean;
 }

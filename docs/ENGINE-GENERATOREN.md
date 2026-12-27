@@ -39,6 +39,8 @@ Eine Datei unter `src/engine/generators/`, die ein `Generator`-Objekt ausgibt, u
 - **Vorschau:** ab 12.000 Dreiecken ein vergröbertes Netz, ohne Punkte und Schatten.
 - **Alte Projekte:** `upgrade` übersetzt `rotX/rotY/rotZ` aus v1. Verglichen mit dem aus v1 übertragenen Werkzeug decken sich die Drahtgitter in 12 Ansichten auf 0,4 mm. An unruhigen Netzen fehlen gegenüber früher kurze Einzelstriche; das ist gewollt.
 - **Ansichtenblatt:** Projektionsmethode 1 als Vorgabe, umstellbar auf 3. Gesamtmaße, Schriftfeld, auf Wunsch ein Schnitt.
+  - **Fläche:** `drawLayer` gibt dem Generator als `room` den beschreibbaren Bereich des Papiers mit und liefert die Lage in `Drawing.place`. Diese gilt, nicht `layer.transform`. Der gewählte Maßstab steht in `Drawing.sheet`.
+  - **Anordnung (`layout.ts`):** Vorder- und Seitenansicht fluchten waagerecht, Vorder- und Draufsicht senkrecht. Reicht die Breite nicht, steht die Seitenansicht frei, mit Pfeil und „A“. Die Raumansicht darf bis zu fünfmal kleiner sein und nennt dann ihren eigenen Maßstab.
 - **Verdeckte Linien** werden im Bildraum gegen jede Fläche geschnitten, nicht über ein Tiefenbild.
 
 ### Gegenprobe mit Strahlen

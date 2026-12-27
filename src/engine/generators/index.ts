@@ -46,7 +46,7 @@ export function* generateJob(id: string, params: ParamValues, env: GeneratorEnv)
   const g = generator(id);
   if (g.needs && env.input?.kind !== g.needs.kind) return { groups: [], w: 0, h: 0 };
   const values = resolveParams(g.params, g.upgrade?.(params) ?? params);
-  const made = g.run(values, { lettering: plainLettering, quality: 'full', ...env, penWidth: Math.max(0.05, env.penWidth) });
+  const made = g.run(values, { lettering: plainLettering, quality: 'full', room: null, ...env, penWidth: Math.max(0.05, env.penWidth) });
   const d = 'groups' in made ? made : yield* made;
   if (d.groups.reduce((n, q) => n + q.strokes.reduce((m, s) => m + s.length, 0), 0) > MAX_POINTS)
     throw new EngineError('too-dense', { de: 'Das werden zu viele Linien. Nimm einen größeren Abstand.', en: 'That makes too many lines. Use a wider spacing.' });

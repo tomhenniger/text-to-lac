@@ -2,7 +2,7 @@ import { inverseTransformer, transformer } from '../../engine/geometry.ts';
 import type { Point, Transform } from '../../engine/types.ts';
 import { easing, ms, reducedMotion } from '../motion.ts';
 import { drawLabel, shownBox } from './chrome.ts';
-import { around, type Box, boxOf, center, compose, corners, grow, IDENTITY, inside, overlaps } from './geometry.ts';
+import { around, type Box, boxOf, center, compose, contains, corners, grow, IDENTITY, inside, overlaps } from './geometry.ts';
 import { itemAt, localBox, type SceneItem, sheetBox } from './scene.ts';
 import { snapBox, type SnapLine, snapLines, type SnapLines, type Snapped, snapValue } from './snap.ts';
 import type { CanvasTool, Paint, SheetView, ToolEvent, TransformKind } from './view.ts';
@@ -23,6 +23,8 @@ type Gesture =
   | { kind: 'move'; from: Point; start: Map<string, Transform>; box: Box; lines: SnapLines; moved: boolean; clicked: string; double: boolean; last: Snapped }
   | { kind: 'scale'; handle: Handle; start: Map<string, Transform>; frame: Frame; grab: Point; lines: SnapLines; item: SceneItem | null }
   | { kind: 'rotate'; start: Map<string, Transform>; frame: Frame; from: number; by: number }
+  /** Druck auf etwas, das fest liegt. */
+  | { kind: 'press'; from: Point; clicked: string; double: boolean }
   | { kind: 'marquee'; from: Point; to: Point; keep: readonly string[] };
 
 const between = (b: Box, [hx, hy]: Handle): Point => [((b.minX + b.maxX) + hx * (b.maxX - b.minX)) / 2, ((b.minY + b.maxY) + hy * (b.maxY - b.minY)) / 2];
@@ -67,7 +69,7 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
     const box = shownBox(view, items, now);
     return box && { box, transform: IDENTITY };
   };
-  const fixed = (view: SheetView): boolean => view.props!.readOnly === true || !view.props!.onTransform || selectedItems(view).some((i) => i.locked);
+  const fixed = (view: SheetView): boolean => view.props!.readOnly === true || !view.props!.onTransform || selectedItems(view).some((i) => i.locked || i.pinned);
 
   /** Griff oder Drehbereich unter dem Zeiger. Finger treffen großzügiger. */
   const handleAt = (view: SheetView, e: ToolEvent): { handle: Handle; rotate: boolean } | null => {
@@ -116,6 +118,8 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
 
   const move = (e: ToolEvent, view: SheetView, phase: 'move' | 'end'): void => {
     const { scale } = view.camera;
+    // Was fest liegt, folgt der Hand nicht; mit der Maus zieht man darauf wie auf freiem Blatt einen Rahmen auf.
+    if (g?.kind === 'press' && phase === 'move' && !onBlank && e.pointer !== 'touch' && Math.hypot(e.point[0] - g.from[0], e.point[1] - g.from[1]) * scale >= 3) g = { kind: 'marquee', from: g.from, to: e.point, keep: [] };
     if (g?.kind === 'move') {
       let [dx, dy] = [e.point[0] - g.from[0], e.point[1] - g.from[1]];
       if (!g.moved && Math.hypot(dx, dy) * scale < (e.pointer === 'touch' ? 8 : 3)) return;
@@ -179,7 +183,7 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
       g.to = e.point;
       if (onBlank) return;
       const box = boxOf([g.from, g.to]);
-      const hit = view.props!.items.filter((i) => !i.locked && sheetBox(i) && overlaps(sheetBox(i)!, box)).map((i) => i.id);
+      const hit = view.props!.items.filter((i) => !i.locked && sheetBox(i) && (i.pinned ? contains(box, sheetBox(i)!) : overlaps(sheetBox(i)!, box))).map((i) => i.id);
       const { keep } = g;
       const next = e.shift || e.mod ? [...keep.filter((id) => !hit.includes(id)), ...hit.filter((id) => !keep.includes(id))] : hit;
       const now = view.props!.selection;
@@ -200,7 +204,8 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
         const angle = (Math.atan2(h.handle[1], h.handle[0]) * 180) / Math.PI + f.transform.rotation;
         return cursors[((Math.round(angle / 45) % 4) + 4) % 4]!;
       }
-      return !view.props.readOnly && pick(view, e.point, 4 / view.camera.scale) ? 'move' : blank;
+      const under = view.props.readOnly ? undefined : pick(view, e.point, 4 / view.camera.scale);
+      return !under ? blank : under.pinned ? 'default' : 'move';
     },
     down(e, view) {
       const p = view.props!;
@@ -232,9 +237,13 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
         if (!was.includes(hit.id)) p.onSelect?.([hit.id]);
         // `onSelect` läuft über den Speicher; hier zählt, was gleich ausgewählt ist.
         const ids = was.includes(hit.id) ? was : [hit.id];
-        const items = p.items.filter((i) => ids.includes(i.id) && !i.locked);
+        const items = p.items.filter((i) => ids.includes(i.id) && !i.locked && !i.pinned);
         const box = shownBox(view, items, performance.now());
-        if (!box || !p.onTransform) return true;
+        if (!p.onTransform) return true;
+        if (!box) {
+          g = { kind: 'press', from: e.point, clicked: hit.id, double: e.double };
+          return true;
+        }
         view.hold(items.map((i) => i.id));
         const others = p.items.filter((i) => !ids.includes(i.id)).flatMap((i) => sheetBox(i) ?? []);
         g = { kind: 'move', from: e.point, start: new Map(items.map((i) => [i.id, i.transform])), box, moved: false, clicked: hit.id, double: e.double, last: { dx: 0, dy: 0, x: null, y: null }, lines: snapLines(p.paper, others, p.showGuides && p.guides ? p.guides : { x: [], y: [] }) };
@@ -248,7 +257,7 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
     },
     move: (e, view) => move(e, view, 'move'),
     up(e, view) {
-      if (g?.kind === 'move' && !g.moved) {
+      if (g?.kind === 'press' || (g?.kind === 'move' && !g.moved)) {
         // Erst beim Loslassen, denn auch auf den zweiten Druck darf ein Ziehen folgen.
         if (onClick) onClick(g.clicked, e.point);
         else if (g.double) view.props!.onActivate?.(g.clicked);
@@ -265,7 +274,7 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: S
       view.hold([]);
     },
     cancel(view) {
-      if (g && g.kind !== 'marquee' && !(g.kind === 'move' && !g.moved)) send(view, g.start, IDENTITY, g.kind, 'cancel');
+      if (g && g.kind !== 'marquee' && g.kind !== 'press' && !(g.kind === 'move' && !g.moved)) send(view, g.start, IDENTITY, g.kind, 'cancel');
       // Ohne Vergleich: Die Eigenschaften können noch den Stand vor dem Griff haben.
       view.props!.onSelect?.([...before]);
       showLines(null, null);

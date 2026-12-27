@@ -141,9 +141,8 @@ export function NumberField({ label, short, value, onChange, min = -Infinity, ma
               if (!e.repeat) gesture(true);
               nudge(by * (e.shiftKey ? 10 : 1));
             } else if (e.key === 'Enter') {
-              if (error) return;
-              commit();
-              e.currentTarget.blur();
+              // Das Verlassen übernimmt den Wert. Beides zusammen würde ihn zweimal anwenden.
+              if (!error) e.currentTarget.blur();
             } else if (e.key === 'Escape') {
               e.stopPropagation();
               setDraft(null);

@@ -21,7 +21,7 @@ import type { Bundle } from '../store/files.ts';
 /** Aufträge an den Worker: Eingabe, Ergebnis. Bilder und Schriften holt er sich selbst aus der Datenbank. */
 export interface Jobs {
   /** `preview` zeichnet große Modelle grob, solange gedreht wird. */
-  draw: [{ layer: Layer; paper: Paper; preview?: boolean }, LayerDrawing];
+  draw: [{ layer: Layer; paper: Paper; preview?: boolean; offset?: Offset }, LayerDrawing];
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
   /** Probetext in einer Schrift, wie sie gerade ist, auch ungespeichert; sagt, was ergänzt ist. */

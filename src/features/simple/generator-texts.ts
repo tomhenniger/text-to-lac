@@ -74,6 +74,7 @@ export const texts = defineTexts({
   vTop: { de: 'Oben', en: 'Top' },
   turnHint: { de: 'Zum Drehen am Modell ziehen', en: 'Drag the model to turn it' },
   turnLabel: { de: (file: string) => `${file}, drehen mit den Pfeiltasten`, en: (file: string) => `${file}, turn it with the arrow keys` },
+  scale: { de: 'Maßstab', en: 'Scale' },
   dimensions: { de: 'Maße', en: 'Dimensions' },
   hidden: { de: 'Verdeckte Kanten stricheln', en: 'Dash hidden edges' },
   section: { de: 'Seitenansicht als Schnitt', en: 'Side view as a section' },

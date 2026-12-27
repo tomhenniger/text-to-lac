@@ -1,9 +1,11 @@
-import { mapStrokes } from '../geometry.ts';
+import { EngineError } from '../errors.ts';
+import { bbox, mapStrokes } from '../geometry.ts';
 import { type Job, part } from '../job.ts';
 import type { Lettering } from '../lettering.ts';
 import type { Lang, Point, Stroke } from '../types.ts';
 import { type Camera, cameraAt, VIEWS } from './camera.ts';
 import { dashStroke } from './dash.ts';
+import { type Extent, type Ortho, pack, type Spots } from './layout.ts';
 import type { Mesh } from './mesh.ts';
 import { bboxOf, renderView, type SectionPlane, type ViewStyle } from './render.ts';
 
@@ -12,7 +14,7 @@ const line = (...p: number[]): Stroke => Array.from({ length: p.length / 2 }, (_
 const rect = (x: number, y: number, w: number, h: number): Stroke => line(x, y, x + w, y, x + w, y + h, x, y + h, x, y);
 
 /** Maßstäbe nach ISO 5455. */
-const SCALES = [100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
+export const SCALES = [100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002, 0.0001];
 export const scaleLabel = (s: number): string => (s >= 1 ? `${+s.toFixed(2)}:1` : `1:${+(1 / s).toFixed(2)}`);
 
 export const formatLength = (mm: number, lang: Lang): string => {
@@ -54,13 +56,21 @@ export interface PlacedView {
 export interface SheetResult {
   strokes: Stroke[];
   scale: number;
+  /** Maßstab der Raumansicht; sie darf kleiner sein, damit die übrigen Ansichten groß bleiben. */
+  isoScale: number;
+  /** Der gewünschte Maßstab ist zu groß für dieses Blatt; gezeichnet ist der größte passende. */
+  tooLarge: boolean;
   views: PlacedView[];
 }
 
-const MARGIN = 6;
-const GAP = 15;
-const DIM = 11;
+const DIM = 8.25;
 const TEXT = 3.2;
+const LABEL = TEXT * 1.3;
+/** Kleiner ist auf der Raumansicht nichts mehr zu erkennen. */
+const ISO_LEAST = 24;
+
+type Boxes = { x0: number; x1: number; y0: number; y1: number };
+const NAMES = ['front', 'side', 'top', 'iso'] as const;
 
 export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, lettering: Lettering): Job<SheetResult> {
   const [w, d, h] = [0, 1, 2].map((k) => mesh.max[k]! - mesh.min[k]!) as [number, number, number];
@@ -74,108 +84,114 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
   };
   const isoBox = bboxOf(mesh, cams.iso, 1);
   const [iw, ih] = [isoBox.maxX - isoBox.minX, isoBox.maxY - isoBox.minY];
-  const block = o.titleBlock ? { w: Math.min(110, o.w - 2 * MARGIN), h: 22 } : { w: 0, h: 0 };
-  const dim = o.dimensions ? DIM : 0;
-  const caption = o.section === null ? 0 : 8;
-  // Die Marken der Schnittlinie brauchen Platz zwischen Ansicht und Maßlinie.
-  const under = o.section === null ? DIM * 0.75 : DIM * 0.75 + 7;
-  const rowGap = Math.max(GAP, dim ? under + 6.5 : 0);
-  interface Rect {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  }
-  /**
-   * Vorder- und Seitenansicht teilen sich die Höhe, Vorder- und Draufsicht die Breite: So fluchten sie. Die
-   * Raumansicht steht im freien Viertel oder daneben. `airX` und `airY` verteilen übrigen Platz auf Ränder und Abstände.
-   */
-  const place = (s: number, beside: boolean, airX: number, airY: number): { at: Record<PlacedView['name'], Point>; fits: boolean } => {
-    const gapX = GAP + 12 * airX;
-    const gapY = rowGap + 10 * airY;
-    const x0 = MARGIN + 3 + dim;
-    const y0 = MARGIN + 3 + caption;
-    const upper = (first ? h : d) * s;
-    const yLow = y0 + upper + gapY;
-    const xSide = x0 + w * s + gapX;
-    const yFront = first ? y0 : yLow;
-    const views: Record<PlacedView['name'], Rect> = {
-      front: { x: x0, y: yFront, w: w * s, h: h * s },
-      side: { x: xSide, y: yFront, w: d * s, h: h * s },
-      top: { x: x0, y: first ? yLow : y0, w: w * s, h: d * s },
-      iso: { x: beside ? xSide + d * s + gapX : xSide, y: first && !beside ? yLow : y0, w: iw * s, h: ih * s },
-    };
-    // Mit den Maßen belegt eine Ansicht mehr als ihre Fläche.
-    const taken: Rect[] = [
-      { x: x0 - dim, y: yFront - caption, w: w * s + dim, h: h * s + caption + (dim ? under + 2 : 0) },
-      { x: xSide, y: yFront - caption, w: d * s, h: h * s + caption + dim },
-      views.top,
-      views.iso,
-    ];
-    const right = Math.max(...taken.map((r) => r.x + r.w));
-    const low = Math.max(...taken.map((r) => r.y + r.h));
-    const dx = Math.max(0, o.w - MARGIN - 3 - right) * 0.5 * airX;
-    const dy = Math.max(0, o.h - MARGIN - 3 - low) * 0.4 * airY;
-    for (const r of [...taken, views.front, views.side]) {
-      r.x += dx;
-      r.y += dy;
+  // Kleine Blätter bekommen ein kleineres Schriftfeld.
+  const title = { w: Math.min(110, o.w * 0.67), h: o.h > 130 ? 22 : 18 };
+  const sizes: Record<Ortho, readonly [number, number]> = { front: [w, h], side: [d, h], top: [w, d] };
+  const flat = (name: Ortho, s: number): Boxes => ({ x0: (-sizes[name][0] * s) / 2, x1: (sizes[name][0] * s) / 2, y0: (-sizes[name][1] * s) / 2, y1: (sizes[name][1] * s) / 2 });
+
+  /** Was um eine Ansicht herum steht, von ihrer Mitte aus. Steht die Seitenansicht frei, sagen Pfeil und Buchstabe, woher man schaut. */
+  const marks = (name: Ortho, s: number, loose: boolean, dimensions: boolean): Stroke[] => {
+    const v = flat(name, s);
+    const out: Stroke[] = [];
+    const label = (mm: number): string => formatLength(mm, lang);
+    // Die Marken der Schnittlinie brauchen Platz zwischen Ansicht und Maßlinie.
+    const under = o.section === null ? DIM : DIM + 7;
+    if (dimensions && name === 'front') {
+      out.push(...dimension([v.x0, v.y1], [v.x1, v.y1], under, label(w), pen, lettering));
+      out.push(...dimension([v.x0, v.y1], [v.x0, v.y0], -DIM, label(h), pen, lettering));
     }
-    const hit = (p: Rect, q: Rect, pad: number): boolean => p.x < q.x + q.w + pad && q.x < p.x + p.w + pad && p.y < q.y + q.h + pad && q.y < p.y + p.h + pad;
-    const title: Rect = { x: o.w - MARGIN * 0.5 - block.w, y: o.h - MARGIN * 0.5 - block.h, w: block.w, h: block.h };
-    const fits =
-      right + dx <= o.w - MARGIN - 2 &&
-      low + dy <= o.h - MARGIN - 2 &&
-      taken.every((r, i) => (!o.titleBlock || !hit(r, title, 3)) && taken.slice(i + 1).every((q) => !hit(r, q, 4)));
-    const mid = (r: Rect): Point => [r.x + r.w / 2, r.y + r.h / 2];
-    return { at: { front: mid(views.front), side: mid(views.side), top: mid(views.top), iso: mid(views.iso) }, fits };
+    if (dimensions && name === 'side') out.push(...dimension([v.x0, v.y1], [v.x1, v.y1], DIM, label(d), pen, lettering));
+    if (name === 'front' && o.section !== null) out.push(...sectionMarks(v.x0 + w * s * o.section, v.y0, v.y1, first ? 1 : -1, pen, lettering));
+    const cut = o.section !== null;
+    if (name === 'front' && loose && !cut) {
+      const left = bbox(out)?.minX ?? v.x0;
+      out.push(...viewArrow(first ? Math.min(left, v.x0) - 2 : v.x1 + 3, 0, first ? 1 : -1, lettering));
+    }
+    if (name === 'side' && (cut || loose)) {
+      const t = lettering(cut ? 'A–A' : 'A', LABEL);
+      out.push(...move(t.strokes, -t.width / 2, v.y0 - LABEL - 4));
+    }
+    return out;
   };
-  const tries = (s: number): { at: Record<PlacedView['name'], Point>; fits: boolean }[] => [1, 0.6, 0.3, 0].flatMap((x) => [1, 0.5, 0].flatMap((y) => [place(s, false, x, y), place(s, true, x, y)]));
-  const scale = o.scale ?? SCALES.find((s) => tries(s).some((t) => t.fits)) ?? SCALES[SCALES.length - 1]!;
-  // Ein von Hand gewählter Maßstab gilt auch dann, wenn die Ansichten sich berühren.
-  const options = tries(scale);
-  const { at } = options.find((t) => t.fits) ?? options[options.length - 1]!;
+  const extent = (name: Ortho, s: number, strokes: readonly Stroke[]): Extent => {
+    const v = flat(name, s);
+    const b = bbox(strokes);
+    return { l: Math.max(-v.x0, -(b?.minX ?? 0)) + pen, r: Math.max(v.x1, b?.maxX ?? 0) + pen, t: Math.max(-v.y0, -(b?.minY ?? 0)) + pen, b: Math.max(v.y1, b?.maxY ?? 0) + pen };
+  };
+  const isoScales = (s: number): number[] => {
+    const all = SCALES.filter((k) => k < s - 1e-12 && k >= s / 5 && Math.max(iw, ih) * k >= ISO_LEAST);
+    return [s, ...all];
+  };
+  const attempt = (s: number, dimensions: boolean, titled: boolean): Plan | null => {
+    const kept = isoScales(s);
+    const drawn = (loose: boolean): Record<Ortho, Stroke[]> => ({ front: marks('front', s, loose, dimensions), side: marks('side', s, loose, dimensions), top: marks('top', s, loose, dimensions) });
+    const spaces = (m: Record<Ortho, Stroke[]>): Record<Ortho, Extent> => ({ front: extent('front', s, m.front), side: extent('side', s, m.side), top: extent('top', s, m.top) });
+    const [row, free] = [drawn(false), drawn(true)];
+    const spots = pack({
+      w: o.w,
+      h: o.h,
+      title: titled ? { x: o.w - title.w, y: o.h - title.h, w: title.w, h: title.h } : null,
+      first,
+      row: spaces(row),
+      free: spaces(free),
+      iso: kept.map((k) => ({ w: iw * k + 2 * pen, h: ih * k + 2 * pen + (k === s ? 0 : SCALE_NOTE) })),
+    });
+    return spots && { s, isoScale: kept[spots.isoSize]!, spots, marks: spots.loose ? free : row, titled };
+  };
+  const wanted = o.scale === null ? null : attempt(o.scale, o.dimensions, o.titleBlock);
+  let plan = wanted;
+  // Auf winzigem Papier fehlt der Platz für Maße und Schriftfeld; dann bleiben wenigstens die Ansichten.
+  for (const [dimensions, titled] of [[o.dimensions, o.titleBlock], [false, o.titleBlock], [false, false]] as const) {
+    for (const s of SCALES) {
+      if (plan) break;
+      if (o.scale === null || s < o.scale) plan = attempt(s, dimensions, titled);
+    }
+  }
+  if (!plan) throw new EngineError('sheet-too-small', { de: 'Auf dieses Blatt passt keine Zeichnung mit vier Ansichten. Nimm ein größeres Papier.', en: 'A drawing with four views does not fit on this sheet. Choose larger paper.' });
+  const { s: scale, isoScale, spots } = plan;
 
   const strokes: Stroke[] = [];
   const views: PlacedView[] = [];
-  const names = ['front', 'side', 'top', 'iso'] as const;
-  for (let i = 0; i < names.length; i++) {
-    const name = names[i]!;
+  for (let i = 0; i < NAMES.length; i++) {
+    const name = NAMES[i]!;
     const plane: SectionPlane | null = name === 'side' && o.section !== null ? { axis: 0, at: o.section } : null;
     const style = name === 'iso' ? o.iso : plane ? { ...o.ortho, hidden: 'visible' as const } : o.ortho;
-    const r = yield* part(renderView(mesh, cams[name], scale, style, pen, plane), i / names.length, (i + 1) / names.length);
-    let [x, y] = at[name];
+    const k = name === 'iso' ? isoScale : scale;
+    const r = yield* part(renderView(mesh, cams[name], k, style, pen, plane), i / NAMES.length, (i + 1) / NAMES.length);
+    let [x, y] = spots[name];
     if (name === 'iso') {
+      if (k !== scale) {
+        y -= SCALE_NOTE / 2;
+        const t = lettering(scaleLabel(k), TEXT);
+        strokes.push(...move(t.strokes, x - t.width / 2, y + (ih * k) / 2 + SCALE_NOTE - TEXT));
+      }
       // Schräg gesehen liegt die Mitte des Modells nicht in der Mitte des Bildes.
-      x -= ((isoBox.minX + isoBox.maxX) / 2) * scale;
-      y -= ((isoBox.minY + isoBox.maxY) / 2) * scale;
-    }
+      x -= ((isoBox.minX + isoBox.maxX) / 2) * k;
+      y -= ((isoBox.minY + isoBox.maxY) / 2) * k;
+    } else strokes.push(...move(plan.marks[name], x, y));
     strokes.push(...move(r.strokes, x, y));
     views.push({ name, x, y, box: r.box });
   }
+  if (o.frame) strokes.push(rect(0, 0, o.w, o.h));
+  if (plan.titled) strokes.push(...titleBlock(o.w - title.w, o.h - title.h, title.w, title.h, o.text, scale, o.method, lang, lettering));
+  return { strokes, scale, isoScale, tooLarge: o.scale !== null && !wanted, views };
+}
 
-  const box = (n: PlacedView['name'], sw: number, sh: number): { x0: number; x1: number; y0: number; y1: number } => ({
-    x0: at[n][0] - (sw * scale) / 2,
-    x1: at[n][0] + (sw * scale) / 2,
-    y0: at[n][1] - (sh * scale) / 2,
-    y1: at[n][1] + (sh * scale) / 2,
-  });
-  const front = box('front', w, h);
-  const side = box('side', d, h);
-  if (o.dimensions) {
-    const label = (v: number): string => formatLength(v, lang);
-    strokes.push(...dimension([front.x0, front.y1], [front.x1, front.y1], under, label(w), pen, lettering));
-    strokes.push(...dimension([front.x0, front.y1], [front.x0, front.y0], -DIM * 0.75, label(h), pen, lettering));
-    strokes.push(...dimension([side.x0, side.y1], [side.x1, side.y1], DIM * 0.75, label(d), pen, lettering));
-  }
-  if (o.section !== null) {
-    const x = front.x0 + w * scale * o.section;
-    strokes.push(...sectionMarks(x, front.y0, front.y1, first ? 1 : -1, pen, lettering));
-    const t = lettering('A–A', TEXT * 1.3);
-    strokes.push(...move(t.strokes, (side.x0 + side.x1) / 2 - t.width / 2, side.y0 - TEXT * 1.3 - 4));
-  }
-  if (o.frame) strokes.push(rect(MARGIN * 0.5, MARGIN * 0.5, o.w - MARGIN, o.h - MARGIN));
-  if (o.titleBlock) strokes.push(...titleBlock(o.w - MARGIN * 0.5 - block.w, o.h - MARGIN * 0.5 - block.h, block.w, block.h, o.text, scale, o.method, lang, lettering));
-  return { strokes, scale, views };
+/** Platz für den eigenen Maßstab unter der Raumansicht. */
+const SCALE_NOTE = 6;
+interface Plan {
+  s: number;
+  isoScale: number;
+  spots: Spots;
+  marks: Record<Ortho, Stroke[]>;
+  titled: boolean;
+}
+
+/** Pfeil auf die Vorderansicht zu, mit dem Buchstaben der frei stehenden Ansicht. */
+function viewArrow(tip: number, y: number, dir: 1 | -1, lettering: Lettering): Stroke[] {
+  const t = lettering('A', LABEL);
+  const tail = tip - dir * 9;
+  return [line(tail, y, tip, y), line(tip - dir * 3, y - 0.9, tip, y, tip - dir * 3, y + 0.9), ...move(t.strokes, (tail + tip) / 2 - t.width / 2, y - LABEL - 1.6)];
 }
 
 /** Maßlinie parallel zu a–b im Abstand `off` (positiv = rechts der Laufrichtung, y nach unten gerechnet). */
@@ -258,7 +274,7 @@ function titleBlock(
   cell(2, de ? 'Maßstab · mm' : 'Scale · mm', scaleLabel(scale));
   // Kegelstumpf-Zeichen nach ISO 5456-2: sagt, wie die Ansichten angeordnet sind.
   const c: Point = [x + (cols[3]! + w) / 2, y + (split + h) / 2];
-  const r = Math.min(2.6, (h - split) * 0.3);
+  const r = Math.min(2.6, (h - split) * 0.3, (w - cols[3]!) / 6);
   const round = (cx: number, q: number): Stroke => Array.from({ length: 33 }, (_, i): Point => [cx + Math.cos((i / 16) * Math.PI) * q, c[1] + Math.sin((i / 16) * Math.PI) * q]);
   const side = method === 'first' ? 1 : -1;
   const ring = c[0] + side * r * 1.6;

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { transformer } from '../engine/geometry.ts';
 import type { Doc } from '../engine/types.ts';
 import { loadDoc } from '../store/library.ts';
+import { printerOffset } from '../store/printers.ts';
 import { type Box, type SceneItem, sheetBox, union } from '../ui/canvas/index.ts';
 import { tasks } from '../workers/client.ts';
 import { sceneItem } from './scene.ts';
@@ -54,7 +55,7 @@ async function drawDoc(id: string): Promise<{ doc: Doc; items: SceneItem[] } | n
   const items: SceneItem[] = [];
   for (const layer of doc.layers) {
     if (!layer.visible) continue;
-    const drawing = await tasks.run('draw', { layer, paper: doc.paper, preview: true }).catch(() => null);
+    const drawing = await tasks.run('draw', { layer, paper: doc.paper, preview: true, offset: printerOffset() }).catch(() => null);
     if (drawing) items.push(sceneItem({ ...layer }, { drawing, state: 'ready', progress: null, error: null }));
   }
   return { doc, items };

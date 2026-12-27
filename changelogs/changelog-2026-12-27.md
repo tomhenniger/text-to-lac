@@ -77,6 +77,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- **Ansichtenblatt füllt immer das Blatt:** Es richtet sich in beiden Modi nach dem Papier, auch in alten Projekten und beim Wechsel von Format oder Ausrichtung. Verschieben, Vergrößern und Drehen entfallen, der gedruckte Maßstab stimmt damit immer. Der Platz wird besser genutzt, und ein zu großer Maßstab wird gemeldet. Die Drehfolge füllt das Blatt beim Umschalten.
+- Zahlenfelder übernehmen die Eingabetaste nur noch einmal. X und Y sprangen vorher doppelt so weit.
 - **Bereiche im Pro-Modus** lassen sich nicht mehr seitlich rollen, und bei schmaler Spalte wird nichts mehr abgeschnitten.
 - **Handschrift erfassen:** Beschreibung, Schriftbeispiel und Beispieltext folgen der gewählten Sprache der Texte, nicht mehr der Sprache der Oberfläche.
 - Ein präparierter Text aus der Zwischenablage kann den Tab nicht mehr einfrieren.

@@ -10,7 +10,7 @@ import { extractPalette } from '../engine/imaging/palette.ts';
 import { encodePng } from '../engine/imaging/png.ts';
 import type { Rgba } from '../engine/imaging/raster.ts';
 import { buildLac } from '../engine/output/lac.ts';
-import { ExportBlockedError } from '../engine/output/guard.ts';
+import { ExportBlockedError, NO_OFFSET } from '../engine/output/guard.ts';
 import { thumbnail, toPng } from '../engine/output/picture.ts';
 import { drawLayer, planRoute } from '../engine/plot/document.ts';
 import { plateImage, readLooseSheet, readPlate, sheetFromCorners, turnSheet } from '../engine/plate/index.ts';
@@ -95,14 +95,14 @@ let aligner: Aligner | null = null;
 
 type Handlers = { [K in JobKind]: (input: Jobs[K][0], progress: (done: number) => void) => Jobs[K][1] | Promise<Jobs[K][1]> };
 const handlers: Handlers = {
-  async draw({ layer, paper, preview = false }, progress) {
+  async draw({ layer, paper, preview = false, offset = NO_OFFSET }, progress) {
     const need = needs(layer);
     const [font, img, asset]: [FontFace | null, Rgba | undefined, GeneratorInput | undefined] = await Promise.all([
       need.font === null ? null : loadFont(need.font),
       need.image === null ? undefined : image(need.image),
       need.asset === null ? undefined : generatorInput(need.asset),
     ]);
-    return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
+    return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview, offset }, progress);
   },
   scan: async ({ file }, onProgress) => scanPage(await photo(file), { onProgress }),
   trial: async (request) => trialOf(request, await helperFaces()),

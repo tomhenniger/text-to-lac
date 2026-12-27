@@ -21,6 +21,8 @@ export interface GeneratorEnv {
   lettering?: Lettering;
   /** `preview` darf vereinfachen, etwa während ein Modell gedreht wird. */
   quality?: 'preview' | 'full';
+  /** Fläche in mm für Zeichnungen, die das ganze Papier füllen. */
+  room?: { w: number; h: number } | null;
 }
 
 export type Category = 'code' | 'paper' | 'pattern' | 'nature' | 'picture' | 'model';

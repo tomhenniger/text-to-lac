@@ -116,11 +116,11 @@ describe('Ansichtenblatt', () => {
     sheet({ dimensions: true, titleBlock: true });
     expect(texts).toEqual(expect.arrayContaining(['80', '52', '50', '1:1', 'Winkel', 'T', '27.12.2026']));
     const small = runSync(buildMesh(box(12.5, 7.25, 3)));
-    expect(sheet({ dimensions: true, titleBlock: true }, small).scale).toBe(5);
-    expect(texts).toEqual(expect.arrayContaining(['12,5', '7,25', '3', '5:1']));
+    expect(sheet({ dimensions: true, titleBlock: true }, small).scale).toBe(10);
+    expect(texts).toEqual(expect.arrayContaining(['12,5', '7,25', '3', '10:1']));
     const large = runSync(buildMesh(box(900, 300, 400)));
-    expect(sheet({ dimensions: true, titleBlock: true }, large).scale).toBe(0.1);
-    expect(texts).toEqual(expect.arrayContaining(['900', '1:10']));
+    expect(sheet({ dimensions: true, titleBlock: true }, large).scale).toBe(0.2);
+    expect(texts).toEqual(expect.arrayContaining(['900', '1:5']));
   });
 
   it('Maßlinien sind so lang wie das Maß', () => {

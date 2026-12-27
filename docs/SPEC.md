@@ -252,8 +252,12 @@ Vorgabewerten schon gut aus.
 - *Schattierung*: Licht von wählbarer Seite, Schraffur, Kreuzschraffur in Tonstufen, Schraffur entlang der
   Oberfläche, Punktieren; Schlagschatten wahlweise; immer kombinierbar mit Kanten und Umriss
 - *Ansichtenblatt*: mehrere Ansichten auf einem Blatt, als technische Zeichnung (Vorne, Seite, Oben,
-  Isometrie in richtiger Anordnung und gleichem Maßstab, Hauptmaße, Schriftfeld, auf Wunsch Schnitt) oder als freies
+  Isometrie, Hauptmaße, Schriftfeld, auf Wunsch Schnitt) oder als freies
   Raster (Drehfolge, eigene Ansichten), jede Ansicht mit eigenem Stil
+  - Die technische Zeichnung füllt immer den beschreibbaren Bereich des Papiers. Lage, Größe und Drehung liegen fest und
+    werden beim Zeichnen aus dem Papier abgeleitet (`src/engine/plot/fill.ts`), nicht gespeichert.
+  - Der Maßstab ist der größte genormte, bei dem alles passt. Ein zu großer von Hand wird gemeldet und ersetzt.
+  - Die Drehfolge füllt das Blatt beim Umschalten und lässt sich danach frei bewegen.
 - Beschriftung wahlweise in der eigenen Handschrift
 
 **Bestehende**: QR und Spotify bleiben zuverlässig lesbar (im Test wirklich dekodiert, mit der gewählten

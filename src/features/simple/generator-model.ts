@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useGesturing } from '../../app/drawings.ts';
 import { addLayers, newLayer } from '../../app/layers.ts';
+import { centered, gridSize } from '../../app/model-layout.ts';
 import { errorLabel } from '../../app/notify.ts';
 import { GENERATORS_VIEW, go, showSheet, useRoute } from '../../app/route.ts';
 import { summarize, type Summary } from '../../app/summarize.ts';
@@ -15,6 +16,7 @@ import type { GeneratorLayer, ImageStyleLayer, Label, Layer, Paper, Pen } from '
 import { editLayer, openDoc, useEditor, usualPaper } from '../../store/editor.ts';
 import { newId } from '../../store/ids.ts';
 import { addAudio, addImage, addMesh } from '../../store/imports.ts';
+import { printerOffset } from '../../store/printers.ts';
 import { settings } from '../../store/settings.ts';
 import { drawing as engine } from '../../workers/client.ts';
 import { type Tile, tileOf } from './catalog.ts';
@@ -73,7 +75,6 @@ function formOf(c: Content): Form {
 
 /* --- Neue Entwürfe --- */
 
-const FRAME = 10;
 const NARROW = 0.3;
 /** Maße, die ein Blatt sprengen könnten, höchstens so groß wie der Platz darauf. */
 export function fit(params: ParamValues, paper: Paper): ParamValues {
@@ -114,12 +115,11 @@ export function turnOf(params: ParamValues): Turn {
 
 const stem = (file: string): string => file.replace(/\.[^.]+$/, '');
 function modelParams(form: Form, paper: Paper, file: string): ParamValues {
-  const [w, h] = [Math.round(paper.w - 2 * FRAME), Math.round(paper.h - 2 * FRAME)];
-  if (form === 'folge') return { layout: 'grid', w, h, gap: 12, shading: 'surface', shadow: false, hidden: 'visible', outlineWeight: 1, density: 0.8, ...turnParams(STEP) };
+  if (form === 'folge') return { layout: 'grid', ...gridSize(paper), gap: 12, shading: 'surface', shadow: false, hidden: 'visible', outlineWeight: 1, density: 0.8, ...turnParams(STEP) };
   if (form === 'blatt') {
     const { writingLang } = settings.getState();
     const date = new Date().toLocaleDateString(writingLang === 'de' ? 'de-DE' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-    return { layout: 'technical', w, h, hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date };
+    return { layout: 'technical', hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date };
   }
   return { layout: 'single', size: Math.min(280, Math.round(Math.min(paper.w, paper.h) * 0.88)), shading: 'surface', density: 1, shadow: true, hidden: 'visible' };
 }
@@ -236,7 +236,7 @@ export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: (
     const mine = { stop: new AbortController(), started: performance.now() };
     job.current = mine;
     const latest = (): boolean => job.current === mine;
-    engine.run('draw', { layer, paper, ...(coarse && { preview: true }) }, { key: 'entwurf', signal: mine.stop.signal, onProgress: (progress) => latest() && setR((s) => ({ ...s, progress })) }).then(
+    engine.run('draw', { layer, paper, offset: printerOffset(), ...(coarse && { preview: true }) }, { key: 'entwurf', signal: mine.stop.signal, onProgress: (progress) => latest() && setR((s) => ({ ...s, progress })) }).then(
       (drawing) => {
         const last = latest();
         if (last) job.current = null;
@@ -277,6 +277,8 @@ export function placeOn(paper: Paper, w: number, h: number): { x: number; y: num
   const inside = w <= a.maxX - a.minX + 0.5 && h <= a.maxY - a.minY + 0.5;
   return inside ? { x: (a.minX + a.maxX - w) / 2, y: (a.minY + a.maxY - h) / 2 } : { x: (paper.w - w) / 2, y: (paper.h - h) / 2 };
 }
+/** Größe einer einzelnen Ansicht, falls aus dem Ansichtenblatt später eine wird. */
+const SINGLE = 120;
 export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { paper, add, layer }: Target): Promise<void> {
   if (layer) {
     editLayer(layer.id, { de: `„${layer.name}“ geändert`, en: `Changed “${layer.name}”` }, ({ id, name, visible, locked, transform, process }) => ({ id, name, visible, locked, transform, process, pen: draft.pen, ...draft.content }));
@@ -285,7 +287,7 @@ export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { pa
     return;
   }
   if (!add) await openDoc(newDoc(newId(), title, paper));
-  addLayers([newLayer(draft.content, title, placeOn(paper, drawn.w, drawn.h), draft.pen)]);
+  addLayers([newLayer(draft.content, title, drawn.place ? centered(paper, SINGLE, SINGLE) : placeOn(paper, drawn.w, drawn.h), draft.pen)]);
   if (!add) useEditor.setState({ past: [] });
   dropDrafts();
   showSheet();

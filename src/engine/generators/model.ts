@@ -109,8 +109,9 @@ export const model: Generator = {
       'single',
     ),
     number('size', label('Größe', 'Size'), 20, 280, 1, 120, 'mm', { v1: 'inpSize', ...single }),
-    number('w', label('Blattbreite', 'Sheet width'), 60, 300, 1, 277, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
-    number('h', label('Blatthöhe', 'Sheet height'), 60, 255, 1, 190, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
+    // Das Ansichtenblatt füllt das Papier; diese Maße gelten dort nur, wo es keins gibt.
+    number('w', label('Blattbreite', 'Sheet width'), 60, 420, 1, 277, 'mm', grid),
+    number('h', label('Blatthöhe', 'Sheet height'), 60, 420, 1, 190, 'mm', grid),
     number('yaw', label('Drehung', 'Rotation'), -180, 180, 0.1, 35, '°', turning),
     number('pitch', label('Neigung', 'Tilt'), -90, 90, 0.1, 25, '°', turning),
     number('roll', label('Rollen', 'Roll'), -180, 180, 0.1, 0, '°', turning),
@@ -244,8 +245,8 @@ export const model: Generator = {
         technicalSheet(
           mesh,
           {
-            w,
-            h,
+            w: c.room?.w ?? w,
+            h: c.room?.h ?? h,
             scale: str(v, 'scale') === 'auto' ? null : Number(str(v, 'scale')),
             method: str(v, 'method') as 'first' | 'third',
             dimensions: flag(v, 'dimensions'),
@@ -263,7 +264,7 @@ export const model: Generator = {
         0.05,
         1,
       );
-      return drawing(r.strokes, w, h);
+      return { ...drawing(r.strokes, c.room?.w ?? w, c.room?.h ?? h), sheet: { scale: r.scale, tooLarge: r.tooLarge } };
     }
     if (layout === 'grid') {
       const custom = parseViews(str(v, 'views'));
