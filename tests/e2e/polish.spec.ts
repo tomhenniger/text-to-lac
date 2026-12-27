@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { encodePng } from '../../src/engine/imaging/png.ts';
 import { ownFont } from '../support/proof.ts';
 import { photographPlate } from '../support/plate.ts';
@@ -155,4 +156,56 @@ test('Pro: Die Übersicht der Generatoren zeigt dieselben Bilder wie der einfach
   await expect(page.locator('.gallery .tile > span > svg')).toHaveCount(21);
   await page.waitForTimeout(300);
   await page.screenshot({ path: info.outputPath('uebersicht.png') });
+});
+
+const flippedPhoto = async (l: Locator): Promise<void> => {
+  await expect(l).toBeVisible();
+  expect.soft(await l.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBe(-1);
+};
+
+test('Unterlage: Eine gespiegelte, gerade gerückte Nachzeichnung deckt sich in beiden Modi mit ihrem Foto', async ({ page }, info) => {
+  await open(page, { mode: 'pro' });
+  await page.keyboard.press('n');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^Bild wählen/ }).click();
+  await (await chooser).setFiles(fileURLToPath(new URL('../../src/ui/foto-haus.jpg', import.meta.url)));
+  await expect(page.getByRole('region', { name: /^Foto und Zeichnung/ })).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('switch', { name: 'Foto darunter zeigen' }).click();
+  await page.getByRole('button', { name: 'Waagerecht spiegeln' }).click();
+  const img = page.locator('.ui-under img');
+  /** Seitenverhältnis des Fotos, Lage im Blatt und ob es gespiegelt ist. */
+  const look = async () => {
+    await expect(img).toBeVisible();
+    return img.evaluate((e: HTMLImageElement) => {
+      const [r, p] = [e.getBoundingClientRect(), e.closest('.ui-sheet, [style*="--mm"]')!.getBoundingClientRect()];
+      let m = new DOMMatrix();
+      for (let n: Element | null = e; n; n = n.parentElement) m = new DOMMatrix(getComputedStyle(n).transform).multiply(m);
+      return { ratio: e.naturalWidth / e.naturalHeight, x: (r.x - p.x) / p.width, w: r.width / p.width, h: r.height / p.width, mirrored: m.a < 0 };
+    });
+  };
+  await expect.poll(async () => (await look()).mirrored).toBe(true);
+  await page.waitForTimeout(400);
+  const pro = await look();
+  await page.screenshot({ path: info.outputPath('pro.png') });
+  // Auch im Vergleich steht das Foto so herum wie die Linien.
+  await page.getByRole('button', { name: 'Vergleichen', exact: true }).click();
+  await flippedPhoto(page.locator('.trace-fit .ui-compare img'));
+  await page.getByRole('radio', { name: 'Einfach' }).click();
+  await settled(page);
+  await flippedPhoto(page.locator('.trace-page .ui-before canvas'));
+  await page.screenshot({ path: info.outputPath('vergleich.png') });
+  // Das Blatt selbst zeigt der einfache Modus, sobald keine Nachzeichnung gewählt ist.
+  await page.waitForTimeout(600);
+  await page.getByRole('radio', { name: 'Pro' }).click();
+  await settled(page);
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Escape');
+  await page.getByRole('radio', { name: 'Einfach' }).click();
+  await settled(page);
+  await page.waitForTimeout(600);
+  const simple = await look();
+  await page.screenshot({ path: info.outputPath('einfach.png') });
+  expect(simple.mirrored).toBe(true);
+  for (const k of ['ratio', 'x', 'w', 'h'] as const) expect(simple[k], k).toBeCloseTo(pro[k], 2);
 });

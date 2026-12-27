@@ -17,7 +17,6 @@ import { setStudio, useDraft, useNodes, useStrokes, useStudio, useTextEdit } fro
 import { penTexts } from './texts.ts';
 
 const TextEditor = lazy(() => import('./text-editor.tsx'));
-const UnderlayImage = lazy(() => import('./underlay.tsx').then((m) => ({ default: m.UnderlayImage })));
 const TraceStage = lazy(() => import('./trace-stage.tsx'));
 
 /** Beides lädt erst, wer es gebraucht hat: Ohne offenen Text und ohne angefangenen Pfad gibt es nichts aufzuräumen. */
@@ -27,13 +26,12 @@ const finishDraft = (): void => void (useDraft.getState().count && import('./bez
 /** Die Werkzeuge laden mit der ersten Bewegung, damit der erste Klick schon dem neuen gehört. */
 const warmUp = (): void => void Promise.allSettled([import('./text-tool.ts'), import('./pen-tool.ts'), import('./bezier-tool.ts'), import('./node-tool.ts'), import('./tool-options.tsx'), import('./stroke-tool.ts'), import('./pipette.ts'), import('./layer-props.tsx'), import('./pen-choice.tsx')]);
 
-/** Steht unten in der Werkzeugleiste und bestellt nebenbei, was der Pro-Modus über und unter der Tinte braucht. */
+/** Steht unten in der Werkzeugleiste und bestellt nebenbei, was der Pro-Modus über der Tinte braucht. */
 export default function StudioFoot() {
   const toolId = useTool((s) => s.id);
   const { pipette, pick, traceView } = useStudio();
   const editing = useTextEdit((s) => s.id);
   const selection = useEditor((s) => s.selection);
-  const underlay = useEditor((s) => s.doc.underlay?.visible === true);
   const only = useEditor((s) => (s.selection.length === 1 ? s.doc.layers.find((l) => l.id === s.selection[0]) : undefined));
   const photo = only?.type === 'trace' || only?.type === 'image';
   const penUp = usePenUp(useSettings((s) => s.penUpMoves));
@@ -47,7 +45,6 @@ export default function StudioFoot() {
       ) : undefined,
     [editing, photo, traceView],
   );
-  const under = useMemo(() => (underlay ? <Suspense fallback={null}><UnderlayImage /></Suspense> : undefined), [underlay]);
   const special = pipette ? 'pipette' : pick === 'stroke' && toolId === SELECT ? 'stroke' : null;
   const [tools, setTools] = useState<{ pipette?: CanvasTool; stroke?: CanvasTool }>({});
   const tool = special ? tools[special] : undefined;
@@ -55,10 +52,10 @@ export default function StudioFoot() {
     if (special === 'pipette') void import('./pipette.ts').then((m) => setTools((t) => ({ ...t, pipette: m.pipetteTool })), report);
     if (special === 'stroke') void import('./stroke-tool.ts').then((m) => setTools((t) => ({ ...t, stroke: m.strokeTool })), report);
   }, [special]);
-  useEffect(() => useStageParts.setState({ tool, over, under, overlays: penUp }), [tool, over, under, penUp]);
+  useEffect(() => useStageParts.setState({ tool, over, overlays: penUp }), [tool, over, penUp]);
   useEffect(
     () => () => {
-      useStageParts.setState({ tool: undefined, over: undefined, under: undefined, overlays: undefined });
+      useStageParts.setState({ tool: undefined, over: undefined, overlays: undefined });
       leaveText();
       finishDraft();
       setStudio({ target: null, pipette: false, traceView: 'sheet' });

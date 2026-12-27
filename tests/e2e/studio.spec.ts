@@ -282,10 +282,10 @@ test('Nachzeichnen: Blatt erkennen, vergleichen, Ecken ziehen, Foto darunter', a
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: /^Foto und Zeichnung/ })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Foto darunter zeigen' }).click();
-  await expect(page.locator('.underlay')).toBeVisible();
+  await expect(page.locator('.ui-under img')).toBeVisible();
   await expect(page.getByText('Vorlage', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Vorlage entfernen' }).click();
-  await expect(page.locator('.underlay')).toHaveCount(0);
+  await expect(page.locator('.ui-under img')).toHaveCount(0);
 });
 
 test('3D-Modell: drehen, Licht, Schattierung, Ansichten sammeln', async ({ page }) => {

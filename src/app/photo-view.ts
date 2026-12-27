@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { errorLabel } from '../../app/notify.ts';
-import { homography } from '../../engine/imaging/homography.ts';
-import { unwarp } from '../../engine/imaging/image.ts';
-import type { Rgba } from '../../engine/imaging/raster.ts';
-import { FULL_QUAD, type Quad, quadAspect } from '../../engine/trace/sheet.ts';
-import type { Label, Point } from '../../engine/types.ts';
-import { tasks } from '../../workers/client.ts';
+import { errorLabel } from './notify.ts';
+import { homography } from '../engine/imaging/homography.ts';
+import { unwarp } from '../engine/imaging/image.ts';
+import type { Rgba } from '../engine/imaging/raster.ts';
+import { FULL_QUAD, type Quad, quadAspect } from '../engine/trace/sheet.ts';
+import type { Label, Point } from '../engine/types.ts';
+import { tasks } from '../workers/client.ts';
 
 /** Fotos zum Anzeigen: verkleinert vom Worker, weil nicht jeder Browser jedes Format selbst zeigt. */
 const SIDE = 1400;

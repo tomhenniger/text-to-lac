@@ -262,7 +262,7 @@ function LinesStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
   const stopped = !busy && !failed && !drawing;
   const paper = (faint: boolean): ReactNode => (
     <div className="trace-paper h-full">
-      {faint && flat && <Flat image={flat} className="trace-faint" />}
+      {faint && flat && <Flat image={flat} flipped={layer.mirrored} className="trace-faint" />}
       {drawing && <Lines drawing={drawing} layer={layer} still={shown} onDone={() => setShown(true)} label={t.lines} />}
     </div>
   );
@@ -365,10 +365,10 @@ function LinesStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
         <div className="trace-fit" style={{ '--ratio': ratio } as React.CSSProperties}>
           {!drawing || !flat ? (
             <div className="trace-paper" style={{ aspectRatio: ratio }}>
-              {flat && <Flat image={flat} label={t.drawingPhoto} />}
+              {flat && <Flat image={flat} flipped={layer.mirrored} label={t.drawingPhoto} />}
             </div>
           ) : view === 'vergleich' ? (
-            <Compare ratio={ratio} before={<Flat image={flat} label={t.drawingPhoto} />} after={paper(false)} beforeLabel={t.stepPhoto} afterLabel={t.lines} />
+            <Compare ratio={ratio} before={<Flat image={flat} flipped={layer.mirrored} label={t.drawingPhoto} />} after={paper(false)} beforeLabel={t.stepPhoto} afterLabel={t.lines} />
           ) : (
             <div style={{ aspectRatio: ratio }}>{paper(view === 'ueber')}</div>
           )}
@@ -386,10 +386,10 @@ function LinesStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
   );
 }
 
-function Flat({ image, label, className = '' }: { image: Rgba; label?: string; className?: string }) {
+function Flat({ image, flipped, label, className = '' }: { image: Rgba; /** Wie die Ebene, sonst passen Foto und Linien nicht zueinander. */ flipped?: boolean | undefined; label?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => paintPhoto(canvas.current!, image, 0), [image]);
-  return <canvas ref={canvas} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
+  return <canvas ref={canvas} className={className} style={flipped ? { transform: 'scaleX(-1)' } : undefined} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 
 /** Beim Erscheinen zieht sich die Zeichnung auf, danach folgt sie Reglern und Ansicht ohne Aufführung. */

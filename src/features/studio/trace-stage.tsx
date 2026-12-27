@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { report } from '../../app/notify.ts';
+import { usePhoto } from '../../app/photo-view.ts';
 import { cancelDrawing, useDrawings } from '../../app/drawings.ts';
 import { useStageStore } from '../../app/stage.ts';
 import { FULL_QUAD, type Quad } from '../../engine/trace/sheet.ts';
@@ -12,7 +13,6 @@ import { Ink } from '../../ui/ink.tsx';
 import { Compare, Corners } from '../../ui/parts.tsx';
 import { Busy, Notice } from '../../ui/status.tsx';
 import { tasks } from '../../workers/client.ts';
-import { usePhoto } from './photo.ts';
 import { setStudio, useStudio } from './state.ts';
 import { traceTexts } from './layer-texts.ts';
 import './layers.css';
@@ -100,7 +100,7 @@ function CompareView({ layer }: { layer: Extract<Layer, { type: 'trace' | 'image
         ratio={photo.ratio}
         beforeLabel={t.photo}
         afterLabel={t.result}
-        before={<img src={photo.src} alt="" draggable={false} />}
+        before={<img src={photo.src} alt="" draggable={false} style={layer.mirrored ? { transform: 'scaleX(-1)' } : undefined} />}
         after={<Ink className="trace-ink" pad={0} box={{ minX: 0, minY: 0, maxX: layer.width, maxY: h }} groups={(d?.groups ?? []).map((g) => ({ strokes: g.strokes, color: g.pen?.color ?? g.color ?? layer.pen.color, width: g.pen ? g.pen.width / layer.transform.scale : width }))} />}
       />
       {drawn?.state === 'busy' && (
