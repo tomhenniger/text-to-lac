@@ -19,6 +19,12 @@ export const LISTE = [
   ['textprobe-ipad', 'textprobe-ipad', 'hell', P], ['textprobe-ipad-dunkel', 'textprobe-ipad', 'dunkel', P], ['textprobe-pruefen', 'textprobe-pruefen', 'hell', D], ['textprobe-pruefen-dunkel', 'textprobe-pruefen', 'dunkel', D], ['textprobe-geklaert', 'textprobe-pruefen', 'hell+geklaert', D],
   ['bewegung', 'bewegung', 'hell+standbild', D, { ganz: true }], ['bewegung-dunkel', 'bewegung', 'dunkel+standbild', D, { ganz: true }],
   ['generatoren', 'generatoren', 'hell', D], ['generatoren-dunkel', 'generatoren', 'dunkel', D], ['generator-3d', 'generator-3d', 'hell', D], ['generator-3d-dunkel', 'generator-3d', 'dunkel+stil-kreuz', D], ['ansichtenblatt', 'generator-3d', 'hell+blatt', D], ['ansichtenblatt-dunkel', 'generator-3d', 'dunkel+blatt', D], ['drehfolge', 'generator-3d', 'hell+folge', D],
+  ...['einfach', 'detail', 'probe', 'brauch'].map((s, i) => ['wahl-' + s, 'erfassen-wahl', (i % 2 ? 'dunkel' : 'hell') + '+s-' + s, D]), ['erfassen-wahl-telefon', 'erfassen-wahl', 'hell', TE, { ganz: true }], ['erfassen-wahl-ipadhoch', 'erfassen-wahl', 'hell', HK, { ganz: true }],
+  ['ipad-fertig', 'erfassen-ipad', 'hell+fertig', P], ['ipad-fertig-dunkel', 'erfassen-ipad', 'dunkel+fertig', P], ['ipad-verbindungen', 'erfassen-ipad', 'hell+detail', P], ['erfassen-ipad-hoch', 'erfassen-ipad', 'hell', HK],
+  ['pruefen-minimum', 'erfassen-pruefen', 'hell+minimum', D], ['pruefen-minimum-dunkel', 'erfassen-pruefen', 'dunkel+minimum', D],
+  ...['hell', 'dunkel'].flatMap(t => [['', ''], ['-auswertung', '+auswertung'], ['-raten', '+raten+geraten']].map(([n, z]) => ['pruefblatt' + n + (t === 'hell' ? '' : '-dunkel'), 'pruefblatt', t + z, D])), ['pruefblatt-raten-telefon', 'pruefblatt', 'hell+raten', TE, { ganz: true }], ['pruefblatt-auswertung-ipadhoch', 'pruefblatt', 'hell+auswertung', HK, { ganz: true }],
+  ['pruefblatt-blatt', 'pruefblatt-blatt', 'hell', [900, 1240], { fein: true }],
+  ['papiervorlage', 'papiervorlage', 'hell', [900, 1240], { fein: true }], ['papiervorlage-ausgefuellt', 'papiervorlage', 'dunkel+voll', [900, 1240], { fein: true }],
   ['index', 'index', 'hell', D, { ganz: true, nur: 1 }], ['index-dunkel', 'index', 'dunkel', D, { nur: 1 }],
   ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
@@ -27,15 +33,15 @@ const b = await chromium.launch(); let schlecht = 0;
 for (const [name, datei, hash, [w, h], o = {}] of LISTE) {
   if (filter && filter !== '--roh' && !new RegExp(filter).test(name)) continue;
   const url = new URL(`../${datei}.html`, import.meta.url); if (!fs.existsSync(url)) continue;
-  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: o.ruhig ? 'reduce' : 'no-preference', hasTouch: w < 1200 }), p = await c.newPage();
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: o.ruhig ? 'reduce' : 'no-preference', hasTouch: w < 1200 && !o.fein }), p = await c.newPage();
   const m = []; p.on('console', e => e.type() === 'error' && m.push('Konsole: ' + e.text())); p.on('pageerror', e => m.push('Fehler: ' + e.message)); p.on('request', r => /^https?:/.test(r.url()) && m.push('Netz: ' + r.url()));
   await p.goto(url.href + '#' + hash); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(o.ruhig ? 600 : 250);
   if (o.ganz) { const hh = await p.evaluate(() => document.documentElement.scrollHeight); if (hh > h) await p.setViewportSize({ width: w, height: hh }); await p.waitForTimeout(80); }
-  if (w < 1200) m.push(...await p.evaluate(() => [...document.querySelectorAll('button,a[href],input,select,.f,.r,[role=slider]')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.f>*')).map(e => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width && (q.width < 43.5 || q.height < 43.5)).map(([e, q]) => `Ziel ${Math.round(q.width)}×${Math.round(q.height)}: ${e.className || e.tagName} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)}`)));
+  if (w < 1200 && !o.fein) m.push(...await p.evaluate(() => [...document.querySelectorAll('button,a[href],input,select,.f,.r,[role=slider]')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.f>*')).map(e => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width && (q.width < 43.5 || q.height < 43.5)).map(([e, q]) => `Ziel ${Math.round(q.width)}×${Math.round(q.height)}: ${e.className || e.tagName} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)}`)));
   m.push(...await p.evaluate(({ ganz }) => {
     const r = [], de = document.documentElement, name = e => e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') + ' „' + (e.textContent || '').trim().slice(0, 32) + '“';
     for (const e of document.querySelectorAll('textarea')) { const c = getComputedStyle(e), n = (e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight); if (e.clientHeight && (Math.abs(n - Math.round(n)) > .03 || (e.scrollHeight > e.clientHeight + 1 && parseFloat(c.paddingBottom) > 3))) r.push('Textfeld schneidet die Zeile: ' + n.toFixed(2)); }
-    if (!document.fonts.check('13px "Source Sans 3"')) r.push('Schrift nicht geladen');
+    if (document.body.innerText.trim() && !document.fonts.check('13px "Source Sans 3"')) r.push('Schrift nicht geladen');
     if (de.scrollWidth > innerWidth) r.push('Seite scrollt waagerecht ' + de.scrollWidth); if (!ganz && de.dataset.lang !== 'ja' && de.scrollHeight > innerHeight && !document.body.dataset.scrollt) r.push('Seite scrollt senkrecht ' + de.scrollHeight);
     for (const e of document.querySelectorAll('body *')) {
       if (e.closest('svg') || e.closest('.nur-vorlesen')) continue; const q = e.getBoundingClientRect(); if (!q.width || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;

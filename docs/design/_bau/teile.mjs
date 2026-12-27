@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import { setze, pfad, huelle, verschiebe, zahlen, FONTS } from './striche.mjs';
 import { haus } from './haus.mjs';
+import { EN, tr } from './sprache.mjs';
+export { EN, tr };
 import { css, masse } from './tokens.mjs';
 const lies = p => fs.readFileSync(new URL(p, import.meta.url));
 const SYM = JSON.parse(lies('symbole.json'));
@@ -22,7 +24,7 @@ export const nurSym = (sym, titel, extra = '', g = 16, attr = '') => `<button cl
 
 // ---- gemeinsame Inhalte
 export const H = haus();
-export const BRIEF = 'Liebe Oma,\n\ndanke für die Handschuhe. Sie passen genau, und warm sind sie auch. Am zweiten Feiertag war ich damit im Wald, bei minus sechs Grad, und hatte trotzdem warme Finger.\n\nIm Frühjahr komme ich dich besuchen. Dann bringe ich Kuchen mit und du zeigst mir, wie man Socken strickt.\n\nBis dahin: bleib gesund!';
+export const BRIEF = tr('Liebe Oma,\n\ndanke für die Handschuhe. Sie passen genau, und warm sind sie auch. Am zweiten Feiertag war ich damit im Wald, bei minus sechs Grad, und hatte trotzdem warme Finger.\n\nIm Frühjahr komme ich dich besuchen. Dann bringe ich Kuchen mit und du zeigst mir, wie man Socken strickt.\n\nBis dahin: bleib gesund!', 'Dear Grandma,\n\nthank you for the mittens. They fit perfectly and they really are warm. I wore them in the woods on Boxing Day, and even at twenty degrees my fingers stayed cozy.\n\nI will come and visit in the spring. I am bringing cake, and you can teach me how to knit socks.\n\nUntil then, take good care!');
 export const schriftart = { font: 'EMSFelix', leben: .8 };
 
 const SCHRIFT = `@font-face{font-family:"Source Sans 3";src:url(data:font/woff2;base64,${lies('schrift/source-sans-3-latin-wght-normal.woff2').toString('base64')}) format("woff2");font-weight:200 900}`;
@@ -30,8 +32,8 @@ const BASIS = lies('basis.css').toString();
 const KORN = `:root{--korn:url(data:image/png;base64,${lies('korn.png').toString('base64')})}`;
 export function seite({ titel, stil = '', inhalt, skript = '', thema = 'hell', einfach = false, klasse = '' }) {
   return `<!doctype html>
-<html lang="de" data-theme="${thema}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titel} – Handschrift 2.0, Entwurf</title>
+<html lang="${EN ? 'en' : 'de'}" data-theme="${thema}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titel} – Handschrift 2.0, ${tr('Entwurf', 'Draft')}</title>
 <style>${SCHRIFT}
 ${css()}
 ${BASIS}
@@ -52,11 +54,11 @@ ${skript}
 export { setze, pfad, huelle, verschiebe, zahlen, masse, FONTS };
 /** Kopfzeile im einfachen Modus */
 export const kopf = ({ mitte = '', rechts = '', zurueck } = {}) => `<header class="kopf">${zurueck ? `<button class="k mittel ohne" style="margin-left:-10px">${ic('pfeilL', 18)}${zurueck}</button><span class="marke-z" style="width:1px;height:24px;background:var(--color-linie)"></span>` : ''}<span class="${zurueck ? 'marke-z' : ''}">${marke(26, 1.7)}</span><div style="flex:1;display:flex;justify-content:center">${mitte}</div>${rechts}</header>`;
-export const modus = `<div class="u gross modus-z" role="group" aria-label="Modus" style="padding:2px"><button aria-pressed="true" style="height:32px">Einfach</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
+export const modus = `<div class="u gross modus-z" role="group" aria-label="${tr('Modus', 'Mode')}" style="padding:2px"><button aria-pressed="true" style="height:32px">${tr('Einfach', 'Simple')}</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
 export const schritte = (l, akt) => `<ol class="schritte" aria-label="Schritte">${l.map((t, i) => `<li ${i === akt ? 'aria-current="step"' : i < akt ? 'class="fertig"' : ''}>${i < akt ? ic('haken', 16) : `<span class="nr">${i + 1}</span>`}${t}</li>`).join('')}</ol>`;
 export const bildDaten = n => 'data:image/jpeg;base64,' + lies(`foto-${n}.jpg`).toString('base64');
 
-export const zoomer = p => `<div class="zoomer">${nurSym('minus', 'Verkleinern', '', 18)}<span class="zahl">${p} %</span>${nurSym('plus', 'Vergrößern', '', 18)}${nurSym('einpassen', 'Einpassen', '', 18)}</div>`;
+export const zoomer = p => `<div class="zoomer">${nurSym('minus', tr('Verkleinern', 'Zoom out'), '', 18)}<span class="zahl">${p}${tr(' %', '%')}</span>${nurSym('plus', tr('Vergrößern', 'Zoom in'), '', 18)}${nurSym('einpassen', tr('Einpassen', 'Fit to window'), '', 18)}</div>`;
 /** Striche nach Stift gruppiert: wahl(strich) nennt [Farbe, Breite] */
 export const bunt = (st, wahl) => { const m = new Map(); for (const s of st) { const k = wahl(s).join('|'); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return [...m].map(([k, l]) => { const [f, b] = k.split('|'); return tinte(l, T[f], +b); }).join(''); };
 /** größte Schrift, mit der der Text in den Rahmen passt */

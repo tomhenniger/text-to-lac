@@ -1,6 +1,7 @@
 // Zieht die benutzten Lucide-Symbole (ISC) aus einem entpackten lucide-static in symbole.json.
 // Aufruf: node symbole-holen.mjs <ordner/icons>
 import fs from 'node:fs';
+if (!process.argv[2]) { console.error('Ordner mit den Symbolen fehlt, symbole.json bleibt unverändert'); process.exit(1); }
 const S = { auswahl:'mouse-pointer-2', text:'type', stift:'pencil', bezier:'pen-tool', knoten:'spline', radierer:'eraser', nachzeichnen:'scan-line', formen:'shapes', hand:'hand', zoom:'search', suche:'search',
  auge:'eye', augeZu:'eye-off', schloss:'lock', schlossAuf:'lock-open', plus:'plus', minus:'minus', x:'x', haken:'check', papierkorb:'trash-2', ordner:'folder', kopie:'copy', mehr:'ellipsis',
  runter:'chevron-down', rechts:'chevron-right', links:'chevron-left', hoch:'chevron-up', pfeilR:'arrow-right', pfeilL:'arrow-left', pfeilRunter:'arrow-down', zurueck:'undo-2', vor:'redo-2',

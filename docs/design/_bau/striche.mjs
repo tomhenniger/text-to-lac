@@ -1,6 +1,7 @@
 // Ein-Linien-Pfade aus app/fonts.js, in Millimetern (Ursprung oben links, y nach unten).
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { EN } from './sprache.mjs';
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL('../../../app/fonts.js', import.meta.url), 'utf8'), ctx);
 export const FONTS = ctx.window.SL_FONTS;
@@ -95,6 +96,6 @@ export function ordne(st) {
   while (rest.length) { let b = 0, bd = 1e9, um = false; rest.forEach((s, i) => { const e = s.at(-1), d1 = Math.hypot(s[0][0] - p[0], s[0][1] - p[1]), d2 = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d1 < bd) { bd = d1; b = i; um = false; } if (d2 < bd) { bd = d2; b = i; um = true; } }); let s = rest.splice(b, 1)[0]; if (um) s = [...s].reverse(); out.push(s); p = s.at(-1); }
   return out;
 }
-export const zahl = (n, d = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+export const zahl = (n, d = 0) => n.toLocaleString(EN ? 'en-US' : 'de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const zeit = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 export const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
