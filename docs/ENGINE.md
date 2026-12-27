@@ -34,15 +34,16 @@ import { newDoc, newPaper, PAPERS } from './engine/papers.ts';
 import { newId } from './store/ids.ts';
 
 const { doc, selection, past, future, saving, saveError } = useEditor.getState();   // in React: useEditor((s) => s.doc)
-edit('Papier', (d) => ({ ...d, paper: { ...d.paper, ruling: 'lined' } }));
-editLayer(selection[0]!, 'Größe', (l) => (l.type === 'text' ? { ...l, size: 12 } : l), 'size');
+const label = { de: 'Papier geändert', en: 'Changed paper' };              // steht im Verlauf, in beiden Sprachen
+edit(label, (d) => ({ ...d, paper: { ...d.paper, ruling: 'lined' } }));
+editLayer(selection[0]!, { de: 'Größe geändert', en: 'Changed size' }, (l) => (l.type === 'text' ? { ...l, size: 12 } : l), 'size');
 undo(); redo(); select([]);
 await openDoc(newDoc(newId(), 'Karte', newPaper(PAPERS[0]!.id)));   // speichert das bisherige vorher
 await flush();
 ```
 
 `edit` ist der einzige Weg, das Dokument zu ändern. Gleiches `merge` (viertes Argument) kurz hintereinander wird
-ein Schritt im Verlauf. Gespeichert wird von selbst; `saving` und `saveError` gehören in die Statusleiste.
+ein Schritt im Verlauf; zwischen `holdStep(true)` und `holdStep(false)` auch nach einer Pause. Gespeichert wird von selbst; `saving` und `saveError` gehören in die Statusleiste.
 
 ## Bibliothek und Dateien
 

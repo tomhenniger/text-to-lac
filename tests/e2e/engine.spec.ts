@@ -20,7 +20,7 @@ test('Text schreiben, exportieren, neu laden', async ({ page }) => {
     await hs.start.start();
     const face = (await hs.fonts.loadFont('EMSReadability'))!;
     const layer = { id: 'l1', name: 'Text', visible: true, locked: false, transform: { x: 30, y: 60, scale: 1, rotation: 0 }, pen: { color: '#1a1a1a', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer('Schöne Grüße!', face) };
-    hs.editor.edit('Text', (d) => ({ ...d, name: 'Karte', layers: [layer] }));
+    hs.editor.edit({ de: 'Text', en: 'Text' }, (d) => ({ ...d, name: 'Karte', layers: [layer] }));
     const { doc } = hs.editor.useEditor.getState();
     const drawn = await hs.client.drawing.run('draw', { layer, paper: doc.paper });
     const groups = await hs.client.tasks.run('route', { groups: hs.document.placeLayers(doc, new Map([[layer.id, drawn]])) });
@@ -74,7 +74,7 @@ test('Am Bildschirm erfassen, damit schreiben, als Projekt hinaus und wieder her
     const face = (await hs.fonts.loadFont('eigene'))!;
     const layer = { id: 'l', name: 'Text', visible: true, locked: false, transform: { x: 20, y: 60, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer(`${keys.join('')}Ω`, face) };
     const drawn = await hs.client.drawing.run('draw', { layer, paper: hs.papers.newPaper() });
-    hs.editor.edit('Text', (d) => ({ ...d, name: 'Eigene', layers: [layer] }));
+    hs.editor.edit({ de: 'Text', en: 'Text' }, (d) => ({ ...d, name: 'Eigene', layers: [layer] }));
     await hs.editor.flush();
     const file = await hs.library.exportProject(hs.editor.useEditor.getState().doc);
     const back = await hs.library.importFile(file);

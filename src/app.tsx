@@ -1,5 +1,5 @@
 import './guard.ts';
-import './index.css';
+import './ui/theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { countVisit } from './store/count.ts';

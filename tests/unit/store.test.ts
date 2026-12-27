@@ -15,6 +15,8 @@ import { takeOverV1 } from '../../src/store/start.ts';
 import { docFromV1, fontFromV1 } from '../../src/store/v1.ts';
 import { v1Font, v1Layout } from '../support/v1-data.ts';
 
+const L = (de: string) => ({ de, en: de });
+
 const noFonts = (): Promise<null> => Promise.resolve(null);
 const json = (v: unknown): Blob => new Blob([typeof v === 'string' ? v : JSON.stringify(v)]);
 const base = { visible: true, locked: false, transform: { x: 10, y: 60, scale: 1, rotation: 0 }, pen: { color: '#112233', width: 0.4 }, process: 'draw' as const };
@@ -177,11 +179,11 @@ describe('Dokument', () => {
   const layer = (id: string): Layer => ({ ...base, id, name: id, type: 'path', paths: [] });
   it('macht rückgängig und wieder her, fasst Reglerzüge zusammen', async () => {
     await openDoc(newDoc('e', 'E'));
-    edit('Neu', (d) => ({ ...d, layers: [layer('a'), layer('b')] }));
+    edit(L('Neu'), (d) => ({ ...d, layers: [layer('a'), layer('b')] }));
     select(['a', 'weg']);
     expect(useEditor.getState().selection).toEqual(['a']);
-    for (let i = 1; i <= 5; i++) editLayer('a', 'Verschieben', (l) => ({ ...l, transform: { ...l.transform, x: i } }), 'x');
-    expect(useEditor.getState().past.map((p) => p.label)).toEqual(['Neu', 'Verschieben']);
+    for (let i = 1; i <= 5; i++) editLayer('a', L('Verschieben'), (l) => ({ ...l, transform: { ...l.transform, x: i } }), 'x');
+    expect(useEditor.getState().past.map((p) => p.label.de)).toEqual(['Neu', 'Verschieben']);
     undo();
     expect(useEditor.getState().doc.layers[0]!.transform.x).toBe(10);
     undo();
@@ -192,7 +194,7 @@ describe('Dokument', () => {
     redo();
     expect(useEditor.getState().doc.layers[0]!.transform.x).toBe(5);
     undo();
-    edit('Anders', (d) => ({ ...d, name: 'F' }));
+    edit(L('Anders'), (d) => ({ ...d, name: 'F' }));
     expect(useEditor.getState().future).toEqual([]);
     await flush();
     expect((await read('docs', 'e'))!.doc).toEqual(useEditor.getState().doc);
@@ -200,7 +202,7 @@ describe('Dokument', () => {
   });
   it('gesperrte Ebenen ändern sich nicht', async () => {
     await openDoc({ ...newDoc('l', 'L'), layers: [{ ...layer('a'), locked: true }] });
-    editLayer('a', 'x', (l) => ({ ...l, name: 'neu' }));
+    editLayer('a', L('x'), (l) => ({ ...l, name: 'neu' }));
     expect(useEditor.getState().doc.layers[0]!.name).toBe('a');
   });
 });

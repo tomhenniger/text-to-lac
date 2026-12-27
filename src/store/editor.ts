@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { newDoc } from '../engine/papers.ts';
-import type { Doc, Layer } from '../engine/types.ts';
+import type { Doc, Label, Layer } from '../engine/types.ts';
 import { newId } from './ids.ts';
 import { saveDoc } from './library.ts';
 
@@ -8,40 +8,56 @@ const STEPS = 100;
 const MERGE_MS = 1000;
 const SAVE_MS = 600;
 
+/** Ein Schritt im Verlauf: der Stand davor (`past`) oder danach (`future`), was geschah und wann. */
+export interface Step {
+  doc: Doc;
+  label: Label;
+  time: number;
+}
+
 interface Editor {
   doc: Doc;
   selection: string[];
-  past: { doc: Doc; label: string }[];
-  future: { doc: Doc; label: string }[];
+  past: Step[];
+  future: Step[];
   saving: 'saved' | 'pending' | 'failed';
+  /** Wann zuletzt gespeichert wurde, seit das Dokument offen ist. */
+  savedAt: number | null;
   /** Letzter Fehler beim Speichern, für die Statusleiste. */
   saveError: unknown;
 }
 
-export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), 'Ohne Titel'), selection: [], past: [], future: [], saving: 'saved', saveError: null }));
+export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), 'Ohne Titel'), selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null }));
 
 let lastMerge = { key: '', time: 0 };
+let held = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let writing: Promise<void> = Promise.resolve();
 
 const existing = (doc: Doc, selection: string[]): string[] => selection.filter((id) => doc.layers.some((l) => l.id === id));
 
+/** Solange eine Geste läuft (Regler, Ziehen auf dem Blatt), bleibt alles mit gleichem `merge` ein Schritt, auch nach einer Pause. */
+export function holdStep(active: boolean): void {
+  held = active;
+  lastMerge = { key: '', time: 0 };
+}
+
 /**
  * Einziger Weg, das Dokument zu ändern. `label` steht im Verlauf. Änderungen mit gleichem `merge` kurz
  * hintereinander (Regler ziehen, tippen) werden ein Schritt.
  */
-export function edit(label: string, change: (doc: Doc) => Doc, merge = ''): void {
+export function edit(label: Label, change: (doc: Doc) => Doc, merge = ''): void {
   const s = useEditor.getState();
   const doc = change(s.doc);
   if (doc === s.doc) return;
   const time = Date.now();
-  const joined = merge !== '' && merge === lastMerge.key && time - lastMerge.time < MERGE_MS && s.past.length > 0 && !s.future.length;
+  const joined = merge !== '' && merge === lastMerge.key && (held || time - lastMerge.time < MERGE_MS) && s.past.length > 0 && !s.future.length;
   lastMerge = { key: merge, time };
-  useEditor.setState({ doc, selection: existing(doc, s.selection), past: joined ? s.past : [...s.past, { doc: s.doc, label }].slice(-STEPS), future: [] });
+  useEditor.setState({ doc, selection: existing(doc, s.selection), past: joined ? s.past : [...s.past, { doc: s.doc, label, time }].slice(-STEPS), future: [] });
   schedule();
 }
 
-export const editLayer = (id: string, label: string, change: (layer: Layer) => Layer, merge = ''): void =>
+export const editLayer = (id: string, label: Label, change: (layer: Layer) => Layer, merge = ''): void =>
   edit(label, (d) => ({ ...d, layers: d.layers.map((l) => (l.id === id && !l.locked ? change(l) : l)) }), merge && `${id}/${merge}`);
 
 export function undo(): void {
@@ -49,7 +65,7 @@ export function undo(): void {
   const step = past[past.length - 1];
   if (!step) return;
   lastMerge = { key: '', time: 0 };
-  useEditor.setState({ doc: step.doc, past: past.slice(0, -1), future: [{ doc, label: step.label }, ...future], selection: existing(step.doc, selection) });
+  useEditor.setState({ doc: step.doc, past: past.slice(0, -1), future: [{ ...step, doc }, ...future], selection: existing(step.doc, selection) });
   schedule();
 }
 
@@ -58,8 +74,13 @@ export function redo(): void {
   const step = future[0];
   if (!step) return;
   lastMerge = { key: '', time: 0 };
-  useEditor.setState({ doc: step.doc, past: [...past, { doc, label: step.label }], future: future.slice(1), selection: existing(step.doc, selection) });
+  useEditor.setState({ doc: step.doc, past: [...past, { ...step, doc }], future: future.slice(1), selection: existing(step.doc, selection) });
   schedule();
+}
+
+/** Springt im Verlauf: -2 nimmt zwei Schritte zurück, 1 stellt einen wieder her. */
+export function travel(steps: number): void {
+  for (let i = 0; i < Math.abs(steps); i++) (steps < 0 ? undo : redo)();
 }
 
 export const select = (selection: string[]): void => useEditor.setState((s) => ({ selection: existing(s.doc, selection) }));
@@ -68,7 +89,7 @@ export const select = (selection: string[]): void => useEditor.setState((s) => (
 export async function openDoc(doc: Doc): Promise<void> {
   await flush();
   lastMerge = { key: '', time: 0 };
-  useEditor.setState({ doc, selection: [], past: [], future: [], saving: 'saved', saveError: null });
+  useEditor.setState({ doc, selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null });
 }
 
 function schedule(): void {
@@ -85,7 +106,7 @@ export function flush(): Promise<void> {
   // Nacheinander, damit ein langsamer alter Stand nie nach dem neuen ankommt.
   writing = writing.then(() => saveDoc(doc)).then(
     () => {
-      if (useEditor.getState().doc === doc) useEditor.setState({ saving: 'saved', saveError: null });
+      if (useEditor.getState().doc === doc) useEditor.setState({ saving: 'saved', savedAt: Date.now(), saveError: null });
     },
     (saveError: unknown) => useEditor.setState({ saving: 'failed', saveError }),
   );
