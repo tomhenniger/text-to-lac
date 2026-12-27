@@ -18,7 +18,7 @@ export default defineConfig({
     { name: 'chromium', use: devices['Desktop Chrome'] },
     { name: 'webkit', use: devices['Desktop Safari'] },
   ],
-  webServer: [
+  webServer: process.env.E2E_LIVE ? [] : [
     { command: `pnpm exec vite build && pnpm exec vite preview --port ${APP} --strictPort --host 127.0.0.1`, url: `http://127.0.0.1:${APP}/`, timeout: 60_000 },
     { command: `pnpm exec vite build -c tests/harness/vite.config.ts && pnpm exec vite preview -c tests/harness/vite.config.ts --port ${HARNESS} --strictPort --host 127.0.0.1`, url: `http://127.0.0.1:${HARNESS}/bausteine.html`, timeout: 60_000 },
   ],
