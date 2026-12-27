@@ -109,6 +109,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 - **Datei direkt nach dem Laden geöffnet:** Das letzte Projekt legte sich darüber. Jetzt bleibt die geöffnete Datei samt Auswahl stehen.
 - **Klick auf eine Ebene ging ins Leere,** wenn die Liste im selben Moment weiterrückte. Beim ersten Klick springt sie auch nicht mehr.
+- **Lupe beim Ziehen der Ecken:** Sie erschien ab der zweiten Ecke erst nach einem Klick. Jetzt ist sie bei jeder Ecke sofort da.
 
 ## Sonstiges
 
