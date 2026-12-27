@@ -46,6 +46,16 @@ test('eine SVG, an der das Lesen hängt, hält die Seite nicht an', async ({ pag
   expect(pause).toBeLessThan(2000);
 });
 
+test('ein Blatt mit zu vielen Strichen bringt den Tab nicht zum Absturz', async ({ page }) => {
+  await open(page, { mode: 'pro' });
+  await choose(page, project((p) => {
+    const [layer] = p.docs[0]!.layers;
+    p.docs[0]!.layers = Array.from({ length: 5 }, (_, i) => ({ ...layer, id: `l${i}`, name: `Lage ${i}`, width: 200, text: 'Wasser marsch '.repeat(3000) }));
+  }));
+  await page.getByRole('row', { name: /Lage 4/ }).click();
+  await expect(page.getByText(/zu viele Striche/).first()).toBeVisible({ timeout: 40_000 });
+});
+
 test('Bild mit gelogenem Typ und Namen mit Markup bleiben harmlos', async ({ page }) => {
   await open(page, { mode: 'pro' });
   const html = Buffer.from('<script>window.pwned=1</script>').toString('base64');
@@ -195,7 +205,7 @@ test.describe('ohne Ablage', () => {
 });
 
 test.describe('nach dem Ausrollen', () => {
-  test.use({ allow: [/404|Failed to load|preload|dynamically imported|Importing a module|module script/i] });
+  test.use({ allow: [/404|Failed to load|preload|dynamically imported|Importing a module|module script|due to access control checks/i] });
   test('eine alte Seite mit verschwundenen Dateien lädt sich einmal frisch', async ({ page }) => {
     let stale = 2;
     await page.route(`${APP}/app/`, async (route) => {
@@ -229,4 +239,77 @@ test.describe('nach dem Ausrollen', () => {
     await page.getByRole('link', { name: 'Zur Anwendung' }).click();
     await expect(page).toHaveURL(`${APP}/app/`);
   });
+});
+
+test('ein defekter Rest vom letzten Schließen hält den Start nicht auf', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('handschrift-rest:x', '{kaputt'));
+  await open(page);
+  await openFile(page, BRIEF, 'Brief an Oma');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('handschrift-offen'))).not.toBeNull();
+});
+
+test('direkt nach dem Tippen neu geladen: Der Text ist da, kein doppeltes Projekt', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Text schreiben/ }).click();
+  for (const text of ['Erster Stand', 'Zweiter Stand', 'Dritter Stand']) {
+    await page.getByLabel('Dein Text').fill(text);
+    // Kürzer als die Pause, nach der gespeichert wird.
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect(page.locator('.start-doc').or(page.getByLabel('Dein Text')).first()).toBeVisible();
+    await expect(page.getByLabel('Dein Text')).toHaveValue(text);
+  }
+  await page.waitForTimeout(800);
+  await page.goto(`${APP}/app/`);
+  await expect(page.locator('.start-doc')).toHaveCount(1);
+});
+
+test('Rückgängig und Wiederholen über alle Werkzeuge führt genau zurück und genau vor', async ({ page }) => {
+  test.slow();
+  await open(page, { mode: 'pro' });
+  const stored = async (): Promise<string> => {
+    await page.waitForTimeout(900);
+    return page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('handschrift'); r.onsuccess = () => ok(r.result); });
+      const docs = await new Promise<{ doc: { id: string } }[]>((ok) => { const r = db.transaction('docs').objectStore('docs').getAll(); r.onsuccess = () => ok(r.result as { doc: { id: string } }[]); });
+      db.close();
+      return JSON.stringify(docs.find((d) => d.doc.id === localStorage.getItem('handschrift-offen'))?.doc);
+    });
+  };
+  await openFile(page, BRIEF, 'Brief an Oma');
+  const start = await stored();
+  const box = (await page.locator('.ui-sheet').boundingBox())!;
+  const at = (x: number, y: number): [number, number] => [box.x + box.width * x, box.y + box.height * y];
+  const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 8 });
+    await page.mouse.up();
+  };
+  const tool = async (key: string, name: string): Promise<void> => {
+    await page.keyboard.press(key);
+    await expect(page.getByRole('application')).toHaveAttribute('data-tool', name);
+  };
+  const seen = [start];
+  const steps: [string, () => Promise<void>][] = [
+    ['Stift', async () => { await tool('b', 'pen'); await drag(at(0.2, 0.75), at(0.7, 0.85)); }],
+    ['Radierer', async () => { await tool('e', 'eraser'); await drag(at(0.45, 0.7), at(0.45, 0.95)); }],
+    ['Bézier', async () => { await tool('p', 'bezier'); await page.mouse.click(...at(0.2, 0.9)); await page.mouse.click(...at(0.4, 0.8)); await page.mouse.click(...at(0.6, 0.9)); await page.keyboard.press('Enter'); }],
+    ['Text', async () => { await tool('t', 'text'); await page.mouse.click(...at(0.2, 0.6)); await expect(page.getByRole('textbox', { name: /^Text in/ })).toBeFocused(); await page.keyboard.type('Hallo'); await page.keyboard.press('Escape'); }],
+    ['Auswahl schieben', async () => { await page.keyboard.press('v'); await expect(page.getByRole('radio', { name: 'Auswahl', exact: true })).toHaveAttribute('aria-checked', 'true'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ArrowRight'); }],
+    ['Doppeln', async () => { await page.keyboard.press('ControlOrMeta+j'); }],
+    ['Löschen', async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Delete'); }],
+  ];
+  for (const [name, run] of steps) {
+    await run();
+    const now = await stored();
+    expect(now, name).not.toBe(seen.at(-1));
+    seen.push(now);
+  }
+  const undo = page.getByRole('button', { name: /^(Rückgängig|Widerrufen)/ });
+  const redo = page.getByRole('button', { name: /^(Wiederholen|Wiederherstellen)/ });
+  while (await undo.isEnabled()) await undo.click();
+  expect(await stored()).toBe(start);
+  while (await redo.isEnabled()) await redo.click();
+  expect(await stored()).toBe(seen.at(-1));
 });

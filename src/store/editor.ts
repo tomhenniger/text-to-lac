@@ -159,11 +159,51 @@ async function persist(): Promise<void> {
     base = await saveDoc(doc, base);
   } catch (e) {
     if (!(e instanceof ChangedElsewhere)) throw e;
-    kept = { ...doc, id: newId(), name: `${doc.name} (2)` };
+    kept = copyOf(doc);
     base = await saveDoc(kept, null);
     branch(doc, kept);
   }
+  if (left) {
+    // Die Seite kam aus dem Zwischenspeicher zurück.
+    left = false;
+    localStorage.removeItem(rest);
+  }
   if (useEditor.getState().doc === kept) useEditor.setState({ saving: 'saved', savedAt: Date.now(), saveError: null });
+}
+
+const copyOf = (doc: Doc): Doc => ({ ...doc, id: newId(), name: `${doc.name} (2)` });
+
+const REST = 'handschrift-rest:';
+const rest = REST + newId();
+let left = false;
+/**
+ * Die Seite geht zu, und IndexedDB wird nicht mehr fertig (in Chromium und WebKit nachgemessen). `localStorage` schreibt sofort;
+ * `bringBack` trägt den Rest beim nächsten Start ein. Sehr große Blätter passen nicht hinein, dort bleibt der Stand von eben.
+ */
+export function leave(): void {
+  const { doc, saving } = useEditor.getState();
+  if (saving === 'saved') return;
+  try {
+    localStorage.setItem(rest, JSON.stringify({ doc, base }));
+    left = true;
+  } catch {
+    // Voll oder gesperrt
+  }
+}
+export async function bringBack(): Promise<void> {
+  for (const key of Object.keys(localStorage).filter((k) => k.startsWith(REST))) {
+    try {
+      const { doc, base: from } = JSON.parse(localStorage.getItem(key)!) as { doc: Doc; base: string | null };
+      if (JSON.stringify(await loadDoc(doc.id)) !== JSON.stringify(doc))
+        await saveDoc(doc, from).catch((e: unknown) => {
+          if (e instanceof ChangedElsewhere) return saveDoc(copyOf(doc), null);
+          throw e;
+        });
+      localStorage.removeItem(key);
+    } catch {
+      // Defekt oder Speicher voll: Der Start geht trotzdem weiter, der Rest bleibt für das nächste Mal liegen.
+    }
+  }
 }
 
 /** Führt die Arbeit unter eigener Kennung weiter, auch im Verlauf; sonst zielte Rückgängig wieder auf das fremde Projekt. */

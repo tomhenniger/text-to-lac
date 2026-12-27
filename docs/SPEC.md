@@ -373,12 +373,16 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 3. **Eingaben prüfen**: jede importierte Datei gegen ein Schema, mit Grenzen für Größe, Tiefe, Anzahl und
    Zahlenbereich; endliche Zahlen; Bilder höchstens 50 Megapixel; STL-Dreieckszahl gegen Dateilänge. SVG nur
    lesen, nie in die Seite einhängen, nur erlaubte Elemente. Kein `innerHTML`, kein `eval`.
-4. **Hänger**: schwere Arbeit im Worker mit Zeitgrenze und Abbruch.
+4. **Hänger**: schwere Arbeit im Worker mit Zeitgrenze und Abbruch, auch das Lesen fremder Dateien. Ein Blatt mit mehr als
+   3 Millionen Punkten wird nicht gezeichnet, sondern gemeldet.
 5. **Lieferkette**: exakte Versionen, Lockfile, keine Installationsskripte, Actions auf Commit-SHA gepinnt,
    minimale Rechte, Dependabot, CodeQL, `pnpm audit` in der CI, `SECURITY.md`, `THIRD_PARTY.md`.
 6. **Daten**: IndexedDB statt localStorage, `navigator.storage.persist()`, Gesamtsicherung als Datei.
    Ausnahme: Bedienungseinstellungen (Thema, Sprache, Modus, Lineale, Bereiche) liegen in `localStorage` unter
    `handschrift-bedienung`, weil sie vor dem ersten Bild gelesen werden müssen. Darin steht nichts vom Inhalt.
+   Zweite Ausnahme: Was beim Schließen der Seite noch nicht gespeichert war, liegt bis zum nächsten Start unter
+   `handschrift-rest:…`, weil IndexedDB dann nicht mehr fertig wird. Unter `handschrift-offen` steht die Kennung des offenen
+   Projekts; steht sie beim Start noch da, ist die Seite abgestürzt, und das Projekt öffnet sich nicht von selbst.
    v1-Daten (`hw_fonts`, Studio-Autospeicher) werden beim ersten Start übernommen und nicht gelöscht;
    alte `.handschrift` und `.handschrift.json` bleiben importierbar.
 

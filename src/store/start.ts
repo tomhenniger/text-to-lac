@@ -1,6 +1,6 @@
 import type { Doc, HandFont } from '../engine/types.ts';
 import { getMeta, ids, setMeta } from './db.ts';
-import { catchUp, flush, openDoc, useEditor } from './editor.ts';
+import { bringBack, catchUp, flush, leave, openDoc, useEditor } from './editor.ts';
 import { loadFont } from './fonts.ts';
 import { loadDoc, refresh, store, useLibrary } from './library.ts';
 import { loadPrinters } from './printers.ts';
@@ -100,12 +100,14 @@ let started: Promise<Started> | null = null;
 /** Einmal beim Laden der App aufrufen: übernimmt v1, öffnet das letzte Projekt und speichert beim Verlassen. */
 export function start(): Promise<Started> {
   started ??= (async () => {
-    addEventListener('pagehide', () => void flush());
+    addEventListener('pagehide', leave);
+    addEventListener('pageshow', (e) => e.persisted && void flush());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void flush();
       else void Promise.all([catchUp(), refresh()]).catch(() => undefined);
     });
     const taken = await takeOverV1(localStorage);
+    await bringBack();
     await Promise.all([refresh(), loadPrinters()]);
     const last = useLibrary.getState().docs[0];
     const skipped = last && (await crashedWith(last.id)) ? last.name : null;
