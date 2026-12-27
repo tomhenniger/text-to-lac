@@ -63,6 +63,7 @@ interface Port {
   /** Erster verlässlicher Punkt außerhalb der Kreuzung und Richtung von ihr weg. */
   p: Point;
   dir: Point;
+  width: number;
 }
 
 interface Edge extends GraphEdge {
@@ -234,31 +235,35 @@ function mergeHubs(nodes: GraphNode[], edges: Edge[], pen: number): { of: (n: nu
   };
   const bridges = new Set<number>();
   const at = incidence(nodes, edges);
+  const members = nodes.map((_, i) => [i]);
+  const portsOf = (hub: number): Port[] =>
+    members[hub]!.flatMap((n) => at[n]!)
+      .filter((p) => !bridges.has(p.k))
+      .map(({ k, side }) => makePort(k, side, trimEnds(nodes, edges[k]!, pen, () => 0), Math.max(edges[k]!.width, pen * 0.6)));
   const order = edges.map((_, i) => i).sort((a, b) => edges[a]!.length - edges[b]!.length);
   for (const i of order) {
     const e = edges[i]!;
     if (nodes[e.a]!.end || nodes[e.b]!.end || e.a === e.b || e.length > pen * 5) continue;
-    if (of(e.a) === of(e.b)) {
+    const [a, b] = [of(e.a), of(e.b)];
+    if (a === b) {
       if (e.length < pen * 1.2) bridges.add(i);
       continue;
     }
-    if (e.length < pen * 1.1 || crossesOver(nodes, edges, at, i, pen)) {
-      parent[of(e.a)] = of(e.b);
-      bridges.add(i);
-    }
+    bridges.add(i);
+    if (e.length < pen * 1.1 || crossesOver(portsOf(a), portsOf(b))) {
+      parent[a] = b;
+      members[b]!.push(...members[a]!);
+    } else bridges.delete(i);
   }
   return { of, bridges };
 }
 
-function crossesOver(nodes: GraphNode[], edges: Edge[], at: { k: number; side: 0 | 1 }[][], i: number, pen: number): boolean {
-  const e = edges[i]!;
-  const portsAt = (n: number): Port[] =>
-    at[n]!.filter((p) => p.k !== i).map(({ k, side }) => makePort(k, side, trimEnds(nodes, edges[k]!, pen, () => 0), Math.max(edges[k]!.width, pen * 0.6)));
-  const A = portsAt(e.a);
-  const B = portsAt(e.b);
-  if (A.length !== 2 || B.length !== 2) return false;
-  const straight = Math.min(Math.max(turnCost(A[0]!, B[0]!), turnCost(A[1]!, B[1]!)), Math.max(turnCost(A[0]!, B[1]!), turnCost(A[1]!, B[0]!)));
-  return straight < 24;
+/** Laufen alle Striche geradeaus über den Steg hinweg weiter, ist er nur die verzerrte Mitte einer spitzen Kreuzung. */
+function crossesOver(a: Port[], b: Port[]): boolean {
+  if (a.length < 2 || b.length < 2 || (a.length + b.length) % 2 || a.length + b.length > 8) return false;
+  const pairs = matchPorts([...a, ...b]);
+  const across = pairs.filter(([p, q]) => a.includes(p) !== a.includes(q)).length;
+  return pairs.length * 2 === a.length + b.length && across > 1 && pairs.every(([p, q]) => turnCost(p, q) < 24);
 }
 
 /** Schneidet die verzerrte Zone an Kreuzungen ab und gibt gleichmäßig verteilte Punkte zurück. */
@@ -293,7 +298,7 @@ function makePort(edge: number, side: 0 | 1, pts: Stroke, width: number): Port {
     const weight = 1 / (1 + l / width);
     sum = [sum[0] + v[0] * weight, sum[1] + v[1] * weight];
   }
-  return { edge, side, p, dir: unit(sum) };
+  return { edge, side, p, dir: unit(sum), width };
 }
 
 /** Wie stark ein Strich abknicken müsste, um von a nach b zu laufen, in Grad. */
@@ -302,7 +307,9 @@ function turnCost(a: Port, b: Port): number {
   const chord = sub(b.p, a.p);
   const direct = angle(back, b.dir);
   if (Math.hypot(chord[0], chord[1]) < 1) return direct;
-  return Math.max(direct, (angle(back, chord) + angle(chord, b.dir)) * 0.85);
+  // Ein seitlicher Versatz weit unter der Strichbreite ist Messfehler, kein Knick.
+  const lateral = Math.min(1, Math.abs(back[0] * chord[1] - back[1] * chord[0]) / (Math.min(a.width, b.width) * 0.8));
+  return Math.max(direct, (angle(back, chord) + angle(chord, b.dir)) * 0.85 * lateral);
 }
 
 function matchPorts(list: Port[]): [Port, Port][] {

@@ -113,3 +113,15 @@ export function loadLegacy(...files: string[]): LegacyWindow {
   for (const f of files) vm.runInContext(readFileSync(resolve(root, 'app', f), 'utf8'), context, { filename: f });
   return window as unknown as LegacyWindow;
 }
+
+/** „Strichzeichnung (Mittellinie)“ aus v1 `bild.html` mit den Vorgaben der Oberfläche; Ergebnis in mm. */
+export function legacyLineart(img: Rgba, W: number, H: number): Strokes {
+  const html = readFileSync(resolve(root, 'app/bild.html'), 'utf8');
+  const from = html.indexOf('function lum(xMM');
+  const to = html.indexOf('/* ============================== Berechnung');
+  const values: Record<string, { value: string; checked?: boolean }> = { inpContrast: { value: '1' }, inpBright: { value: '0' }, inpInvert: { value: '', checked: false }, inpLRes: { value: '3' }, inpLAuto: { value: '', checked: true }, inpLMin: { value: '1' } };
+  const S = { gray: Float32Array.from({ length: img.w * img.h }, (_, i) => 0.2126 * img.data[i * 4]! + 0.7152 * img.data[i * 4 + 1]! + 0.0722 * img.data[i * 4 + 2]!), gw: img.w, gh: img.h };
+  const context = vm.createContext({ $: (id: string) => values[id], S, activeMask: null, W, H, out: null });
+  vm.runInContext(`${html.slice(from, to)}\nout = styleLineart(W, H);`, context);
+  return context.out as Strokes;
+}

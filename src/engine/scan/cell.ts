@@ -197,7 +197,7 @@ export function removeGuides(ch: Channels, guides: readonly Guide[], origin: Poi
 }
 
 /** Gleitendes Maximum über ein Quadrat der Kantenlänge 2r+1. */
-function dilate(f: Field, r: number): Float32Array {
+export function dilate(f: Field, r: number): Float32Array {
   const { w, h, data } = f;
   const pass = (src: Float32Array, n: number, lines: number, step: number, lineStep: number): Float32Array => {
     const out = new Float32Array(src.length);

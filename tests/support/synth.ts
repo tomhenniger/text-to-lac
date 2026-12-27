@@ -18,6 +18,8 @@ export interface Camera {
   /** Helligkeit in den Ecken relativ zur hellsten Stelle. */
   light: [tl: number, tr: number, br: number, bl: number];
   paper: Rgb;
+  /** Farbe des Tischs um das Blatt; ohne Angabe setzt sich das Papier fort. */
+  table?: Rgb;
 }
 
 export const SCANNER: Camera = { pxPerMm: 11.81, rotation: 0.4, tiltX: 0, tiltY: 0, bend: 0, blurPx: 0.5, noise: 2, light: [1, 1, 1, 1], paper: [250, 250, 248] };
@@ -151,6 +153,8 @@ export function photograph(art: PageArt, ink: { strokes: Stroke[]; ink: Ink }[],
       if (c) for (let k = 0; k < 3; k++) channels[k]!.data[i]! *= 1 - c * (1 - l.rgb[k]! / 255);
     }
   const out = blankRgba(w, h);
+  const inside = field(w, h, cam.table ? 0 : 1);
+  if (cam.table) fillPolygons(inside, [[...bendLine([0, 0], [art.w, 0]), ...bendLine([art.w, 0], [art.w, art.h]), ...bendLine([art.w, art.h], [0, art.h]), ...bendLine([0, art.h], [0, 0])]]);
   const noise = gaussianNoise(rngAt(seed, 77));
   const [tl, tr, br, bl] = cam.light;
   for (const c of channels) blur(c, cam.blurPx);
@@ -161,7 +165,7 @@ export function photograph(art: PageArt, ink: { strokes: Stroke[]; ink: Ink }[],
       const light = (tl * (1 - u) + tr * u) * (1 - v) + (bl * (1 - u) + br * u) * v;
       const common = noise() * cam.noise;
       const i = y * w + x;
-      for (let k = 0; k < 3; k++) out.data[i * 4 + k] = cam.paper[k]! * light * channels[k]!.data[i]! + common + noise() * cam.noise * 0.5;
+      for (let k = 0; k < 3; k++) out.data[i * 4 + k] = (cam.paper[k]! * channels[k]!.data[i]! * inside.data[i]! + (cam.table?.[k] ?? 0) * (1 - inside.data[i]!)) * light + common + noise() * cam.noise * 0.5;
     }
   return out;
 }
