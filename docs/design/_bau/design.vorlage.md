@@ -17,7 +17,8 @@ kantig. Farbe gibt es an zwei Stellen: Tinte auf dem Papier und Grün an dem, wa
 
 ## Tokens
 
-Fertiger Block für `src/ui/theme.css`. Das Thema steht als `data-theme="hell"` oder `"dunkel"` an `<html>`.
+Fertiger Block für `src/ui/theme.css`. Das Thema steht als `data-theme="hell"` oder `"dunkel"` an `<html>`. Ein kurzes Skript im `<head>` setzt
+es vor dem ersten Zeichnen: gespeicherte Wahl, sonst `prefers-color-scheme`. Die Tokens selbst fragen das System nicht ab.
 
 ```css
 {{THEME}}
@@ -75,8 +76,10 @@ gilt auch für Schriftauswahl, Vorschaubilder und die Wortmarke (HersheyScript1)
 | Kopf, einfacher Modus | {{m.kopf-einfach}} | |
 | Einstellspalte, einfacher Modus | {{m.spalte-einfach}} | Text schreiben; Nachzeichnen 336, Ausgeben 368 |
 
-**Bedienhöhen.** Pro 26, Einfach 36 und 44. Bei `pointer: coarse` ist jedes Ziel mindestens 44 × 44: sichtbar oder
-durch eine größere Trefferfläche. Am iPad ist die Werkzeugleiste deshalb 52 breit mit Knöpfen von 40.
+**Bedienhöhen.** Pro 26, Einfach 36 und 44. Bei `pointer: coarse` ist jedes Ziel mindestens 44 × 44; nur Griffe auf dem
+Blatt bleiben 8 × 8 und bekommen 44 als unsichtbare Trefferfläche. Im Pro-Modus heißt das am iPad: Menüleiste 52, Optionsleiste 48,
+Werkzeugleiste 52 mit Knöpfen von 44, Ebenenzeile 44, Statusleiste 44. Stifte und Verlauf sind dort bis auf ihre Reiter
+zugeklappt, Eigenschaften scrollen in sich.
 
 **Breiten.** Ab 1240 alles wie gezeichnet. 768 bis 1239: Dokumentname und Ausrichten-Ziel entfallen, Eigenschaften
 scrollen in sich, unter 1000 klappen die Bereiche zu einer Symbolspalte (44) zusammen, die über das Blatt aufgeht.

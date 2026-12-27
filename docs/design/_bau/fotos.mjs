@@ -4,6 +4,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || os
 const D = [1440, 900], P = [1180, 820];
 export const LISTE = [
   ['pro-dunkel', 'pro', 'dunkel', D], ['pro-hell', 'pro', 'hell', D], ['pro-dunkel-suche', 'pro', 'dunkel+suche', D], ['pro-hell-menue', 'pro', 'hell+menue+verlauf', D], ['pro-ipad', 'pro', 'dunkel', P],
+  ['touch-start', 'einfach-start', 'hell', P, { nur: 1 }], ['touch-text', 'einfach-text', 'hell', P, { nur: 1 }], ['touch-ergebnis', 'nachzeichnen-ergebnis', 'dunkel', P, { nur: 1 }], ['touch-export', 'export', 'dunkel', P, { nur: 1 }],
   ['einfach-start', 'einfach-start', 'hell', D], ['einfach-start-dunkel', 'einfach-start', 'dunkel', D],
   ['einfach-text', 'einfach-text', 'hell', D], ['einfach-text-dunkel', 'einfach-text', 'dunkel', D],
   ['erfassen-wahl', 'erfassen-wahl', 'hell', D], ['erfassen-ipad', 'erfassen-ipad', 'hell', P], ['erfassen-ipad-dunkel', 'erfassen-ipad', 'dunkel', P],
@@ -21,6 +22,7 @@ for (const [name, datei, hash, [w, h], o = {}] of LISTE) {
   const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: o.ruhig ? 'reduce' : 'no-preference', hasTouch: w < 1200 }), p = await c.newPage();
   const m = []; p.on('console', e => e.type() === 'error' && m.push('Konsole: ' + e.text())); p.on('pageerror', e => m.push('Fehler: ' + e.message)); p.on('request', r => /^https?:/.test(r.url()) && m.push('Netz: ' + r.url()));
   await p.goto(url.href + '#' + hash); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(o.ruhig ? 600 : 250);
+  if (w < 1200) m.push(...await p.evaluate(() => [...document.querySelectorAll('button,a[href],input,select,.f,.r,[role=slider]')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.f>*')).map(e => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width && (q.width < 43.5 || q.height < 43.5)).map(([e, q]) => `Ziel ${Math.round(q.width)}×${Math.round(q.height)}: ${e.className || e.tagName} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)}`)));
   m.push(...await p.evaluate(({ ganz }) => {
     const r = [], de = document.documentElement, name = e => e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') + ' „' + (e.textContent || '').trim().slice(0, 32) + '“';
     if (!document.fonts.check('13px "Source Sans 3"')) r.push('Schrift nicht geladen');
@@ -41,7 +43,7 @@ for (const [name, datei, hash, [w, h], o = {}] of LISTE) {
   }, o));
   const ziel = fileURLToPath(new URL(`../bilder/${name}.png`, import.meta.url)), tmp = `/tmp/hsw/${name}.png`;
   await p.screenshot({ path: tmp, fullPage: !!o.ganz }); await c.close();
-  if (!roh) execFileSync('magick', [tmp, '-resize', '100%', '-strip', '-dither', 'None', '-colors', '256', '-define', 'png:compression-level=9', 'PNG8:' + ziel]);
+  if (!roh && !o.nur) execFileSync('magick', [tmp, '-resize', '100%', '-strip', '-dither', 'None', '-colors', '256', '-define', 'png:compression-level=9', 'PNG8:' + ziel]);
   console.log(m.length ? '✗' : '✓', name, ...m.slice(0, 14).map(x => '\n    ' + x)); schlecht += m.length;
 }
 await b.close(); process.exitCode = schlecht ? 1 : 0;

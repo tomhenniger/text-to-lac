@@ -115,6 +115,8 @@ kbd{font:inherit;font-size:var(--text-xs);color:var(--color-leise);font-variant-
 .blatt{background:var(--color-papier);box-shadow:var(--shadow-blatt)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
+@media (pointer:coarse){.k,.f,.r,.sch,.menue>button,.u>button{min-height:44px}.k.nur,.mb .m>button,.u>button{min-width:44px}.u{padding:0!important}.s>.bahn{height:44px;margin:-8px 0}}
+
 
 body{font-size:var(--text-base);line-height:var(--lh-base);display:flex;flex-direction:column;min-height:100%}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 288px;column-gap:72px;grid-template-rows:auto 1fr;width:min(1240px,100% - 96px);margin:0 auto;padding-top:56px}

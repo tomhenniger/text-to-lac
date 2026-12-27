@@ -5,8 +5,8 @@ import { zahl, zeit } from '../striche.mjs';
 const L = 18, f = E.haus.h;
 export const WERKZEUGE = [['auswahl', 'Auswahl', 'V'], 0, ['text', 'Text', 'T'], ['stift', 'Stift', 'B'], ['bezier', 'Bézier', 'P'], ['knoten', 'Knoten', 'A'], ['radierer', 'Radierer', 'E'], 0, ['nachzeichnen', 'Nachzeichnen', 'N'], ['formen', 'Formen', 'U'], 0, ['hand', 'Hand', 'H'], ['zoom', 'Zoom', 'Z']];
 
-const flaeche = (prozent, B, HO, kl) => {
-const Z = prozent / 100 * 96 / 25.4, W = B - 44 - 288 - 2, HH = HO - 36 - 40 - 26 - 3;
+const flaeche = (prozent, B, HO, kl, [wz, oben, unten] = [44, 76, 26]) => {
+const Z = prozent / 100 * 96 / 25.4, W = B - wz - 288 - 2, HH = HO - oben - unten - 3;
 const bx = Math.round((W - L - blatt.w * Z) / 2), by = Math.round((HH - L - blatt.h * Z) / 2) + 4, px = mm => +(mm * Z).toFixed(1);
 const lineal = (n, senk) => { // Millimeter-Lineal, Null am Blattrand
   const o = senk ? by : bx, len = senk ? HH - L : W - L, a = []; let t = '';
@@ -60,7 +60,7 @@ body>*{background:var(--color-flaeche)}
 .mb .re{margin-left:auto;display:flex;gap:8px;align-items:center}
 .mb .such{width:176px;color:var(--color-leise);height:26px}
 .op{grid-area:opt;display:flex;align-items:center;gap:12px;padding:0 12px 0 0}
-.op>.wz{display:flex;align-items:center;justify-content:center;width:44px;height:100%;border-right:1px solid var(--color-linie)}
+.op>.wz{display:flex;align-items:center;justify-content:center;width:var(--mass-werkzeugleiste);height:100%;border-right:1px solid var(--color-linie)}
 .op>.tr{width:1px;height:20px;background:var(--color-linie)}
 .op .g{display:flex;gap:2px;align-items:center}
 .op .f{width:92px}
@@ -121,8 +121,11 @@ body>*{background:var(--color-flaeche)}
 .suche .erg button .leise{margin-left:auto}.suche .erg button kbd{min-width:44px;text-align:right}.suche .erg button.ist-schwebe{background:var(--color-akzent);color:var(--color-auf-akzent)}.suche .erg button.ist-schwebe *{color:inherit}
 .suche mark{background:none;color:inherit;font-weight:700}
 .suche .un{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--color-linie);font-size:var(--text-xs);color:var(--color-leise)}
-@media (max-width:1240px){.ansicht.weit,.z85{display:none}.ansicht.schmal{display:block}.eig{max-height:276px;overflow-y:auto;scrollbar-width:thin}.z62{display:inline!important}.dok,.op .weit{display:none}.mb .such{width:150px}}
-@media (pointer:coarse){.wl>button{width:40px;height:40px}}`,
+@media (max-width:1240px){.ansicht.weit,.z85{display:none}.ansicht.schmal{display:block}.eig{overflow-y:auto;scrollbar-width:thin}.be>section:first-child{flex:0 1 304px}.z62{display:inline!important}.dok,.op .weit{display:none}.mb .such{width:150px}}
+@media (pointer:coarse){:root{--mass-menueleiste:52px;--mass-optionsleiste:48px;--mass-werkzeugleiste:52px;--mass-statusleiste:44px}
+.wl{padding:4px 0}.wl>button{width:44px;height:44px}.wl>hr{margin:3px 0}.mb .m>button,.mb .such,.sl>button{height:44px}.mb .menue{top:48px}.op{gap:8px}.op .g{gap:0}
+.reiter,.reiter>button.tab,.fuss{height:44px}.zwei{grid-template-columns:1fr 1fr 44px}.ebene{height:44px;gap:6px;padding:0}.ebene>button{width:44px;height:44px}.ebenen{padding:0}.eb{flex:none}.stifte li,.verlauf li{height:44px}
+.be>section:first-child{flex:1 1 0}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .stifte{display:none}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .reiter>button.tab[data-tab]{color:var(--color-leise);font-weight:500}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .reiter>button.tab[data-tab]::after{content:none}}`,
   inhalt: `
 <header class="mb"><span class="marke">${marke(19, 1.9)}</span>
 <nav style="display:flex" aria-label="Menü">${Object.keys(M).map(n => `<div class="m"><button aria-haspopup="menu" aria-expanded="false">${n}</button>${menue(n)}</div>`).join('')}</nav>
@@ -143,7 +146,7 @@ body>*{background:var(--color-flaeche)}
 <div class="aktiv-stift" title="Aktiver Stift: Schwarz, 0,4 mm"><i></i><span class="zahl leise" style="font-size:11px;line-height:12px">0,4</span></div></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(E).map(([k, e]) => `<g id="e-${k}" class="t" stroke="${pf(e.stift)}"><path d="${pfad(e.st)}"/></g>`).join('')}</defs></svg><main class="ti" data-darf aria-label="Zeichenfläche">
-${flaeche(85, 1440, 900, 'weit')}${flaeche(62, 1180, 820, 'schmal')}</main>
+${flaeche(85, 1440, 900, 'weit')}${flaeche(62, 1180, 820, 'schmal', [52, 100, 44])}</main>
 
 <aside class="be" aria-label="Bereiche">
 <section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Eigenschaften</button><span style="margin-left:auto">${nurSym('mehr', 'Mehr')}</span></div>
@@ -174,7 +177,7 @@ var w=document.documentElement,hat=function(z){return(' '+w.dataset.zustand+' ')
 document.getElementById('suchknopf').onclick=function(){setz('suche',true)};
 q('.suche')[0].onclick=function(e){if(e.target===this)setz('suche',false)};
 addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();setz('suche',!hat('suche'))}if(e.key==='Escape'){setz('suche',false);auf(null)}});
-q('[data-tab]').forEach(function(b){b.onclick=function(){setz('verlauf',b.dataset.tab==='verlauf');tabs()}});
+q('[data-tab]').forEach(function(b){b.onclick=function(){var n=b.dataset.tab,o=hat(n);setz('stifte',n==='stifte'&&!o);setz('verlauf',n==='verlauf'&&!(o&&matchMedia('(pointer:coarse)').matches));tabs()}});
 function tabs(){q('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',(b.dataset.tab==='verlauf')===hat('verlauf'))})}tabs();
 q('.wl>button').forEach(function(b){b.onclick=function(){q('.wl>button').forEach(function(x){x.setAttribute('aria-pressed',x===b)})}});
 if(hat('menue'))auf(ms[2]);if(hat('menue')){var b=q('.offen-Ebene>button')[10];b.classList.add('ist-schwebe')}
