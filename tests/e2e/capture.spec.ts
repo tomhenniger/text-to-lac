@@ -163,6 +163,7 @@ test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, si
   expect(JSON.stringify(data)).toContain('Alltagsschrift');
   await page.getByRole('button', { name: 'Damit schreiben' }).click();
   await expect(page).toHaveURL(/ansicht=text/);
+  await expect(page.locator('.ui-screen[data-state="in"] textarea').first()).toBeVisible();
 
   // In der Verwaltung: löschen und zurückholen.
   await open(page, '?ansicht=erfassen&schritt=schriften');
