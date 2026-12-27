@@ -95,6 +95,16 @@ describe('Paarabstände', () => {
   });
 });
 
+describe('Schriftgröße vom Prüfblatt', () => {
+  it('geht durch die Datei und bleibt freiwillig', () => {
+    expect(check(handFont, { ...font('a'), size: 3.4 }).size).toBe(3.4);
+    expect('size' in check(handFont, font('a'))).toBe(false);
+  });
+  it.each([0, 60, NaN, '3'])('weist %j ab', (size) => {
+    expect(() => check(handFont, { ...font('a'), size })).toThrow();
+  });
+});
+
 describe('böse Dateien', () => {
   const good = font('x');
   it.each<[string, unknown]>([

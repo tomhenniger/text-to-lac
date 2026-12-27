@@ -8,6 +8,7 @@ import { isSupplement } from '../font/supplement.ts';
 import { bbox, clamp, simplify, strokeLength } from '../geometry.ts';
 import type { Glyph, HandFont, Label, Point, Stroke } from '../types.ts';
 import { fitShape, offBetween, type Sample } from './fit.ts';
+import { type RealWord, realWords } from './guess.ts';
 import type { ProofPlan } from './sheet.ts';
 
 /**
@@ -44,12 +45,6 @@ export interface ProofGlyph {
   difference: number;
   sure: boolean;
 }
-/** Ein geschriebenes Wort für das Ratespiel: mm, Grundlinie bei y = 0, y nach unten. */
-export interface ProofWord {
-  text: string;
-  size: number;
-  strokes: Stroke[];
-}
 /** Reine Daten: So gespeichert bleiben frühere Auswertungen vergleichbar. */
 export interface ProofReview {
   stamp: number;
@@ -61,7 +56,8 @@ export interface ProofReview {
   letters: number;
   changes: ProofChange[];
   glyphs: ProofGlyph[];
-  words: ProofWord[];
+  /** Für das Ratespiel. */
+  words: RealWord[];
 }
 
 const DEG = 180 / Math.PI;
@@ -332,26 +328,8 @@ export function reviewLines(plan: ProofPlan, face: FontFace, written: readonly (
   }
   review.glyphs.sort((a, b) => Number(b.sure) - Number(a.sure) || b.difference - a.difference);
 
-  result.words.forEach((w) => {
-    const bare = w.letters.filter((l) => /\p{L}/u.test(l.char));
-    if (bare.length < 3 || w.line < 0 || !bare.every((l) => l.confidence >= USABLE)) return;
-    const { y, slope } = result.lines[w.line]!;
-    const strokes = strokesOf(joinPieces(bare), input).map((s) => s.map(([px, py]): Point => [px, py - y - slope * px]));
-    const b = bbox(strokes);
-    if (b) review.words.push({ text: bare.map((l) => l.char).join(''), size: size * shape.tall, strokes: strokes.map((s) => simplify(s.map(([px, py]): Point => [px - b.minX, py]), 0.02)) });
-  });
+  review.words = realWords(result, input, size * shape.tall);
   return { ...review, letters: read.length };
-}
-
-/** Aneinanderstoßende Stücke desselben Strichs werden wieder einer. */
-function joinPieces(letters: readonly AlignedLetter[]): AlignedLetter['pieces'] {
-  const out: AlignedLetter['pieces'] = [];
-  for (const p of letters.flatMap((l) => l.pieces).sort((a, b) => a.stroke - b.stroke || a.from - b.from)) {
-    const last = out.at(-1);
-    if (last && last.stroke === p.stroke && Math.abs(last.to - p.from) < 1e-6) last.to = p.to;
-    else out.push({ ...p });
-  }
-  return out;
 }
 
 function describe(kind: ChangeKind, from: number, to: number): Label {

@@ -13,6 +13,9 @@ import { ExportBlockedError } from '../engine/output/guard.ts';
 import { thumbnail, toPng } from '../engine/output/picture.ts';
 import { drawLayer, planRoute } from '../engine/plot/document.ts';
 import { plateImage, readLooseSheet, readPlate, sheetFromCorners, turnSheet } from '../engine/plate/index.ts';
+import { reviewLines } from '../engine/proof/review.ts';
+import { scanProof } from '../engine/proof/scan.ts';
+import { createProofSheet } from '../engine/proof/sheet.ts';
 import { scanPage } from '../engine/scan/index.ts';
 import { scanSamplePage } from '../engine/scan/sample.ts';
 import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
@@ -52,6 +55,13 @@ async function needImage(id: string): Promise<Rgba> {
   if (!img) throw new EngineError('image-missing', { de: 'Das Bild ist nicht mehr da.', en: 'The image is no longer available.' });
   return img;
 }
+
+async function needFont(id: string): Promise<FontFace> {
+  const face = await loadFont(id);
+  if (!face) throw new EngineError('font-missing', { de: 'Diese Schrift gibt es nicht mehr.', en: 'This font no longer exists.' });
+  return face;
+}
+const startFonts = async (ids: readonly string[]): Promise<FontFace[]> => (await Promise.all(ids.map((id) => loadFont(id)))).filter((f) => f !== null);
 
 const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
   inputs.get(id, async (): Promise<GeneratorInput | undefined> => {
@@ -100,8 +110,7 @@ const handlers: Handlers = {
   sampleTemplate: (request) => createSamplePdf(request),
   scanSample: async ({ file }, onProgress) => scanSamplePage(await decodeImage(await file.arrayBuffer()), { onProgress }),
   async align({ fonts, edits, ...input }, progress) {
-    const start = (await Promise.all(fonts.map((id) => loadFont(id)))).filter((f) => f !== null);
-    aligner = new Aligner({ ...input, start });
+    aligner = new Aligner({ ...input, start: await startFonts(fonts) });
     for (const p of aligner.run()) progress(p.done);
     for (const e of edits ?? []) aligner.edit(e);
     return aligner.result();
@@ -109,6 +118,12 @@ const handlers: Handlers = {
   alignEdit(edit) {
     if (!aligner) throw new EngineError('align-gone', { de: 'Die Zuordnung muss neu gerechnet werden.', en: 'The matching has to be calculated again.' });
     return edit.type === 'refine' ? aligner.refine() : aligner.edit(edit);
+  },
+  proofSheet: async ({ fontId, ...request }) => createProofSheet({ ...request, face: await needFont(fontId) }),
+  async proofReview({ file, plans, fonts }, progress) {
+    const { plan, lines } = scanProof(await decodeImage(await file.arrayBuffer()), plans, { onProgress: (d) => progress(d * 0.5) });
+    const [face, start] = await Promise.all([needFont(plan.fontId), startFonts(fonts.filter((id) => id !== plan.fontId))]);
+    return { plan, lines, review: reviewLines(plan, face, lines, start) };
   },
   checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
 };
