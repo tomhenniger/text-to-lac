@@ -267,6 +267,26 @@ Kontrast AA, `prefers-reduced-motion`. Ab 768 px Breite (iPad) voll bedienbar; a
 Papier-Fotos und einfacher Modus. Startseite: Die Bühne ist ein Blatt, auf dem der eigene eingetippte Text
 live geplottet wird. Texte schlicht, ohne Werbeton, Deutsch mit echten Umlauten und du-Anrede.
 
+## 8a. Zwei Sprachen
+
+Tom, 27.12.: Alles muss auch auf Englisch existieren, die gesamte Oberfläche und die Prüf- und Probetexte.
+- Deutsch und Englisch sind gleichwertig. Vorgabe nach Browsersprache, sonst Englisch; umschaltbar ohne Neuladen und ohne
+  Verlust. `lang` am Dokument stimmt.
+- **Alles** heißt: Menüs, Hinweise, Fehlermeldungen, Tastenkürzel-Liste, Befehlssuche (findet in beiden Sprachen),
+  Vorlesetexte für Screenreader, Startseite samt Titel und Vorschautext, Dateinamen-Vorschläge, Generatoren und ihre
+  Regler, Anlässe, Papiervorlagen (PDF), Zeichensätze, Probetexte, Prüfblatt mit Auswertung in Worten, Ratespiel.
+- Texte liegen in einem getippten Wörterbuch; ein fehlender Schlüssel ist ein Typfehler, ein fester Text im Code ein
+  Lintfehler. Die Engine liefert Fehler und Meldungen als Schlüssel mit Werten oder als `Label`, nie als fertigen Satz in
+  einer Sprache.
+- Englisch wird geschrieben, nicht übersetzt: eigene Probetexte (jeder Buchstabe, häufige Verbindungen th, ing, ou, ea,
+  Wörter the, and, you), Minimum ohne ß (30 Kästchen), Anlässe nach dortigem Brauch.
+- Papier und Zahlen je Region: US Letter und Umschlag Nr. 10 neben A4 und DIN lang, Papiervorlagen und Prüfblatt auch in
+  Letter; Dezimalzeichen und Datum nach Sprache; Maße bleiben in mm.
+- Die Sprache der Oberfläche und die der Handschrift sind zwei Einstellungen: Man kann auf Englisch bedienen und Deutsch
+  schreiben.
+- Ende-zu-Ende-Tests und Bildschirmfotos laufen in beiden Sprachen; nichts wird abgeschnitten, weder Deutsch noch Englisch.
+- README und SECURITY auf Englisch, README zusätzlich auf Deutsch.
+
 ## 9. Absicherung
 
 Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bilder), fremder Code
