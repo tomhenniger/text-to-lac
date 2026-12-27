@@ -41,7 +41,7 @@ export const texts = defineTexts({
   keyNudgeFar: { de: 'Auswahl um 10 mm schieben', en: 'Nudge selection by 10 mm' },
   keyPan: { de: 'Blatt schieben, solange gedrückt', en: 'Pan the sheet while held' },
   about: { de: 'Über Handschrift', en: 'About Handschrift' },
-  aboutText: { de: 'Handschrift zeichnet Texte und Bilder mit echten Stiftstrichen für den Bambu Lab A2L. Alles bleibt auf deinem Gerät. Das Projekt steht in keiner Verbindung zu Bambu Lab.', en: 'Handschrift draws text and images with real pen strokes for the Bambu Lab A2L. Everything stays on your device. This project is not affiliated with Bambu Lab.' },
+  aboutText: { de: 'Handschrift zeichnet Texte und Bilder mit echten Stiftstrichen für den Bambu Lab A2L. Texte, Fotos und Schriften bleiben auf deinem Gerät. Gezählt wird nur der Seitenaufruf, über GoatCounter und ohne Cookies. Das Projekt steht in keiner Verbindung zu Bambu Lab.', en: 'Handschrift draws text and images with real pen strokes for the Bambu Lab A2L. Your text, photos and handwriting stay on your device. Only page views are counted, through GoatCounter and without cookies. This project is not affiliated with Bambu Lab.' },
   licenses: { de: 'Lizenzen fremder Bestandteile', en: 'Third-party licenses' },
   close: { de: 'Schließen', en: 'Close' },
   drop: { de: 'Loslassen zum Einfügen', en: 'Drop to add' },

@@ -1,7 +1,7 @@
 # Changelog 27.12.2026
 
 Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Oberfläche; einzelne Bildschirme
-(Erfassen, Plattenfoto) folgen. v1 liegt unter `legacy/`.
+(Erfassen, Plattenfoto) folgen. v1 steht in der Git-Geschichte; nur Prüfdaten liegen noch unter `tests/fixtures/v1/`.
 
 ## Neue Features
 
@@ -58,14 +58,21 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Pro-Modus: Bild nachzeichnen** mit Vorher/Nachher, verschiebbaren Blattecken und dem Foto als Vorlage unter der Zeichnung.
 - **Pro-Modus: alle Generatoren** in einer Übersicht mit Vorschau, das 3D-Modell mit mehreren Ansichten, Schattierung und Licht.
 - Ebenen spiegeln, Lücken beim Nachzeichnen schließen, Maße und Anschriften in der eigenen Handschrift.
+- **Alle Projekte:** Jedes gespeicherte Projekt lässt sich finden, öffnen und löschen, auch zurückholen. Bisher erschienen im einfachen Modus nur die letzten drei.
 
 ## UI-Änderungen
+
+- Eigenschaften, Suche auf dem iPad, Prüfansicht, Plattenfoto und Telefonleiste passen ohne Scrollen und ohne abgeschnittene Wörter. Der Pro-Modus zeigt dieselben Kacheln wie der einfache.
+- Vor dem Ausgeben mit mehreren Stiften steht, dass das Anhalten zum Stiftwechsel ungeprüft ist. „Über“ und die Startseite nennen die Zählung der Seitenaufrufe.
 
 - Alle Bausteine nach den neuen Entwürfen, mit Tastatur, Screenreader, Touch-Größen und Rücksicht auf „weniger Bewegung“.
 - Pro-Modus auf dem iPad hochkant: Bereiche klappen zur Symbolspalte zusammen. Auf Telefonbreite gilt der einfache Modus.
 
 ## Bugfixes
 
+- Gespiegelte Nachzeichnung: Das Foto liegt im Vergleich und unter dem Blatt jetzt genauso herum wie die Linien, in beiden Modi.
+- Stifttest und Funktionsgraph schreiben Zahlen im Englischen mit Punkt. Das erste Blatt ist in Nordamerika US Letter.
+- Alte Adressen für Stift und SVG führen wieder ans Ziel.
 - Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
 - Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.
 - Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
@@ -79,6 +86,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Sonstiges
 
+- README auf Deutsch und Englisch neu, mit Bildern und dem, was noch nicht geprüft ist. Ordner `legacy/` entfernt. Kacheln neu rechnen: `pnpm kacheln`.
 - Neues Gerüst mit Vite, React und TypeScript. Schwere Arbeit läuft im Worker und lässt sich abbrechen.
 - Strenge CSP mit Trusted Types, kein Drittskript, jede importierte Datei wird geprüft.
 - Automatische Prüfung und Ausrollen über GitHub Actions, Dependabot, CodeQL, `SECURITY.md`, `THIRD_PARTY.md`.
