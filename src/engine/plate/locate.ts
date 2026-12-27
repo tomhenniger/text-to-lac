@@ -1,14 +1,15 @@
 import { components, type Mask } from '../centerline/mask.ts';
-import { median } from '../font/style.ts';
 import { otsu, shrink, toGray } from '../imaging/image.ts';
 import type { Field, Rgba } from '../imaging/raster.ts';
 import { dilate } from '../scan/cell.ts';
 import { sampleLuma } from '../scan/markers.ts';
 import { hullQuad, type Quad } from '../trace/sheet.ts';
-import type { Box } from '../geometry.ts';
 import type { Point } from '../types.ts';
+import { type Count, type Evidence, fitOf, lineTable, toCount, type View, weigh } from './evidence.ts';
+import { findLattices, type Lattice } from './lattice.ts';
 import { type Fit, fitLens, imager, type Lens, lensFrom, type Sighting, toMat } from './lens.ts';
-import { BLANKS, GRID, LABELS, PLATE } from './mat.ts';
+import { ADHESIVE, BACK, GRID, PLATE } from './mat.ts';
+import { flatten } from './sheets.ts';
 
 /** Bildkante, an der die Rückseite der Platte liegt: 0 oben, 1 rechts, 2 unten, 3 links. */
 export type Turn = 0 | 1 | 2 | 3;
@@ -16,9 +17,9 @@ export type Turn = 0 | 1 | 2 | 3;
 export interface Located {
   fit: Fit;
   turn: Turn;
-  /** Kreuze, die im Foto an ihrem Platz gefunden wurden. */
-  marks: number;
-  /** Ob das Raster zum Umriss der Platte passt; sonst ist die Matte unbekannt und die Lage nur aus den Ecken geschätzt. */
+  /** Kreuze, die im Foto an ihrem Platz gefunden wurden, in Matten-mm. */
+  marks: Point[];
+  /** Ob Aufdruck oder Umriss die Zählung des Rasters bestätigen; sonst ist die Lage nur geschätzt. */
   gridKnown: boolean;
   /** Ob der Aufdruck verrät, wo hinten ist. */
   turnKnown: boolean;
@@ -60,142 +61,134 @@ function darkQuad(gray: Field, level: number): Quad | null {
   return quad.map(([x, y]): Point => [(x + 0.5) / w, (y + 0.5) / h]) as Quad;
 }
 
-const RECT: readonly Point[] = [[PLATE.minX, PLATE.minY], [PLATE.maxX, PLATE.minY], [PLATE.maxX, PLATE.maxY], [PLATE.minX, PLATE.maxY]];
-/** Dreht Matten-mm um die Mitte der Arbeitsfläche. Das Raster geht dabei in sich über, der Umriss nicht. */
-const rotate = ([x, y]: readonly [number, number], turn: number): Point => {
-  let [u, v] = [x - 150, y - 150];
-  for (let i = 0; i < turn; i++) [u, v] = [v, -u];
-  return [u + 150, v + 150];
-};
+const quad = (b: typeof PLATE): Point[] => [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]];
+const RECT = quad(PLATE);
+/** Ecken, die jemand von Hand gesetzt haben kann: die der ganzen Platte oder aus Versehen die der Klebefläche. */
+const MEANT = [RECT, quad(ADHESIVE)];
+const OVERVIEW = 2000;
 
-/** Legt die Platte aus vier Ecken (ab oben links im Bild, im Uhrzeigersinn) fest und richtet sie, wenn zu sehen, am Raster der Matte aus. */
-export function locatePlate(img: Rgba, corners: Quad, asked: Turn | null): Located | null {
-  const pts = corners.map(([x, y]): Point => [x * img.w, y * img.h]);
-  const dark = darkLevel(img, pts);
-  // Welche Ecke hinten links ist, bleibt erst offen; für den Start zählt nur hochkant oder quer (Platte 335 × 346,5).
-  const tries = [0, 1].flatMap((quarter) => {
-    const start = lensFrom(pts, RECT.map((_, i) => rotate(RECT[(i + quarter) % 4]!, quarter)), img.w, img.h);
-    const nodes = start && snapGrid(img, start, dark);
-    return nodes ? [nodes] : [];
-  });
-  const best = tries.sort((a, b) => b.seen.length - a.seen.length)[0];
-  const upright = lensFrom(pts, RECT, img.w, img.h);
-  if (!upright) return null;
-  if (!best) {
-    const turn = asked ?? 0;
-    const lens = lensFrom(pts, RECT.map((_, i) => RECT[(i + 4 - turn) % 4]!), img.w, img.h)!;
-    const fit = fitLens(lens, pts.map((at, i) => ({ at, mat: [...RECT[(i + 4 - turn) % 4]!], sigma: 3 })));
-    return fit && { fit, turn, marks: 0, gridKnown: false, turnKnown: asked !== null };
+/** Sucht das Raster der Matte im ganzen Bild und liest am Aufdruck ab, welches Kreuz welches ist und wo hinten liegt. */
+export function locateGrid(img: Rgba, corners: Quad | null, asked: Turn | null): Located | null {
+  const small = shrink(img, OVERVIEW);
+  const pts = corners?.map(([x, y]): Point => [x * img.w, y * img.h]) ?? null;
+  let best: Located | null = null;
+  for (const lattice of findLattices(toGray(small))) {
+    const next = settle(img, small, lattice, pts, asked);
+    if (next && (!best || rating(next) > rating(best))) best = next;
+    if (best?.gridKnown && best.turnKnown) break;
   }
-  // Das Raster wiederholt sich: Umriss und Aufdruck entscheiden, welches Kreuz welches ist.
-  const guesses = [0, 1, 2, 3].flatMap((turn) =>
-    [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => {
-      const lens = moved(best.fit.lens, turn, dx, dy);
-      return { turn: turn as Turn, dx, dy, edge: edgeScore(img, lens), art: artScore(img, lens, dark), off: cornerGap(lens, pts) };
-    })),
-  );
-  const score = (g: (typeof guesses)[number]): number => g.edge / 2 + g.art;
-  const rank = (list: typeof guesses): typeof guesses => [...list].sort((a, b) => score(b) - score(a));
-  const perTurn = [0, 1, 2, 3].map((t) => rank(guesses.filter((g) => g.turn === t))[0]!);
-  const top = asked === null ? rank(perTurn)[0]! : perTurn[asked]!;
-  // Eine um ein Rasterfeld verschobene Zählung, die an den Ecken vorbeigeht, ist kein ernsthafter Gegenvorschlag.
-  const second = Math.max(...guesses.filter((g) => g.turn !== top.turn && g.off < top.off + 6).map((g) => g.art));
-  const rival = rank(guesses.filter((g) => g.turn === top.turn && g !== top))[0]!;
-  const lens = moved(best.fit.lens, top.turn, top.dx, top.dy);
-  const seen = best.seen.map((s): Sighting => {
-    const [x, y] = rotate(s.mat as Point, top.turn);
-    return { ...s, mat: [x + top.dx * GRID.pitch, y + top.dy * GRID.pitch] };
-  });
-  const edges = edgeSightings(img, lens);
-  const fit = fitLens(lens, [...seen, ...edges]);
-  if (!fit) return null;
-  const off = edges.map((e) => Math.abs(toMat(fit.lens, e.at)[0] - e.mat[0]!));
-  return {
-    fit,
-    turn: top.turn,
-    marks: seen.length,
-    // Auf dunklem Tisch ist der Umriss nicht zu sehen; dann muss der Aufdruck die Zählung bestätigen.
-    gridKnown: score(top) > score(rival) + 0.15 && (edges.length >= 12 ? median(off) < 2 && top.edge > 0.5 : top.art > 0.6),
-    turnKnown: asked !== null || (top.art > 0.45 && top.art > second + 0.3),
-  };
+  return best;
+}
+export const rating = (l: Located): number => (l.gridKnown ? 1e4 : 0) + (l.turnKnown ? 1e3 : 0) + l.marks.length;
+
+/** Legt die Platte nur aus vier Ecken (ab oben links im Bild, im Uhrzeigersinn) fest, wenn kein Raster zu sehen ist. */
+export function locateCorners(img: Rgba, corners: Quad, asked: Turn | null): Located | null {
+  const pts = corners.map(([x, y]): Point => [x * img.w, y * img.h]);
+  const turn = asked ?? 0;
+  const mat = RECT.map((_, i) => RECT[(i + 4 - turn) % 4]!);
+  const lens = lensFrom(pts, mat, img.w, img.h);
+  const fit = lens && fitLens(lens, pts.map((at, i) => ({ at, mat: [...mat[i]!], sigma: 3 })));
+  return fit && { fit, turn, marks: [], gridKnown: false, turnKnown: asked !== null };
 }
 
-/** Mittlerer Abstand der Plattenecken von den angegebenen Ecken in mm. */
-const cornerGap = (lens: Lens, pts: readonly Point[]): number =>
-  pts.reduce((sum, p) => {
-    const [x, y] = toMat(lens, p);
-    return sum + Math.min(...RECT.map((c) => Math.hypot(x - c[0], y - c[1])));
-  }, 0) / 4;
+function settle(img: Rgba, small: Rgba, grid: Lattice, pts: readonly Point[] | null, asked: Turn | null): Located | null {
+  const k = img.w / small.w;
+  const seen = grid.nodes.map((n): Sighting => ({ at: [n.at[0] * k, n.at[1] * k], mat: [n.i * GRID.pitch, n.j * GRID.pitch], sigma: 0.5 }));
+  // Vier weit auseinanderliegende Kreuze für den Anfang, dann alle.
+  const far = (f: (s: Sighting) => number): Sighting => seen.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const four = [far((s) => -s.mat[0]! - s.mat[1]!), far((s) => s.mat[0]! - s.mat[1]!), far((s) => s.mat[0]! + s.mat[1]!), far((s) => s.mat[1]! - s.mat[0]!)];
+  const start = lensFrom(four.map((s) => s.at), four.map((s) => s.mat as Point), img.w, img.h);
+  const rough = start && fitLens(start, seen);
+  if (!rough) return null;
+  const view = viewOf(small, rough.lens, grid);
+  const line = lineTable(view, grid.cols, grid.rows);
+  const nodes = new Set(grid.nodes.map((n) => n.j * 100 + n.i));
+  const clear = (i: number, j: number): boolean => nodes.has(j * 100 + i);
+  const counts = ([0, 1, 2, 3] as const).flatMap((turn) => {
+    // Das Gitter muss ganz auf der Matte liegen.
+    const ends = [[0, 0], [grid.cols - 1, grid.rows - 1]].map(([i, j]) => toCount({ turn, dx: 0, dy: 0 }, [i! * GRID.pitch, j! * GRID.pitch]).map((v) => Math.round(v / GRID.pitch)));
+    const [x0, x1, y0, y1] = [Math.min(ends[0]![0]!, ends[1]![0]!), Math.max(ends[0]![0]!, ends[1]![0]!), Math.min(ends[0]![1]!, ends[1]![1]!), Math.max(ends[0]![1]!, ends[1]![1]!)];
+    const out: Count[] = [];
+    for (let dx = -x0; dx <= GRID.count - x1; dx++) for (let dy = -y0; dy <= GRID.count - y1; dy++) out.push({ turn, dx, dy });
+    return out;
+  });
+  if (!counts.length) return null;
+  const list = counts.map((c) => ({ ...weigh(view, c, line, clear), gap: pts ? cornerGap(moved(rough.lens, c), pts) : 0 }));
+  type Guess = (typeof list)[number];
+  /** Verschiedene Merkmale des Aufdrucks, die für diese Zählung sprechen. */
+  const signs = (e: Evidence): number => [e.labels, e.checker, e.arrows, e.dashes].filter((v) => v > 0.3).length;
+  const order = (g: Guess): number => g.total - g.gap / 8;
+  const top = list.reduce((a, b) => (order(b) > order(a) ? b : a));
+  const rival = Math.max(0, ...list.filter((g) => g !== top).map((g) => g.total));
+  const check = fitOf(view, top);
+  const printed = signs(top) >= 2 && top.total > rival + 1 && check.found >= 2 && check.off <= 1.2 && Math.abs(check.stretch) < 0.006;
+  let pick = top;
+  if (!printed && asked !== null) pick = list.filter((g) => g.turn === asked).reduce((a, b) => (order(b) > order(a) ? b : a), top);
+  const lens = moved(rough.lens, pick);
+  const fine = snapGrid(img, lens, [1.5, 0.8]);
+  if (!fine) return null;
+  // Ohne lesbaren Aufdruck bleibt der Umriss: Er liegt nicht symmetrisch zum Raster.
+  const known = printed || outlined(img, fine.fit.lens);
+  return { fit: fine.fit, turn: pick.turn, marks: fine.seen.map((s) => s.mat as Point), gridKnown: known, turnKnown: printed || asked !== null };
+}
+
+/** Das Gitter samt allem, was ringsum noch zur Matte gehören kann, von oben. */
+function viewOf(small: Rgba, lens: Lens, grid: Lattice): View {
+  const scale = 2;
+  const margin = 24;
+  const reach = (n: number): [number, number] => [-(GRID.count + 1 - n) * GRID.pitch - margin, GRID.count * GRID.pitch + margin];
+  const [[x0, x1], [y0, y1]] = [reach(grid.cols), reach(grid.rows)];
+  const flat = flatten(small, { ...lens, w: small.w, h: small.h }, Math.round((x1 - x0) * scale), Math.round((y1 - y0) * scale), (x, y) => [x0 + x / scale, y0 + y / scale]);
+  return { gray: toGray(flat), origin: [x0, y0], scale };
+}
+
+/** Mittlerer Abstand der angegebenen Ecken von denen der Platte oder der Klebefläche in mm. */
+export const cornerGap = (lens: Lens, pts: readonly Point[]): number => {
+  const own = pts.map((p) => toMat(lens, p));
+  return Math.min(...MEANT.map((rect) => own.reduce((sum, [x, y]) => sum + Math.min(...rect.map((c) => Math.hypot(x - c[0], y - c[1]))), 0) / 4));
+};
 
 /** Dieselbe Linse, aber mit gedrehter und um ganze Rasterschritte verschobener Zählung. */
-function moved(l: Lens, turn: number, dx: number, dy: number): Lens {
-  const [o, ex, ey] = [rotate([0, 0], turn), rotate([1, 0], turn), rotate([0, 1], turn)];
-  const A = [ex[0] - o[0], ey[0] - o[0], o[0] + dx * GRID.pitch, ex[1] - o[1], ey[1] - o[1], o[1] + dy * GRID.pitch, 0, 0, 1];
+function moved(l: Lens, c: Count): Lens {
+  const [o, ex, ey] = [toCount(c, [0, 0]), toCount(c, [1, 0]), toCount(c, [0, 1])];
+  const A = [ex[0] - o[0], ey[0] - o[0], o[0], ex[1] - o[1], ey[1] - o[1], o[1], 0, 0, 1];
   const m = l.toMat;
   const t = Array.from({ length: 9 }, (_, i) => [0, 1, 2].reduce((s, k) => s + A[Math.floor(i / 3) * 3 + k]! * m[k * 3 + (i % 3)]!, 0));
   return { ...l, toMat: t.map((v) => v / t[8]!) as unknown as Lens['toMat'] };
 }
 
-/** Helligkeit der Matte: der dunkle Teil dessen, was innerhalb der Ecken liegt. */
-function darkLevel(img: Rgba, pts: readonly Point[]): number {
-  const values: number[] = [];
-  for (let i = 1; i < 40; i++)
-    for (let j = 1; j < 40; j++) {
-      const [u, v] = [i / 40, j / 40];
-      const at = (d: 0 | 1): number => (pts[0]![d] * (1 - u) + pts[1]![d] * u) * (1 - v) + (pts[3]![d] * (1 - u) + pts[2]![d] * u) * v;
-      values.push(sampleLuma(img, at(0), at(1)));
-    }
-  values.sort((a, b) => a - b);
-  return values[Math.floor(values.length * 0.08)]!;
-}
-
-/** Sucht die Kreuze um ihre erwarteten Plätze, erst weit, dann eng, und rechnet dazwischen die Linse nach. */
-function snapGrid(img: Rgba, start: Lens, dark: number): { fit: Fit; seen: Sighting[] } | null {
+/** Sucht die Kreuze im Foto selbst um ihre erwarteten Plätze und rechnet dazwischen die Linse nach. */
+function snapGrid(img: Rgba, start: Lens, reaches: readonly number[]): { fit: Fit; seen: Sighting[] } | null {
   let lens = start;
   let fit: Fit | null = null;
   let seen: Sighting[] = [];
-  let bases: number[] = [];
-  for (const reach of [6, 3, 1.5, 1]) {
+  for (const reach of reaches) {
     const at = imager(lens);
     seen = [];
-    bases = [];
-    const hits: number[] = [];
     for (let i = 0; i <= GRID.count; i++)
       for (let j = 0; j <= GRID.count; j++) {
         const node: Point = [i * GRID.pitch, j * GRID.pitch];
-        const hit = findCross(img, at, node, reach, dark);
-        if (hit === 'covered') continue;
-        bases.push(hit.base);
-        if (!hit.at) continue;
-        hits.push(hit.base);
-        seen.push({ at: at(hit.at), mat: node, sigma: 0.2 });
+        const hit = findCross(img, at, node, reach);
+        if (hit) seen.push({ at: at(hit), mat: node, sigma: 0.2 });
       }
-    // Dunkles Papier ist heller als die Matte um die gefundenen Kreuze; dort fehlt kein Kreuz, es ist verdeckt.
-    const limit = median(hits) * 1.5 + 12;
-    bases = bases.filter((b) => b <= limit);
     if (seen.length < 14) return null;
     fit = fitLens(lens, seen);
     if (!fit) return null;
     lens = fit.lens;
   }
-  // Zufällige helle Punkte liegen auch einmal am Platz eines Kreuzes; ein echtes Raster ist fast überall da.
-  return fit && seen.length > bases.length * 0.55 && fit.spread < 2.5 && spans(seen) ? { fit, seen } : null;
-}
-
-/** Kreuze in nur einer Reihe legen die Platte nicht fest. */
-function spans(seen: readonly Sighting[]): boolean {
-  const [xs, ys] = [0, 1].map((d) => new Set(seen.map((s) => s.mat[d])));
-  return xs!.size >= 3 && ys!.size >= 3 && xs!.size * ys!.size >= 24;
+  if (!fit || fit.spread > 2.5) return null;
+  // Zufällige helle Punkte im Papier oder im Stoff liegen neben dem Raster.
+  return { fit, seen: seen.filter((s) => { const [x, y] = toMat(lens, s.at); return Math.hypot(x - s.mat[0]!, y - s.mat[1]!) < 0.6; }) };
 }
 
 const STEP = 0.35;
-/** Lage eines Kreuzes nahe `node` in mm und die Helligkeit ringsum; `covered`, wenn dort Papier liegt oder das Bild endet. */
-function findCross(img: Rgba, at: (p: Point) => Point, node: Point, reach: number, dark: number): { at: Point | null; base: number } | 'covered' {
+/** Lage eines Kreuzes nahe `node` in Matten-mm. */
+function findCross(img: Rgba, at: (p: Point) => Point, node: Point, reach: number): Point | null {
   const arm = Math.round(GRID.arm / STEP);
   const n = Math.round(reach / STEP) + arm + 3;
   const size = 2 * n + 1;
   const o = at(node);
-  if (o[0] < 2 || o[1] < 2 || o[0] > img.w - 2 || o[1] > img.h - 2) return 'covered';
+  if (o[0] < 2 || o[1] < 2 || o[0] > img.w - 2 || o[1] > img.h - 2) return null;
   const ax = at([node[0] + 1, node[1]]);
   const ay = at([node[0], node[1] + 1]);
   const [ux, uy, vx, vy] = [(ax[0] - o[0]) * STEP, (ax[1] - o[1]) * STEP, (ay[0] - o[0]) * STEP, (ay[1] - o[1]) * STEP];
@@ -204,7 +197,6 @@ function findCross(img: Rgba, at: (p: Point) => Point, node: Point, reach: numbe
   const sorted = Float32Array.from(f).sort();
   const base = sorted[sorted.length >> 1]!;
   const spread = (base - sorted[Math.floor(sorted.length * 0.1)]!) / 1.28;
-  if (base > dark + 60) return 'covered';
   /** Mittel über einen Arm, dazu dieselbe Strecke 1 mm daneben als Vergleich. */
   const ridge = (x: number, y: number, dx: number, dy: number): number => {
     let on = 0;
@@ -233,7 +225,7 @@ function findCross(img: Rgba, at: (p: Point) => Point, node: Point, reach: numbe
         where = [x, y];
       }
     }
-  if (!where || best < Math.max(7, spread * 1.6)) return { at: null, base };
+  if (!where || best < Math.max(5, spread * 1.6)) return null;
   // Genauer als ein Rasterschritt: Schwerpunkt der beiden Linien quer zu ihrem Verlauf.
   const centre = (vertical: boolean): number => {
     let s = 0;
@@ -250,75 +242,38 @@ function findCross(img: Rgba, at: (p: Point) => Point, node: Point, reach: numbe
     }
     return m ? s / m : 0;
   };
-  return { at: [node[0] + (where[0] - n + centre(true)) * STEP, node[1] + (where[1] - n + centre(false)) * STEP], base };
+  return [node[0] + (where[0] - n + centre(true)) * STEP, node[1] + (where[1] - n + centre(false)) * STEP];
 }
 
-/** Punkte auf der linken und rechten Kante der Platte; hinten und vorn stören Laschen und Griffleiste. */
-function edgeSightings(img: Rgba, lens: Lens): Sighting[] {
+/**
+ * Liegen linke, rechte, hintere und vordere Kante der Platte dort, wo sie zum Raster gehören? Nur ein harter Wechsel der
+ * Helligkeit zählt, und er muss über die Länge der Kante gerade verlaufen.
+ */
+function outlined(img: Rgba, lens: Lens): boolean {
   const at = imager(lens);
-  const out: Sighting[] = [];
-  for (const [edge, side] of [[PLATE.minX, -1], [PLATE.maxX, 1]] as const)
-    for (let y = -14; y <= 300; y += 6) {
-      const N = 48;
-      const span = 6;
-      const profile = Array.from({ length: N + 1 }, (_, i) => sampleLuma(img, ...at([edge + side * (-span + (2 * span * i) / N), y])));
-      const inside = median(profile.slice(0, 14));
-      const outside = median(profile.slice(-14));
-      if (outside - inside < 25) continue;
-      const level = (inside + outside) / 2;
-      const i = profile.findIndex((v, k) => k > 0 && v >= level && profile[k - 1]! < level);
-      if (i < 1) continue;
-      const d = -span + (2 * span * (i - 1 + (level - profile[i - 1]!) / (profile[i]! - profile[i - 1]!))) / N;
-      const p = at([edge + side * d, y]);
-      // Der echte Umriss ist nur aus der Voreinstellung der Suite bekannt.
-      if (p[0] > 2 && p[1] > 2 && p[0] < img.w - 2 && p[1] < img.h - 2) out.push({ at: p, mat: [edge, null], sigma: 1.5 });
+  const N = 40;
+  const span = 5;
+  const share = (place: (t: number, d: number) => Point, from: number, to: number): number => {
+    const offs: number[] = [];
+    for (let k = 0; k < 40; k++) {
+      const t = from + ((to - from) * (k + 0.5)) / 40;
+      const v = Array.from({ length: N + 1 }, (_, i) => sampleLuma(img, ...at(place(t, -span + (2 * span * i) / N))));
+      let best = 25;
+      let where = NaN;
+      for (let i = 4; i <= N - 4; i++) {
+        const step = Math.abs(v[i + 3]! + v[i + 4]! - v[i - 3]! - v[i - 4]!) / 2;
+        if (step > best) [best, where] = [step, -span + (2 * span * i) / N];
+      }
+      if (Number.isFinite(where)) offs.push(where);
     }
-  return out;
-}
-
-/** Anteil der Umrisspunkte, an denen es von dunkel nach anders wechselt. */
-function edgeScore(img: Rgba, lens: Lens): number {
-  const at = imager(lens);
-  let hits = 0;
-  let all = 0;
-  const probe = (p: Point, out: Point): void => {
-    const val = (d: number): number => sampleLuma(img, ...at([p[0] + out[0] * d, p[1] + out[1] * d]));
-    all++;
-    if (Math.abs(val(3) - val(-3)) > 25 && Math.abs(val(3) - val(6)) < 40) hits++;
+    return offs.filter((d) => Math.abs(d) < 1.2).length / 40;
   };
-  for (let y = 0; y <= 290; y += 10) {
-    probe([PLATE.minX, y], [-1, 0]);
-    probe([PLATE.maxX, y], [1, 0]);
-  }
-  for (const x of [-10, 0, 10, 290, 300, 310]) {
-    probe([x, PLATE.minY], [0, -1]);
-    probe([x, PLATE.maxY], [0, 1]);
-  }
-  return hits / all;
-}
-
-/** Wie viel des Aufdrucks am Rand der Matte zu sehen ist, −1..1: helle Felder an ihrem Platz, nichts Helles, wo keins hingehört. */
-function artScore(img: Rgba, lens: Lens, dark: number): number {
-  const at = imager(lens);
-  const bright = (p: Point): boolean => sampleLuma(img, ...at(p)) > dark + 40;
-  /** Anteil heller Stellen mit dunklem Rand auf beiden Seiten; wo Papier darüberliegt, zählt nichts. */
-  const field = (b: Box): number => {
-    const long = b.maxX - b.minX > b.maxY - b.minY;
-    const [cx, cy] = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
-    // Zur Mitte der Platte hin.
-    const inward = Math.sign(150 - (long ? cy : cx));
-    let valid = 0;
-    let hits = 0;
-    const N = 60;
-    for (let i = 0; i < N; i++) {
-      const t = (i + 0.5) / N;
-      const p = (d: number): Point => (long ? [b.minX + (b.maxX - b.minX) * t, cy + d * inward] : [cx + d * inward, b.minY + (b.maxY - b.minY) * t]);
-      if (bright(p(5.6))) continue;
-      valid++;
-      if (bright(p(0)) && !bright(p(-5.6))) hits++;
-    }
-    // Verdeckt heißt unentschieden, nicht bestätigt.
-    return valid > N * 0.2 ? hits / valid : 0.5;
-  };
-  return LABELS.reduce((s, b) => s + field(b), 0) / LABELS.length - Math.max(...BLANKS.map(field));
+  const sides = [
+    share((t, d) => [PLATE.minX + d, t], 0, 290),
+    share((t, d) => [PLATE.maxX + d, t], 0, 290),
+    // Hinten zählt nur, was zwischen den Laschen liegt, vorn die Enden der Griffleiste.
+    share((t, d) => [t, BACK + d], 30, 270),
+    Math.max(share((t, d) => [t, PLATE.maxY + d], -8, 90), share((t, d) => [t, PLATE.maxY + d], 210, 308)),
+  ];
+  return sides.filter((s) => s > 0.6).length >= 3;
 }

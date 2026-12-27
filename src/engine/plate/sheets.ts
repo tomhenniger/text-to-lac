@@ -1,14 +1,13 @@
-import { components, type Mask } from '../centerline/mask.ts';
+import { type Component, components, type Mask } from '../centerline/mask.ts';
 import { median } from '../font/style.ts';
-import { dist } from '../geometry.ts';
+import { type Box, dist } from '../geometry.ts';
 import { blankRgba, type Field, type Rgba } from '../imaging/raster.ts';
 import { PAPERS } from '../papers.ts';
-import { dilate } from '../scan/cell.ts';
 import { fitLine, intersect } from '../scan/markers.ts';
 import { hullQuad, type Quad } from '../trace/sheet.ts';
 import type { Point } from '../types.ts';
 import { type Fit, imager, type Lens } from './lens.ts';
-import { LABELS, PLATE } from './mat.ts';
+import { ARROWS, CHECKER, GRID, LABELS, PLATE, STICKERS } from './mat.ts';
 
 export interface SheetPose {
   /** Kennung aus `PAPERS`, `custom` für eigene Maße. */
@@ -104,50 +103,210 @@ export function flatten(img: Rgba, lens: Lens, w: number, h: number, at: (x: num
   return out;
 }
 
-const SCALE = 3;
-/** So schmal darf ein Blatt höchstens sein; Zielscheiben und Schriftfelder der Matte sind kleiner. */
+const SCALE = 2;
+/** So schmal darf ein Blatt höchstens sein; Passmarken und Schriftfelder der Matte sind kleiner. */
 const MIN_SIDE = 25;
+/** So weit sucht die Erkennung über die Platte hinaus nach dem Ende eines Blatts. */
+const MARGIN = 70;
+const AREA: Readonly<Box> = { minX: PLATE.minX - MARGIN, minY: PLATE.minY - MARGIN, maxX: PLATE.maxX + MARGIN, maxY: PLATE.maxY + MARGIN };
+const EDGE: Quad = [[PLATE.minX, PLATE.minY], [PLATE.maxX, PLATE.minY], [PLATE.maxX, PLATE.maxY], [PLATE.minX, PLATE.maxY]];
+const within = (b: Box, [x, y]: Point): boolean => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY;
+/** Heller Aufdruck am Rand der Platte; er soll nicht an ein Blatt anwachsen, das ihn berührt. */
+const PRINTED: readonly Box[] = [...LABELS.flatMap((l) => [l.name, ...l.stripes]), ...STICKERS, ...ARROWS, CHECKER];
 
-/** Sucht alles, was auf der dunklen Matte liegt und viereckig ist. */
-export function findSheets(img: Rgba, fit: Fit): FoundSheet[] {
-  const w = Math.round((PLATE.maxX - PLATE.minX) * SCALE);
-  const h = Math.round((PLATE.maxY - PLATE.minY) * SCALE);
-  const flat = flatten(img, fit.lens, w, h, (x, y) => [PLATE.minX + x / SCALE, PLATE.minY + y / SCALE]);
-  const mat = [0, 1, 2].map((c) => quantileOf(flat, c, 0.06));
+/** Sucht alles Viereckige auf der Matte. `marks` sind die Kreuze, die zu sehen sind: Wo eins liegt, liegt kein Papier. */
+export function findSheets(img: Rgba, fit: Fit, marks: readonly Point[], known: boolean): FoundSheet[] {
+  const w = Math.round((AREA.maxX - AREA.minX) * SCALE);
+  const h = Math.round((AREA.maxY - AREA.minY) * SCALE);
+  const place = (i: number): Point => [AREA.minX + ((i % w) + 0.5) / SCALE, AREA.minY + (Math.floor(i / w) + 0.5) / SCALE];
+  const flat = flatten(img, fit.lens, w, h, (x, y) => [AREA.minX + x / SCALE, AREA.minY + y / SCALE]);
+  const plate = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) plate[i] = +within(PLATE, place(i));
+  for (const b of PRINTED)
+    for (let y = b.minY - 1; y < b.maxY + 1; y += 1 / SCALE) for (let x = b.minX - 1; x < b.maxX + 1; x += 1 / SCALE) plate[Math.floor((y - AREA.minY) * SCALE) * w + Math.floor((x - AREA.minX) * SCALE)] = 2;
+  const mat = [0, 1, 2].map((c) => quantileOf(flat, plate, c, 0.06));
   /** Abstand zur Mattenfarbe: der Kanal, der am weitesten abweicht, damit auch farbiges Papier auffällt. */
   const lift: Field = { w, h, data: new Float32Array(w * h) };
-  for (let i = 0; i < w * h; i++) lift.data[i] = Math.max(...[0, 1, 2].map((c) => flat.data[i * 4 + c]! - mat[c]!));
+  for (let i = 0; i < w * h; i++) lift.data[i] = Math.max(flat.data[i * 4]! - mat[0]!, flat.data[i * 4 + 1]! - mat[1]!, flat.data[i * 4 + 2]! - mat[2]!);
+  // Was außerhalb des Bilds liegt, gilt nicht als verdeckt.
+  const at = imager(fit.lens);
+  const shown = [...marks];
+  for (let i = 0; i <= GRID.count; i++)
+    for (let j = 0; j <= GRID.count; j++) {
+      const node: Point = [i * GRID.pitch, j * GRID.pitch];
+      const [x, y] = at(node);
+      if (x < 8 || y < 8 || x > img.w - 8 || y > img.h - 8) shown.push(node);
+    }
   const out: FoundSheet[] = [];
   const taken = new Uint8Array(w * h);
-  const blobs = (level: number): { pixels: ArrayLike<number>; quad: Quad }[] =>
-    components(open({ w, h, data: lift.data.map((v, i) => (v > level && !taken[i] ? 1 : 0)) }, Math.round(SCALE * 1.4)), 1, 4).flatMap((c) => {
+  const select = (level: number, beyond: boolean): Mask => {
+    const data = new Uint8Array(w * h);
+    for (let i = 0; i < data.length; i++) if (lift.data[i]! > level && !taken[i] && (plate[i] === 1 || (beyond && !plate[i]))) data[i] = 1;
+    return { w, h, data };
+  };
+  const blobs = (mask: Mask): { pixels: ArrayLike<number>; quad: Quad; upright: Quad }[] =>
+    components(open(mask, Math.round(SCALE * 1.4)), 1, 4).flatMap((c) => {
       if (Math.min(c.maxX - c.minX, c.maxY - c.minY) < MIN_SIDE * SCALE) return [];
-      const quad = hullQuad(Array.from(c.pixels, (p): Point => [p % w, Math.floor(p / w)])).map(([x, y]): Point => [PLATE.minX + (x + 0.5) / SCALE, PLATE.minY + (y + 0.5) / SCALE]) as Quad;
-      return Math.min(...quad.map((p, i) => dist(p, quad[(i + 1) % 4]!))) < MIN_SIDE ? [] : [{ pixels: c.pixels, quad }];
+      const edge = rim(c, w).map(place);
+      const quad = hullQuad(edge);
+      return Math.min(...quad.map((p, i) => dist(p, quad[(i + 1) % 4]!))) < MIN_SIDE || !within(PLATE, centreOf(quad)) ? [] : [{ pixels: c.pixels, quad, upright: rectangle(edge) }];
     });
+  const bare = (q: Quad): boolean => {
+    const covered = (p: Point): boolean => depth(q, p) > 3;
+    let nodes = 0;
+    for (let i = 0; i <= GRID.count; i++) for (let j = 0; j <= GRID.count; j++) nodes += +covered([i * GRID.pitch, j * GRID.pitch]);
+    const seen = marks.filter(covered).length;
+    return seen > 1 && seen > nodes * 0.2;
+  };
   // Erst helles Papier, dann dunkleres: Spiegelungen auf der Folie sollen nicht an weißes Papier anwachsen.
-  for (const level of [90, 55, 34])
-    for (const { quad } of blobs(level)) {
-      const found = measure(img, fit, quad, level);
-      if (!found || !clean(lift, found.corners)) continue;
+  const top = quantileOf({ ...flat, data: lift.data }, plate, 0, 0.97, 1);
+  const levels = [...new Set([top * 0.8, top * 0.65, 90, 55, 34])].filter((v) => v >= 34).sort((a, b) => b - a);
+  const search = (mask: (beyond: boolean) => Mask, level: number): void => {
+    let wide: Quad[] | null = null;
+    for (const { quad, upright } of blobs(mask(false))) {
+      if (bare(quad)) continue;
+      // Reicht es bis an den Rand der Platte, geht das Blatt dahinter vielleicht weiter.
+      const cut = quad.some((p) => depth(EDGE, p) < 3);
+      if (cut) wide ??= blobs(mask(true)).flatMap((b) => [b.quad, b.upright]);
+      const tries = [quad, upright, ...(cut ? wide!.filter((q) => depth(q, centreOf(quad)) > 0) : [])];
+      let found: FoundSheet | null = null;
+      for (const q of tries) found ??= measure(img, fit, q, level, true);
+      if (cut) found ??= overhanging(img, fit, quad);
+      if (!found || bare(found.corners) || !within(PLATE, centreOf(found.corners))) continue;
       mark(taken, w, h, found.corners);
-      out.push(found);
+      // Was ganz auf einem sicheren Blatt liegt, gehört dazu.
+      const inside = (a: FoundSheet, b: FoundSheet): boolean => !b.doubts.length && a.corners.every((p) => depth(b.corners, p) > -1);
+      if (out.some((s) => inside(found, s))) continue;
+      out.splice(0, out.length, ...out.filter((s) => !inside(s, found)), found);
     }
+  };
+  for (const level of levels) search((beyond) => select(level, beyond), level);
+  // Farbiges Papier ist unter heller Folie nicht heller als die Matte. Wo Kreuze fehlen, liegt etwas: Seine Farbe zeigt, wie weit.
+  for (const nodes of gaps(shown, out)) {
+    const own = [0, 1, 2].map((c) => median(nodes.map(([x, y]) => flat.data[(Math.floor((y - AREA.minY) * SCALE) * w + Math.floor((x - AREA.minX) * SCALE)) * 4 + c]!)));
+    search((beyond) => alike(flat, own, (i) => !taken[i] && (plate[i] === 1 || (beyond && !plate[i]))), 40);
+  }
   // Was scharf begrenzt ist und trotzdem kein Rechteck ergibt, soll niemand für leere Matte halten.
-  for (const { pixels, quad } of blobs(55)) if (sharp(lift, pixels)) out.push({ corners: quad, pose: poseFrom(quad).pose, error: 5, doubts: ['outline'] });
+  for (const { pixels, quad } of blobs(select(55, false))) if (!bare(quad) && sharp(lift, pixels)) out.push({ corners: quad, pose: poseFrom(quad).pose, error: 5, doubts: [cutOff(img, fit.lens, quad) ? 'edge' : 'outline'] });
+  // Fehlen anderswo viele Kreuze, liegt dort etwas, das nicht zu vermessen war. Das soll niemand übersehen.
+  if (known)
+    for (const nodes of gaps(shown, out)) {
+      const quad = rectangle(nodes);
+      if (nodes.length < 9 || Math.min(dist(quad[0], quad[1]), dist(quad[1], quad[2])) < GRID.pitch * 1.5) continue;
+      out.push({ corners: quad, pose: poseFrom(quad).pose, error: 15, doubts: ['outline'] });
+    }
   return out.sort((a, b) => b.pose.w * b.pose.h - a.pose.w * a.pose.h);
 }
 
-const quantileOf = (img: Rgba, c: number, q: number): number => {
+/** Zusammenhängende Plätze, an denen ein Kreuz sein müsste, aber weder zu sehen ist noch unter einem gefundenen Blatt liegt. */
+function gaps(shown: readonly Point[], sheets: readonly FoundSheet[]): Point[][] {
+  const n = GRID.count + 3;
+  const mask: Mask = { w: n, h: n, data: new Uint8Array(n * n) };
+  const at = (k: number): Point => [((k % n) - 1) * GRID.pitch, (Math.floor(k / n) - 1) * GRID.pitch];
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) mask.data[j * n + i] = 1;
+  for (const [x, y] of shown) mask.data[(Math.round(y / GRID.pitch) + 1) * n + Math.round(x / GRID.pitch) + 1] = 0;
+  for (let k = 0; k < mask.data.length; k++) if (mask.data[k] && sheets.some((s) => depth(s.corners, at(k)) > -4)) mask.data[k] = 0;
+  return components(mask, 1, 4).filter((c) => c.pixels.length >= 2).map((c) => Array.from(c.pixels, at));
+}
+
+/** Stellen in der Farbe `own`; Licht und Schatten dürfen die Helligkeit ändern, bei Grau nur wenig. */
+function alike(flat: Rgba, own: readonly number[], allowed: (i: number) => boolean): Mask {
+  const { w, h, data } = flat;
+  const sum = own.reduce((a, b) => a + b, 0);
+  const [r, g] = [own[0]! / sum, own[1]! / sum];
+  const grey = Math.max(...own) - Math.min(...own) < Math.max(...own) * 0.15;
+  const [lo, hi] = grey ? [sum * 0.8, sum * 1.25] : [sum * 0.3, sum * 2.2];
+  const out = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!allowed(i)) continue;
+      // Über fünf Pixel gemittelt; im Dunkeln schwankt der Farbton sonst zu stark.
+      let [a, b, c] = [0, 0, 0];
+      for (const k of [i, i - 1, i + 1, i - w, i + w]) {
+        a += data[k * 4]!;
+        b += data[k * 4 + 1]!;
+        c += data[k * 4 + 2]!;
+      }
+      const s = a + b + c;
+      if (s > lo * 5 && s < hi * 5 && Math.abs(a / s - r) < 0.035 && Math.abs(b / s - g) < 0.035) out[i] = 1;
+    }
+  return { w, h, data: out };
+}
+
+const centreOf = (q: Quad): Point => q.reduce((s, p): Point => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0] as Point);
+
+/** Abstand eines Punkts zur nächsten Kante eines im Uhrzeigersinn umlaufenen Vierecks, innen positiv. */
+const depth = (q: Quad, p: Point): number => Math.min(...q.map((a, i) => {
+  const b = q[(i + 1) % 4]!;
+  return ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / dist(a, b);
+}));
+
+/** Kleinstes Rechteck um die Punkte. Es stimmt auch, wenn Aufdruck oder ein Magnet dem Blatt eine Ecke nimmt. */
+function rectangle(pts: readonly Point[]): Quad {
+  let best: Quad | null = null;
+  let area = Infinity;
+  for (let deg = -45; deg < 45; deg += 0.5) {
+    const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [x, y] of pts) {
+      const [u, v] = [x * c + y * s, y * c - x * s];
+      if (u < x0) x0 = u;
+      if (u > x1) x1 = u;
+      if (v < y0) y0 = v;
+      if (v > y1) y1 = v;
+    }
+    if ((x1 - x0) * (y1 - y0) >= area) continue;
+    area = (x1 - x0) * (y1 - y0);
+    best = ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as const).map(([u, v]): Point => [u * c - v * s, u * s + v * c]) as Quad;
+  }
+  return best!;
+}
+
+/** Erster und letzter Punkt jeder Bildzeile; für die Hülle zählen nur sie. */
+function rim(c: Component, w: number): number[] {
+  const rows = new Map<number, [number, number]>();
+  for (const p of c.pixels) {
+    const y = Math.floor(p / w);
+    const r = rows.get(y);
+    if (!r) rows.set(y, [p, p]);
+    else if (p < r[0]) r[0] = p;
+    else if (p > r[1]) r[1] = p;
+  }
+  return [...rows.values()].flat();
+}
+
+/** Quantil eines Kanals über die Platte ohne ihren hellen Aufdruck. */
+const quantileOf = (img: { data: ArrayLike<number> }, plate: Uint8Array, c: number, q: number, channels = 4): number => {
   const v: number[] = [];
-  for (let i = c; i < img.data.length; i += 4 * 37) v.push(img.data[i]!);
+  for (let i = 0; i < plate.length; i += 17) if (plate[i] === 1) v.push(img.data[i * channels + c]!);
   return v.sort((a, b) => a - b)[Math.floor(v.length * q)]!;
 };
 
-function open(f: Field, r: number): Mask {
-  const light = dilate({ ...f, data: f.data.map((v) => 1 - v) }, r);
-  const back = dilate({ ...f, data: light.map((v) => 1 - v) }, r);
-  return { w: f.w, h: f.h, data: Uint8Array.from(back, (v) => (v > 0.5 ? 1 : 0)) };
+/** Öffnen mit einem Quadrat: Was schmaler als 2r + 1 ist, verschwindet. */
+function open(m: Mask, r: number): Mask {
+  const { w, h } = m;
+  const data = new Uint8Array(m.data);
+  /** Kürzt jeden Lauf des Werts `v` an beiden Enden um r. */
+  const cut = (v: 0 | 1, lines: number, n: number, next: number, step: number): void => {
+    for (let l = 0; l < lines; l++) {
+      const base = l * next;
+      let from = -1;
+      for (let i = 0; i <= n; i++) {
+        const on = i < n && data[base + i * step] === v;
+        if (on && from < 0) from = i;
+        if (on || from < 0) continue;
+        const [a, b] = [from ? from + r : 0, i < n ? i - r : n];
+        for (let k = from; k < i; k++) if (k < a || k >= b) data[base + k * step] = 1 - v;
+        from = -1;
+      }
+    }
+  };
+  for (const v of [1, 0] as const) {
+    cut(v, h, w, w, 1);
+    cut(v, w, h, 1, w);
+  }
+  return { w, h, data };
 }
 
 /** Papier hat einen harten Rand, eine Spiegelung läuft aus. */
@@ -165,86 +324,95 @@ function sharp(lift: Field, pixels: ArrayLike<number>): boolean {
   return hard > rim * 0.6;
 }
 
-/** Ist das Viereck wirklich ein einzelnes Blatt? Innen bis an den Rand Papier, dicht daneben Matte. */
-function clean(lift: Field, q: Quad): boolean {
-  const c: Point = [q.reduce((s, p) => s + p[0] / 4, 0), q.reduce((s, p) => s + p[1] / 4, 0)];
-  const at = (p: Point): number => {
-    const x = Math.floor((p[0] - PLATE.minX) * SCALE);
-    const y = Math.floor((p[1] - PLATE.minY) * SCALE);
-    return x >= 0 && y >= 0 && x < lift.w && y < lift.h ? lift.data[y * lift.w + x]! : 0;
-  };
-  const rim = q.map((a, i) => {
-    const b = q[(i + 1) % 4]!;
-    const len = dist(a, b);
-    const out: Point = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
-    const sign = (c[0] - a[0]) * out[0] + (c[1] - a[1]) * out[1] > 0 ? -1 : 1;
-    const row = (d: number): number[] => Array.from({ length: 60 }, (_, k): Point => {
-      const t = 0.03 + (0.94 * k) / 59;
-      return [a[0] + (b[0] - a[0]) * t + out[0] * sign * d, a[1] + (b[1] - a[1]) * t + out[1] * sign * d];
-      // Die hellen Schriftfelder der Matte sagen nichts darüber, ob das Blatt hier endet.
-    }).filter((p) => d < 0 || !LABELS.some((l) => p[0] > l.minX - 2 && p[0] < l.maxX + 2 && p[1] > l.minY - 1 && p[1] < l.maxY + 1)).map(at);
-    return { inner: row(-2.5), outer: row(2.5) };
-  });
-  const level = median(rim.flatMap((r) => r.inner)) * 0.36;
-  const share = (v: number[]): number => v.filter((x) => x > level).length / Math.max(1, v.length);
-  return rim.every((r) => share(r.inner) > 0.85 && share(r.outer) < 0.45);
-}
-
 function mark(taken: Uint8Array, w: number, h: number, q: Quad): void {
-  const inside = (p: Point): boolean => q.every((a, i) => {
-    const b = q[(i + 1) % 4]!;
-    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > -2.5 * dist(a, b);
-  });
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside([PLATE.minX + (x + 0.5) / SCALE, PLATE.minY + (y + 0.5) / SCALE])) taken[y * w + x] = 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (depth(q, [AREA.minX + (x + 0.5) / SCALE, AREA.minY + (y + 0.5) / SCALE]) > -2.5) taken[y * w + x] = 1;
 }
 
-/** Ausgleichsgeraden an den vier Kanten und ihre Schnittpunkte. */
-function trace(img: Rgba, fit: Fit, rough: Quad, level: number): { q: Quad; noise: number } | null {
+/** Reicht das Viereck bis an den Bildrand, geht das Blatt dahinter womöglich weiter. */
+function cutOff(img: Rgba, lens: Lens, q: Quad): boolean {
+  const at = imager(lens);
+  return q.some((p, i) => [0, 0.25, 0.5, 0.75].some((t) => {
+    const b = q[(i + 1) % 4]!;
+    const [x, y] = at([p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t]);
+    return x < 4 || y < 4 || x > img.w - 4 || y > img.h - 4;
+  }));
+}
+
+/** Ausgleichsgeraden an den vier Kanten und ihre Schnittpunkte; `share` ist der Anteil jeder Kante, an dem wirklich ein harter Rand liegt, `printed` der, hinter dem dasselbe Papier weitergeht. */
+function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q: Quad; noise: number; share: number[]; printed: number[] } | null {
   const at = imager(fit.lens);
   const shade = shader(img, at);
+  const N = 60;
+  const wide = Math.ceil((0.8 * N) / (2 * reach));
   const noise: number[] = [];
+  const share: number[] = [];
+  const printed: number[] = [];
   const lines = rough.map((a, i) => {
     const b = rough[(i + 1) % 4]!;
     const len = dist(a, b);
     const along: Point = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
     const outward: Point = [along[1], -along[0]];
     const hits: Point[] = [];
+    let same = 0;
     const K = Math.max(24, Math.round(len / 4));
     for (let k = 0; k < K; k++) {
       const t = len * (0.05 + (0.9 * (k + 0.5)) / K);
       const place = (d: number): Point => [a[0] + along[0] * t + outward[0] * d, a[1] + along[1] * t + outward[1] * d];
-      const N = 60;
-      const reach = 4;
-      const colours = Array.from({ length: N + 1 }, (_, j) => shade(place(-reach + (2 * reach * j) / N)));
-      const [inner, outer] = [colours.slice(0, 20), colours.slice(-20)].map((list) => [0, 1, 2].map((c) => median(list.map((v) => v[c]!)))) as [number[], number[]];
-      // Entlang der Farbachse zwischen Papier und Untergrund gemessen, zählt jeder Farbton gleich.
-      const axis = inner.map((v, c) => v - outer[c]!);
-      const size = Math.hypot(...axis);
-      if (size < Math.min(25, level * 0.6)) continue;
-      const v = colours.map((q) => q.reduce((s, x, c) => s + (x - outer[c]!) * axis[c]!, 0) / size ** 2);
-      // Von innen nach außen: Dahinter können helle Kreuze der Matte liegen.
-      for (let j = 1; j < N - 2; j++)
-        if (v[j]! < 0.5 && v[j - 1]! >= 0.5 && v[j + 2]! < 0.5) {
-          hits.push(place(-reach + (2 * reach * (j - (0.5 - v[j]!) / (v[j - 1]! - v[j]!))) / N));
+      const v = Array.from({ length: N + 1 }, (_, j) => shade(place(-reach + (2 * reach * j) / N)));
+      const far = (p: readonly number[], q: readonly number[]): number => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+      const mean = (from: number, to: number): number[] => [0, 1, 2].map((c) => v.slice(from, to).reduce((s, q) => s + q[c]!, 0) / (to - from));
+      const own = [0, 1, 2].map((c) => median(v.slice(0, 18).map((q) => q[c]!)));
+      const limit = Math.max(Math.min(14, level * 0.4), 4 * median(v.slice(0, 18).map((q) => far(q, own))));
+      // Von innen nach außen: Wo das Papier aufhört, wird es auf einmal anders und bleibt es für mindestens 0,8 mm. Eine
+      // gedruckte Linie ist schmaler, ein Schatten kommt allmählich.
+      let inner = own;
+      const j = v.findIndex((_, i) => {
+        if (i < wide + 2 || i + wide > N) return false;
+        inner = mean(i - wide - 2, i - 2);
+        return v.slice(i, i + wide).every((q) => far(q, own) > limit && far(q, inner) > limit);
+      });
+      if (j < 0) continue;
+      const beyond = j + Math.ceil((1.8 * N) / (2 * reach));
+      if (beyond + wide <= N && far(mean(beyond, beyond + wide), inner) < limit) same++;
+      // Der Rand liegt auf halbem Weg zur Farbe gleich dahinter, was auch immer weiter außen kommt.
+      const outer = v[Math.min(N, j + wide - 1)]!;
+      const axis = outer.map((x, c) => x - inner[c]!);
+      const size = axis.reduce((s, x) => s + x * x, 0);
+      const part = (i: number): number => v[i]!.reduce((s, x, c) => s + (x - inner[c]!) * axis[c]!, 0) / size;
+      for (let i = Math.max(1, j - 3); i < j + wide; i++)
+        if (part(i) >= 0.5) {
+          const [p, q] = [part(i - 1), part(i)];
+          hits.push(place(-reach + (2 * reach * (i - 1 + (q > p ? Math.max(0, Math.min(1, (0.5 - p) / (q - p))) : 0))) / N));
           break;
         }
     }
     if (hits.length < 10) return null;
     const line = fitLine(hits);
-    if (line) noise.push(median(hits.map(([x, y]) => Math.abs((x - line[0]) * line[3] - (y - line[1]) * line[2]))));
+    if (line) {
+      const off = hits.map(([x, y]) => Math.abs((x - line[0]) * line[3] - (y - line[1]) * line[2]));
+      noise.push(median(off));
+      share.push(off.filter((d) => d < 0.8).length / K);
+      printed.push(same / hits.length);
+    }
     return line;
   });
   const corners = lines.map((l, i) => intersect(lines[(i + 3) % 4]!, l));
-  if (corners.some((p) => !p)) return null;
-  return { q: corners as Quad, noise: Math.max(...noise) };
+  // Fast parallele Geraden schneiden sich irgendwo weit draußen; das ist kein Blatt.
+  if (corners.some((p) => !p || Math.hypot(p[0] - 150, p[1] - 150) > 600)) return null;
+  return { q: corners as Quad, noise: Math.max(...noise), share, printed };
 }
 
-/** Legt an jede Blattkante eine Gerade, im Foto selbst gemessen, nicht im verkleinerten Bild. */
-export function measure(img: Rgba, fit: Fit, rough: Quad, level = 40): FoundSheet | null {
+/**
+ * Legt an jede Blattkante eine Gerade, im Foto selbst gemessen, nicht im verkleinerten Bild. `strict` verlangt, dass der Rand
+ * an jeder Seite fast überall zu sehen ist; sonst ist das Viereck kein einzelnes Blatt.
+ */
+export function measure(img: Rgba, fit: Fit, rough: Quad, level = 40, strict = false): FoundSheet | null {
   // Etwas Helles neben dem Blatt zieht die grobe Ecke weg; vom ersten Ergebnis aus passt der Suchbereich.
-  const near = trace(img, fit, rough, level);
-  const { q: found, noise } = (near && trace(img, fit, near.q, level)) ?? { q: null, noise: 0 };
+  const near = trace(img, fit, rough, level, 7);
+  const { q: found, noise, share, printed } = (near && trace(img, fit, near.q, level)) ?? { q: null, noise: 0, share: [], printed: [] };
   if (!found) return null;
+  // Eine lange gedruckte Linie sieht aus wie ein Blattrand, ein großes Kästchen wie ein kleines Blatt.
+  if (strict && printed.some((v) => v > 0.5)) return null;
   let q = found;
 
   // Oben links ist die Ecke, von der aus das Blatt am wenigsten gedreht liegt.
@@ -252,13 +420,66 @@ export function measure(img: Rgba, fit: Fit, rough: Quad, level = 40): FoundShee
   const first = [0, 1, 2, 3].reduce((m, k) => (lean(k) < lean(m) ? k : m), 0);
   q = turnQuad(q, first);
   const { pose, misfit } = poseFrom(q);
+  // An einer Seite darf der Rand undeutlich sein, etwa weiß auf hellem Tisch, wenn die anderen drei klar sind und das Format stimmt.
+  const clear = share.filter((s) => s > 0.85).length >= 3 && Math.min(...share) > 0.3 && pose.preset !== 'custom' && misfit < 1.2;
+  if (strict && !clear && share.some((s) => s < 0.6)) return null;
   const camera = Math.max(...q.map((p) => fit.errorAt(p)));
   const error = Math.hypot(camera * 1.5, misfit * 0.7, noise * 1.5, 0.15);
   const doubts: SheetDoubt[] = [];
   if (misfit > 2) doubts.push('outline');
-  if (q.some(([x, y]) => x < PLATE.minX + 2 || x > PLATE.maxX - 2 || y < PLATE.minY + 2 || y > PLATE.maxY - 2)) doubts.push('edge');
   if (error > 1.3) doubts.push('accuracy');
+  if (cutOff(img, fit.lens, q)) doubts.push('edge');
   return { pose, corners: q, error: Math.round(error * 10) / 10, doubts };
+}
+
+/**
+ * Ein Blatt, das über die Platte hinausragt, hebt sich vom Tisch womöglich kaum ab: Die Kanten auf der Platte stehen fest,
+ * gesucht wird, wo entlang ihrer Verlängerung das Papier endet.
+ */
+function overhanging(img: Rgba, fit: Fit, rough: Quad): FoundSheet | null {
+  const beyond = ([[0, PLATE.minY], [1, PLATE.maxX], [2, PLATE.maxY], [3, PLATE.minX]] as const).filter(([side, edge]) => {
+    const [a, b] = [rough[side]!, rough[(side + 1) % 4]!];
+    const axis = side % 2 ? 0 : 1;
+    return Math.abs(a[axis] - edge) < 4 && Math.abs(b[axis] - edge) < 4;
+  });
+  if (beyond.length !== 1) return null;
+  const side = beyond[0]![0];
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => rough[(side + i) % 4]!) as [Point, Point, Point, Point];
+  const shade = shader(img, imager(fit.lens));
+  const dir: Point = [(a[0] - d[0] + b[0] - c[0]) / 2, (a[1] - d[1] + b[1] - c[1]) / 2];
+  const len = Math.hypot(...dir);
+  const out: Point = [dir[0] / len, dir[1] / len];
+  // Die gegenüberliegende Kante liegt ganz auf der Platte; die gesuchte verläuft parallel zu ihr.
+  const start = Math.min(len, ...[[a, d], [b, c]].map(([p, q]) => (p![0] - q![0]) * out[0] + (p![1] - q![1]) * out[1])) - 8;
+  const ahead = (p: Point, by: number): Point => [p[0] + out[0] * by, p[1] + out[1] * by];
+  const L = 48;
+  const STEP = 0.4;
+  const N = Math.round(MARGIN / STEP);
+  const votes = new Float32Array(N);
+  for (let l = 0; l < L; l++) {
+    const t = 0.06 + (0.88 * l) / (L - 1);
+    const from = ahead([d[0] + (c[0] - d[0]) * t, d[1] + (c[1] - d[1]) * t], start);
+    const own = shade(ahead(from, -4));
+    const v = Array.from({ length: N + 10 }, (_, i) => shade(ahead(from, i * STEP)));
+    for (let i = 5; i < N; i++) {
+      const mean = (s: number): number[] => [0, 1, 2].map((k) => (v[s]![k]! + v[s + 1]![k]! + v[s + 2]![k]! + v[s + 3]![k]!) / 4);
+      const [before, after] = [mean(i - 5), mean(i + 1)];
+      const far = (p: readonly number[], q: readonly number[]): number => Math.hypot(...p.map((x, k) => x - q[k]!));
+      // Bis hierher Papier, danach nicht mehr.
+      if (far(before, after) > 10 && far(after, own) > far(before, own) + 6) {
+        for (let k = i - 1; k <= i + 1; k++) votes[k]! += 1 / L;
+        break;
+      }
+    }
+  }
+  const at = votes.reduce((m, v, i) => (v > votes[m]! ? i : m), 0);
+  if (votes[at]! > 0.5) {
+    const q = [0, 1, 2, 3].map((i) => [ahead(d, start + at * STEP), ahead(c, start + at * STEP), c, d][(i + 4 - side) % 4]!) as Quad;
+    const found = measure(img, fit, q, 24, true);
+    if (found) return found;
+  }
+  const pose = poseFrom(rough).pose;
+  return { pose, corners: rough, error: 5, doubts: ['edge'] };
 }
 
 function shader(img: Rgba, at: (p: Point) => Point): (p: Point) => [number, number, number] {

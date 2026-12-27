@@ -244,7 +244,9 @@ test('Platte fotografieren: Lage, Blatt drehen, Unterlage, nur das Blatt', async
     const saved = await hs.library.loadDoc(hs.editor.useEditor.getState().doc.id);
     return { ask: r.ask, steps: steps.length, places: [sheet, again, loose!.sheet].map((x) => x.places.length), side: side.pose.w, rotation: saved?.paper.rotation, under: saved?.underlay?.width };
   }, base64(png));
-  expect(out).toMatchObject({ ask: [], places: [5, 5, 5], side: 215.9, under: 335 });
+  expect(out).toMatchObject({ ask: [], places: [5, 5, 5], under: 335 });
+  // Kein genormtes Format: Es gilt das gemessene Maß.
+  expect(Math.abs(out!.side - 215.9)).toBeLessThan(0.4);
   expect(out!.steps).toBeGreaterThan(0);
   expect(out!.rotation).toBeCloseTo(-6, 0);
 });

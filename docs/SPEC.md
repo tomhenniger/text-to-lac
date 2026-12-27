@@ -193,7 +193,7 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
 4. **Platte fotografieren** (Hauptweg, sobald das Papier schon etwas trägt oder nicht in der Ecke liegt). Papier auf die
    Matte legen, ein Handyfoto von oben mit allen vier Plattenecken, Bild hineinziehen. Die Ecken geben Maßstab und Lage in
    Maschinenkoordinaten (A2L laut Suite-Preset: Platte x −2,7 bis 332,3 und y −19,3 bis 327,2 mm), das aufgedruckte Raster
-   der Matte gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
+   der Matte findet die Platte, bestimmt die Rückseite und gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
    zugleich. Das Foto liegt maßstäblich unter dem Entwurf; erkannte Linien und Kästchen werden zu Plätzen, auf die man
    tippt. Es wird nie mitgezeichnet und verlässt den Browser nicht. Ecken und Blattrand lassen sich von Hand nachziehen,
    die geschätzte Abweichung in mm steht dabei. Ein gedreht liegendes Blatt behält seine Drehung (`Paper.rotation`).

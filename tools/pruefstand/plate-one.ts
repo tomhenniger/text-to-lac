@@ -8,7 +8,7 @@ import { sheetToMat } from '../../src/engine/geometry.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { drawStrokes } from '../../tests/support/overlay.ts';
 import { cornersOf, photographPlate, type SheetPose } from '../../tests/support/plate.ts';
-import { handCorners, randomScene, type Scene, SCENES, strangeScene } from '../../tests/support/plate-scenes.ts';
+import { boxedScene, handCorners, randomScene, type Scene, SCENES, strangeScene } from '../../tests/support/plate-scenes.ts';
 
 export interface PlateScore {
   id: string;
@@ -86,7 +86,7 @@ export function scoreScene(scene: Scene): { score: PlateScore; image: Rgba; read
   const placesOk = places.found === places.expected && places.invented === 0 && rulings.every(Boolean);
   const ok = scene.ask
     ? scene.ask.every((q) => reading.ask.includes(q))
-    : reading.ask.length === 0 && left.length === 0 && (scene.doubtful ? doubts.includes('outline') : worst.every((v) => v !== null && v < 2) && placesOk && doubts.length === 0);
+    : reading.ask.length === 0 && left.length === 0 && (scene.doubtful ? doubts.some((d) => d === 'outline' || d === 'edge') : worst.every((v) => v !== null && v < 2) && placesOk && doubts.length === 0);
   return {
     image,
     reading,
@@ -134,9 +134,9 @@ export function overlay(image: Rgba, r: PlateReading, longest = 1400): Rgba {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  // Zahl unterhalb der Szenenzahl = benannte Szene, darüber eine ausgeloste, negativ eine mit fremder Matte.
+  // Zahl unterhalb der Szenenzahl = benannte Szene, darüber eine ausgeloste, negativ eine mit fremder Matte, ab −1000 eine mit großen Kästchen.
   const i = Number(process.argv[2]);
-  const { score, image, reading } = scoreScene(i < 0 ? strangeScene(-1 - i) : SCENES[i] ?? randomScene(i - SCENES.length));
+  const { score, image, reading } = scoreScene(i <= -1000 ? boxedScene(-1000 - i) : i < 0 ? strangeScene(-1 - i) : SCENES[i] ?? randomScene(i - SCENES.length));
   const dir = new URL('../../.pruefstand/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   writeFileSync(new URL(`platte-${score.id}.png`, dir), await encodePng(overlay(image, reading)));

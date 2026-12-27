@@ -21,17 +21,35 @@ export const PLATE: Readonly<Box> = Object.freeze({
   maxY: Math.max(...plate.map((p) => p[1])),
 });
 
-/**
- * Aufdruck laut Fotos des A2L-Sets: Kreuze alle 15 mm, das äußerste genau auf dem Rand der Arbeitsfläche. Gilt nur, wenn
- * ein Foto es bestätigt; die Lage wird sonst nicht als sicher ausgegeben.
- */
-export const GRID = Object.freeze({ pitch: 15, count: MAT.w / 15, arm: 2.4 });
+/** Hinterkante der Platte zwischen den beiden Laschen. */
+export const BACK = -17;
 
-/** Helle Felder im Rand der Matte. Vorn fehlt das Schriftfeld, daran ist oben und unten zu unterscheiden. */
-export const LABELS: readonly Box[] = [
-  { minX: 90, minY: -11.5, maxX: 208, maxY: -6 },
-  { minX: -11.5, minY: 90, maxX: -6, maxY: 208 },
-  { minX: 306, minY: 90, maxX: 311.5, maxY: 208 },
+/** Kreuze alle 15 mm, das äußerste genau auf dem Rand der Arbeitsfläche; dort fehlt ein Arm, in den Ecken zwei. */
+export const GRID = Object.freeze({ pitch: 15, count: MAT.w / 15, arm: 2.1 });
+
+/** Klebefläche: ein eigenes, etwas dunkleres Rechteck innerhalb der Platte. */
+export const ADHESIVE: Readonly<Box> = Object.freeze({ minX: -5, minY: -4.5, maxX: 305, maxY: 304 });
+
+const box = (minX: number, minY: number, w: number, h: number): Box => ({ minX, minY, maxX: minX + w, maxY: minY + h });
+/**
+ * Aufdruck, an den Matten STRONG-GRIP und LIGHT-GRIP auf rund 0,3 mm ausgemessen. Jede Seite außer der vorderen trägt ein
+ * Schriftfeld: gestreift, Kasten mit Schriftzug, gestreift. Bei STRONG-GRIP ist der Kasten hell gefüllt, bei LIGHT-GRIP nur umrandet.
+ */
+export const LABELS: readonly { name: Box; stripes: readonly [Box, Box] }[] = [
+  { name: box(127.5, -12, 45, 7), stripes: [box(90, -12, 36, 7), box(174, -12, 36, 7)] },
+  { name: box(-12, 127.5, 7, 45), stripes: [box(-12, 90, 7, 36), box(-12, 174, 7, 36)] },
+  { name: box(305, 127.5, 7, 45), stripes: [box(305, 90, 7, 36), box(305, 174, 7, 36)] },
 ];
-/** Ebenso liegende Felder, die auf der echten Platte dunkel sind. */
-export const BLANKS: readonly Box[] = [{ minX: 90, minY: 306, maxX: 208, maxY: 311.5 }];
+/** Die Streifen steigen nach rechts an; Abstand quer gemessen entlang x + y. */
+export const STRIPE = 6.2;
+/** Runde Passmarken, je zwei Viertel hell. Das Muster geht bei einer Vierteldrehung in sich über und verrät nur die Zählung. */
+export const TARGETS: readonly Point[] = [[45, 45], [255, 45], [45, 255], [255, 255]];
+export const TARGET_RADIUS = 7.3;
+/** Schachbrett hinten rechts, Felder von 1,5 mm; es kommt nur einmal vor. */
+export const CHECKER = Object.freeze({ ...box(285, -14.5, 15, 10.5), cell: 1.5 });
+/** Pfeile vorn, die nach hinten zeigen. */
+export const ARROWS: readonly Box[] = [box(-11.5, 292, 5.5, 9), box(304.5, 292, 5.5, 9)];
+/** Reihen, durch die eine gestrichelte Linie läuft: Rand, „Blade“ und „Pen“. */
+export const DASHED: readonly number[] = [0, 1, 3];
+/** Aufkleber auf der Griffleiste. */
+export const STICKERS: readonly Box[] = [box(28, 311.5, 68, 9), box(205, 311.5, 65, 9)];
