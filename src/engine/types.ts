@@ -115,8 +115,9 @@ export interface Variation {
   /** Die folgenden Werte relativ zur Versalhöhe. */
   baseline: number;
   spacing: number;
-  drift: number;
   wobble: number;
+  /** Größte Steigung einer Zeile (0,01 = 1 mm auf 100 mm). */
+  drift: number;
   /** ± Grad. */
   slant: number;
 }

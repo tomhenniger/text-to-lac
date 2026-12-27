@@ -6,6 +6,7 @@ import { blankRgba, type Field, field, type Rgba } from '../imaging/raster.ts';
 import { legacySheet, V1_ID, V1_PAGES } from '../template/legacy.ts';
 import { ID_BITS, ID_COLUMNS } from '../template/page-id.ts';
 import { cellGuides, ID_BOX, idOrigin, markerPositions, pageSize, type PaperFormat, type Sheet, type SheetCell, sheetFromBits, UNITS_PER_MM } from '../template/sheet.ts';
+import { LSB, RSB } from '../font/face.ts';
 import type { Glyph, Point, Stroke } from '../types.ts';
 import { absorb, type Channels, gauss, inkMask, keepOwn, quantile, rectify, removeGuides } from './cell.ts';
 import { type Alignment, findPlacements, fitSurface, refine, sampleLuma } from './markers.ts';
@@ -252,8 +253,8 @@ function toSnippet(ch: Channels, cell: SheetCell): Rgba {
   return img;
 }
 
-const LSB = 20;
-const RSB = 35;
+
+
 
 function readCell({ cell, snippet }: Extracted, ink: Field, noise: number, pageInk: number): ScannedCell {
   const { mask, strength } = inkMask(ink, noise, pageInk, SCALE);

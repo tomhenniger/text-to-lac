@@ -62,3 +62,7 @@ export function slotList(extent: Extent, lang: Lang): readonly Slot[] {
   }
   return list;
 }
+
+const joins = new Set(Object.values(JOINS).flat());
+/** Ganze Wörter gelten nur an Wortgrenzen, Verbindungen wie „sch“ überall. */
+export const isWordKey = (key: string): boolean => [...key].length > 2 && /^\p{L}+$/u.test(key) && !joins.has(key.toLowerCase());
