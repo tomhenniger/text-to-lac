@@ -287,6 +287,28 @@ test('ein defekter Rest vom letzten Schließen hält den Start nicht auf', async
   await expect.poll(() => page.evaluate(() => localStorage.getItem('handschrift-offen'))).not.toBeNull();
 });
 
+test('Datei geöffnet, während die App noch startet: Sie bleibt offen und behält die Auswahl', async ({ page }) => {
+  await open(page, { mode: 'pro' });
+  await openFile(page, BRIEF, 'Brief an Oma');
+  const id = await page.evaluate(() => localStorage.getItem('handschrift-offen'));
+  // Hält den Start an der Frage nach anderen Fenstern an, bis der Test ihn weiterlässt.
+  await page.addInitScript((last) => {
+    localStorage.setItem('handschrift-offen', last!);
+    const held = { held: [{ name: 'handschrift-offen' }], pending: [] };
+    LockManager.prototype.query = () => new Promise((ok) => addEventListener('weiter', () => ok(held as unknown as LockManagerSnapshot), { once: true }));
+  }, id);
+  await page.reload();
+  await expect(page.locator('.ui-screen[data-state="in"]')).toBeVisible();
+  await openFile(page, recipeFile('Mehl und Wasser'), 'Rezept');
+  const row = page.getByRole('treegrid').getByRole('row', { name: /Rezept/ });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => dispatchEvent(new Event('weiter')));
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Rezept', exact: true })).toBeVisible();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+});
+
 test('direkt nach dem Tippen neu geladen: Der Text ist da, kein doppeltes Projekt', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: /Text schreiben/ }).click();

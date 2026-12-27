@@ -107,6 +107,9 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Die Sperre vor dem Export prüft auch Tempo, Farbe und Versatz. Fremde Schriften ersetzen keine eingebauten mehr.
 - Nach dem Ausrollen einer neuen Fassung sichert die App und lädt sich neu. Dazu eine 404-Seite.
 
+- **Datei direkt nach dem Laden geöffnet:** Das letzte Projekt legte sich darüber. Jetzt bleibt die geöffnete Datei samt Auswahl stehen.
+- **Klick auf eine Ebene ging ins Leere,** wenn die Liste im selben Moment weiterrückte. Beim ersten Klick springt sie auch nicht mehr.
+
 ## Sonstiges
 
 - README auf Deutsch und Englisch neu, mit Bildern und dem, was noch nicht geprüft ist. Ordner `legacy/` entfernt. Kacheln neu rechnen: `pnpm kacheln`.

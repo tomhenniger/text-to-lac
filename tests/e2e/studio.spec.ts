@@ -364,6 +364,30 @@ test('Platzieren: neun Felder mit Randabstand, Papier wechseln', async ({ page }
   await expect(field(page, 'Breite')).toHaveValue(/215,9|279,4/);
 });
 
+test('erster Klick auf eine Ebene: Die Liste bleibt stehen, bis die Felder geladen sind', async ({ page }) => {
+  let go = (): void => undefined;
+  const loaded = new Promise<void>((ok) => (go = ok));
+  await page.route(/\/layer-props-[^/]*\.js$/, async (r) => (await loaded, r.continue()));
+  await brief(page);
+  const top = async (): Promise<number> => (await page.getByRole('treegrid').boundingBox())!.y;
+  const before = await top();
+  await row(page, /Fachwerkhaus/).click();
+  await expect(row(page, /Fachwerkhaus/)).toHaveAttribute('aria-selected', 'true');
+  expect(await top()).toBe(before);
+  go();
+  await expect(page.getByRole('heading', { name: 'Fachwerkhaus' })).toBeVisible();
+});
+
+test('rückt die Ebenenliste zwischen Drücken und Loslassen weiter, gilt die gedrückte Zeile', async ({ page }) => {
+  await brief(page);
+  const at = (await row(page, /Fachwerkhaus/).boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.getByRole('treegrid').evaluate((e) => (e.style.marginTop = '80px'));
+  await page.mouse.up();
+  await expect(row(page, /Fachwerkhaus/)).toHaveAttribute('aria-selected', 'true');
+});
+
 test('Spotify: fragt nur auf Knopfdruck an und meldet Fehler am Ort', async ({ page }) => {
   let asked = 0;
   await page.route(/spotify/, (r) => (asked++, r.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"><rect width="400" height="100" fill="#ffffff"/><rect x="100" y="30" width="7" height="40" rx="3.5" fill="#000000"/><rect x="112" y="20" width="7" height="60" rx="3.5" fill="#000000"/></svg>' })));
