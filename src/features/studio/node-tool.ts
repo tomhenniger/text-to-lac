@@ -106,7 +106,7 @@ export const nodeTool: CanvasTool = {
         }
       const at = w.item.anchors.findIndex((a) => hits([a.x, a.y]));
       if (at >= 0) {
-        if (e.double) {
+        if (e.double && w.anchors.includes(at)) {
           put(w, toggleSmooth(w.item, [at]), 'Knoten geändert', 'Changed node');
           return true;
         }

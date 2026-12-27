@@ -88,7 +88,7 @@
 .ui-pro-docks > .ui-panel { background: var(--color-flaeche); min-height: 0; flex: none; }
 .ui-pro-docks > .ui-panel[data-dock="top"] { flex: 0 1 auto; }
 .ui-pro-docks > .ui-panel[data-dock="top"] > .ui-panel-body { overflow-y: auto; scrollbar-width: thin; }
-.ui-pro-docks > .ui-panel[data-dock="middle"] { flex: 1 1 160px; }
+.ui-pro-docks > .ui-panel[data-dock="middle"] { flex: 1 0 172px; }
 .ui-pro-docks > .ui-rest { flex: 1; background: var(--color-flaeche); }
 .ui-pro-docks > .ui-width { position: absolute; left: -4px; top: 0; bottom: 0; width: 7px; cursor: ew-resize; touch-action: none; z-index: 1; }
 .ui-pro-status { grid-area: t; display: flex; align-items: center; font-size: var(--text-xs); color: var(--color-leise); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }

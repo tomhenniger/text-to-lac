@@ -135,7 +135,7 @@ export const textTool: CanvasTool = {
         select([]);
         return true;
       }
-        g = { kind: 'frame', from: e.point, to: e.point };
+      g = { kind: 'frame', from: e.point, to: e.point };
       return true;
     }
     const now = editing();
@@ -248,7 +248,9 @@ function drawEditing(p: Paint, l: Parameters<typeof layoutOf>[0]): void {
   ctx.save();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = p.color(over ? 'fehler' : 'akzent');
-  shape(0, 0, l.width ?? (t?.layout.w || l.size * 4), h);
+  // Ohne Rahmen reicht die Umrandung so weit wie die Marke, sonst schnitte sie die Großbuchstaben an.
+  const [top, bottom] = l.frame || !t ? [0, h] : [Math.min(0, t.stops[0]!.top), Math.max(h, t.stops.at(-1)!.bottom)];
+  shape(0, top, l.width ?? (t?.layout.w || l.size * 4), bottom);
   ctx.stroke();
   if (t) {
     ctx.fillStyle = p.color('akzent');

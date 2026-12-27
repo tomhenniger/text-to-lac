@@ -1,13 +1,13 @@
 import { addLayers, newLayer } from '../../app/layers.ts';
 import { openFiles, pickFiles } from '../../app/files.ts';
-import { notify, report } from '../../app/notify.ts';
+import { errorLabel, notify, report } from '../../app/notify.ts';
 import { chooseTool, SELECT } from '../../app/tool.ts';
-import { errorLabel } from '../../app/notify.ts';
 import { generator } from '../../engine/generators/index.ts';
 import { defaults, type ParamValues } from '../../engine/params.ts';
 import { photoStyle, type PhotoStyle } from '../../engine/trace/styles.ts';
 import { TRACE_PARAMS } from '../../engine/trace/auto.ts';
 import type { GeneratorLayer, LayerContent, Point } from '../../engine/types.ts';
+import { bbox } from '../../engine/geometry.ts';
 import { writableArea } from '../../engine/place.ts';
 import { DEFAULT_FONT_ID } from '../../engine/font/builtin.ts';
 import { useEditor } from '../../store/editor.ts';
@@ -52,18 +52,20 @@ export async function placeGenerator(id: string, presetId: string, where: Box | 
   const content = generatorContent(id, presetId, assetId, g.params.some((p) => p.key === 'w') ? { ...fits('w', w), ...fits('h', h) } : {});
   const pen = useStudio.getState().pen;
   const name = g.label[settings.getState().lang];
-  let size = { w, h };
+  let ink: Box = { minX: 0, minY: 0, maxX: w, maxY: h };
   try {
-    const d = await tasks.run('draw', { layer: newLayer(content, name, {}, pen), paper, preview: true });
-    if (d.w && d.h) size = d;
+    // Beim Modell fehlen der Vorschau Schatten und damit Maße.
+    const d = await tasks.run('draw', { layer: newLayer(content, name, {}, pen), paper, preview: id !== 'model' });
+    ink = bbox(d.groups.flatMap((q) => q.strokes)) ?? ink;
   } catch (e) {
     // Die Ebene kommt trotzdem, dort lassen sich die Werte ändern; der Grund steht in ihren Eigenschaften.
     notify({ tone: 'warning', title: errorLabel(e) });
   }
-  const fit = Math.min(w / size.w, h / size.h);
+  const [iw, ih] = [ink.maxX - ink.minX || 1, ink.maxY - ink.minY || 1];
+  const fit = Math.min(w / iw, h / ih);
   const scale = Math.round((box ? fit : Math.min(1, fit)) * 1000) / 1000 || 1;
   const c: Point = box ? [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2] : where ? (where as Point) : [(area.minX + area.maxX) / 2, (area.minY + area.maxY) / 2];
-  addLayers([newLayer(content, name, { x: c[0] - (size.w * scale) / 2, y: c[1] - (size.h * scale) / 2, scale }, pen)]);
+  addLayers([newLayer(content, name, { x: c[0] - (ink.minX + iw / 2) * scale, y: c[1] - (ink.minY + ih / 2) * scale, scale }, pen)]);
   setStudio({ generator: { id, preset: presetId } });
 }
 /** Fragt erst nach der Datei, wenn eine nötig ist. */

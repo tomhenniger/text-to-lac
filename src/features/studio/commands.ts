@@ -54,6 +54,13 @@ const NEW: readonly [string, IconName, Label][] = [
 ];
 
 /** Menü „Ebene“. Gruppen: 0 anlegen und löschen, 10 Reihenfolge, 20 sperren, 30 je Art der Ebene. */
+/** Wird die Ebene gerade noch gezeichnet, folgt das Umwandeln, sobald sie fertig ist. */
+const convert = async (ids: readonly string[], everyColor: boolean): Promise<void> => {
+  const { drawnOut, toStrokes } = await edits();
+  await drawnOut(ids);
+  toStrokes(ids, everyColor);
+};
+
 export const layerCommands: readonly Command[] = [
   ...NEW.map(([tool, icon, label], order): Command => ({ id: `studio.new-${tool}`, menu: 'layer', sub: 'new-layer', order, icon, label, words: 'neu einfügen insert add', when: pro, run: () => chooseTool(tool) })),
   { id: 'studio.new-file', menu: 'layer', sub: 'new-layer', group: 10, order: 0, icon: 'datei', label: { de: 'Aus Datei …', en: 'From file…' }, words: 'import svg bild modell ton image model audio', when: pro, run: async () => openFiles(await pickFiles()) },
@@ -69,8 +76,8 @@ export const layerCommands: readonly Command[] = [
   { id: 'studio.flip-horizontal', menu: 'layer', group: 10, order: 50, icon: 'spiegelV', label: { de: 'Waagerecht spiegeln', en: 'Flip horizontally' }, words: 'mirror links rechts', when: pro, enabled: free, run: async (c) => (await edits()).flip(c.selection, 'x') },
   { id: 'studio.flip-vertical', menu: 'layer', group: 10, order: 60, icon: 'spiegelH', label: { de: 'Senkrecht spiegeln', en: 'Flip vertically' }, words: 'mirror oben unten', when: pro, enabled: free, run: async (c) => (await edits()).flip(c.selection, 'y') },
   { id: 'studio.trace-again', menu: 'layer', group: 30, order: 0, icon: 'nachzeichnen', label: { de: 'Neu nachzeichnen …', en: 'Trace again…' }, words: 'foto ecken photo corners', when: pro, enabled: only('trace', 'image'), run: () => setStudio({ traceView: 'compare' }) },
-  { id: 'studio.to-strokes', menu: 'layer', group: 30, order: 10, icon: 'tausch', label: { de: 'In Striche umwandeln', en: 'Convert to strokes' }, words: 'pfad path outline', shortcut: 'Shift+Mod+O', when: pro, enabled: (c) => c.layers.some((l) => !l.locked && l.type !== 'path'), run: async (c) => (await edits()).toStrokes(c.selection) },
-  { id: 'studio.split-pens', menu: 'layer', group: 30, order: 20, icon: 'palette', label: { de: 'Nach Farben auf Stifte aufteilen', en: 'Split into pens by color' }, words: 'ebenen trennen separate layers', when: pro, enabled: free, run: async (c) => (await edits()).toStrokes(c.selection, true) },
+  { id: 'studio.to-strokes', menu: 'layer', group: 30, order: 10, icon: 'tausch', label: { de: 'In Striche umwandeln', en: 'Convert to strokes' }, words: 'pfad path outline', shortcut: 'Shift+Mod+O', when: pro, enabled: (c) => c.layers.some((l) => !l.locked && l.type !== 'path'), run: (c) => convert(c.selection, false) },
+  { id: 'studio.split-pens', menu: 'layer', group: 30, order: 20, icon: 'palette', label: { de: 'Nach Farben auf Stifte aufteilen', en: 'Split into pens by color' }, words: 'ebenen trennen separate layers', when: pro, enabled: free, run: (c) => convert(c.selection, true) },
   { id: 'studio.smooth-strokes', icon: 'wellen', label: { de: 'Gewählte Striche glätten', en: 'Smooth selected strokes' }, when: pro, enabled: strokes, run: async () => (await import('./stroke-tool.ts')).smoothStrokes() },
   { id: 'studio.join-strokes', icon: 'kette', label: { de: 'Gewählte Striche verbinden', en: 'Join selected strokes' }, when: pro, enabled: strokes, run: async () => (await import('./stroke-tool.ts')).joinPicked() },
   { id: 'studio.pen-copy', menu: 'edit', group: 30, order: 0, icon: 'kopie', label: { de: 'Stift kopieren', en: 'Copy pen' }, words: 'farbe breite color width style', shortcut: 'Alt+Mod+C', when: pro, enabled: some, run: (c) => copyInk(c.selection[0]!) },

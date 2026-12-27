@@ -80,6 +80,20 @@ export const finished = (l: Layer): Drawn | null => {
   const d = useDrawings.getState().byLayer.get(l.id);
   return d?.state === 'ready' && d.drawing?.groups.length ? d : null;
 };
+/** Wartet, bis die Ebenen fertig gezeichnet sind oder nicht mehr daran gerechnet wird. */
+export const drawnOut = (ids: readonly string[]): Promise<void> =>
+  new Promise((done) => {
+    const quiet = (): boolean => !ids.some((id) => useDrawings.getState().byLayer.get(id)?.state === 'busy');
+    if (quiet()) {
+      done();
+      return;
+    }
+    const stop = useDrawings.subscribe(() => {
+      if (!quiet()) return;
+      stop();
+      done();
+    });
+  });
 const bare = { lineWidth: undefined, second: undefined, mirrored: undefined } as const;
 const asPath = (l: Layer, groups: readonly StrokeGroup[], pen: Pen, extra: Partial<Layer>): Layer => {
   const { id, name, visible, locked, transform, process } = l;

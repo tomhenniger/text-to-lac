@@ -23,6 +23,9 @@ const TraceStage = lazy(() => import('./trace-stage.tsx'));
 const leaveText = (): void => void (useTextEdit.getState().id && import('./text-tool.ts').then((m) => m.leaveText()));
 const finishDraft = (): void => void (useDraft.getState().count && import('./bezier-tool.ts').then((m) => m.finishDraft()));
 
+/** Die Werkzeuge laden mit der ersten Bewegung, damit der erste Klick schon dem neuen gehört. */
+const warmUp = (): void => void Promise.allSettled([import('./text-tool.ts'), import('./pen-tool.ts'), import('./bezier-tool.ts'), import('./node-tool.ts'), import('./tool-options.tsx')]);
+
 /** Steht unten in der Werkzeugleiste und bestellt nebenbei, was der Pro-Modus über und unter der Tinte braucht. */
 export default function StudioFoot() {
   const toolId = useTool((s) => s.id);
@@ -70,6 +73,15 @@ export default function StudioFoot() {
   useEffect(() => {
     if (!photo) setStudio({ traceView: 'sheet' });
   }, [photo]);
+  useEffect(() => {
+    const stop = new AbortController();
+    const go = (): void => {
+      stop.abort();
+      warmUp();
+    };
+    for (const type of ['pointermove', 'keydown'] as const) addEventListener(type, go, { signal: stop.signal, passive: true });
+    return () => stop.abort();
+  }, []);
   // Marken, Knoten und Auswahl liegen auf der Zeichenfläche und nicht in React.
   useEffect(() => {
     const stops = [useStrokes, useNodes, useTextEdit, useStudio].map((store) => store.subscribe(() => sheet.schedule()));

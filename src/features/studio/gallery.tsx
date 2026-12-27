@@ -16,7 +16,7 @@ import { usePreview } from './previews.ts';
 import { setStudio, useStudio } from './state.ts';
 import { shapeTexts } from './texts.ts';
 
-const GROUPS = [
+export const GROUPS = [
   ['picture', ['model', 'tsp', 'wave']],
   ['pattern', ['contours', 'flow', 'ridges', 'truchet', 'voronoi', 'spacefill', 'maze']],
   ['swing', ['spiro', 'harmonograph', 'mandala', 'plant', 'shapes']],

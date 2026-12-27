@@ -195,6 +195,7 @@ export class SheetView {
   update(next: ViewProps): void {
     const was = this.props;
     this.props = next;
+    this.host.dataset.tool = next.tool.id;
     if (!was || was.paper.w !== next.paper.w || was.paper.h !== next.paper.h) this.refit(was !== null);
     else if ((['left', 'top', 'right', 'bottom'] as const).some((k) => was.insets[k] !== next.insets[k]) || was.rulers !== next.rulers || was.fillWidth !== next.fillWidth) this.makeRoom(was);
     if (was && was.tool !== next.tool && this.mode === 'tool') this.abort(was.tool);

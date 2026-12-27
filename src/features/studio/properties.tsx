@@ -51,7 +51,7 @@ export const setParam = (layer: Of<'trace' | 'image' | 'svg' | 'generator'>) => 
   editLayer(layer.id, historyLabel([layer.id], 'angepasst', 'Adjusted'), (l) => (l.type === 'text' || l.type === 'path' ? l : ({ ...l, params: { ...l.params, [key]: value } } as Layer)), `param/${key}`);
 };
 
-const SIGNS: Record<Layer['type'], IconName> = { ['text']: 'text', trace: 'nachzeichnen', image: 'bild', path: 'stift', svg: 'bezier', generator: 'formen' };
+const SIGNS = new Map<Layer['type'], IconName>([['text', 'text'], ['trace', 'nachzeichnen'], ['image', 'bild'], ['path', 'stift'], ['svg', 'bezier'], ['generator', 'formen']]);
 
 /** Menü „⋯“ im Kopf: dieselben Befehle wie „Ebene“. */
 export function PropertiesMenu() {
@@ -117,7 +117,7 @@ function Head({ layer }: { layer: Layer }) {
   const detail = layer.type === 'text' ? (n ? t.lines(n) : '') : layer.type === 'path' ? t.strokes(f.number(n), n === 1) : asset && !asset.startsWith('spotify:') ? t.from(asset) : '';
   return (
     <div className="flex min-h-5 items-center gap-2">
-      <Icon name={SIGNS[layer.type]} size={16} />
+      <Icon name={SIGNS.get(layer.type)!} size={16} />
       <h2 className="ui-truncate font-semibold">{layer.name}</h2>
       <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] text-xs">{detail}</span>
     </div>

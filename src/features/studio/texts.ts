@@ -65,7 +65,7 @@ export const penTexts = defineTexts({
   pen: { de: 'Stift', en: 'Pen' },
   active: { de: (pen: string) => `Aktiver Stift: ${pen}`, en: (pen: string) => `Active pen: ${pen}` },
   choose: { de: 'Stift wählen', en: 'Choose pen' },
-  replacing: { de: 'Jede Wahl ersetzt diesen Stift im ganzen Projekt.', en: 'Anything you pick replaces this pen throughout the project.' },
+  replacing: { de: 'Jede Wahl ersetzt diesen Stift im ganzen Projekt. Gesperrte Ebenen bleiben.', en: 'Anything you pick replaces this pen throughout the project, except on locked layers.' },
   done: { de: 'Fertig', en: 'Done' },
   kindAndWidth: { de: 'Sorte und Breite', en: 'Type and width' },
   color: { de: 'Farbe', en: 'Color' },
