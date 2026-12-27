@@ -68,17 +68,22 @@ interface Doc {
     matX: number; matY: number };               // Lage des Blatts auf der 300 × 300-mm-Matte
   machine: 'A2L'; resolution: 1 | 2 | 3 | 4 | 5;
   layers: Layer[];                        // unten nach oben
+  pens?: Pen[];                           // eigene Stifte des Projekts
   underlay: Underlay | null;              // blasses Bild zum Nachziehen, wird nie ausgegeben
 }
 type Layer = LayerBase & (TextLayer | TraceLayer | ImageStyleLayer | PathLayer | SvgLayer | GeneratorLayer);
 interface LayerBase { id: string; name: string; visible: boolean; locked: boolean;
   transform: { x: number; y: number; scale: number; rotation: number };
-  pen: { color: string; width: number }; process: 'draw' | 'fill' | 'cut'; }
+  pen: Pen; process: 'draw' | 'fill' | 'cut';
+  lineWidth?: number;                     // Strichstärke über die Stiftbreite hinaus
+  second?: SecondStroke; }                // Schatten oder Kontur mit eigenem Stift
+interface Pen { color: string; width: number;
+  kind?: 'fine' | 'gel' | 'marker' | 'watercolor'; speed?: number; name?: string }
 ```
 
 | Ebene | Inhalt neben `LayerBase` |
 |---|---|
-| `text` | Text, Schrift, Versalhöhe in mm, Umbruch, Abstände, `variation`, `seed`, Kreistext, Verschiebungen je Zeile und Zeichen |
+| `text` | Text, Schrift, Versalhöhe in mm, Umbruch, Abstände, `variation`, `seed`, Kreistext, Verschiebungen je Zeile und Zeichen, `pens` (Stellen und Automatik), `frame` (Rahmen) |
 | `trace` | Bild, Breite in mm, vier Ecken (0..1), `params` |
 | `image` | Bild, Breite, Foto-Stil, `params`, Farbpalette, Schrift für ASCII |
 | `path` | Polylinien und Bézierwege, je mit eigener Farbe oder der des Stifts |
@@ -86,8 +91,9 @@ interface LayerBase { id: string; name: string; visible: boolean; locked: boolea
 | `generator` | Kennung, `params`, bei Bedarf eine Datei |
 
 - `transform`: Lage des Ebenen-Ursprungs auf dem Blatt in mm, Drehung in Grad im Uhrzeigersinn um diesen
-  Ursprung. Bei Text ist das der linke Rand auf Versalhöhe der ersten Zeile. (v1 drehte um die Mitte; die
+  Ursprung. Bei Text ist das der linke Rand auf Versalhöhe der ersten Zeile, mit Rahmen dessen linke obere Ecke. (v1 drehte um die Mitte; die
   Übernahme rechnet um.)
+- Felder mit `?` fehlen in Projekten, die es noch nicht kannten. Die öffnen weiter und zeichnen dasselbe.
 - `params` sind einfache Werte. Ihre Beschreibung (`Param[]`: Art, Grenzen, Vorgabe, Bezeichnung) liefert die
   Engine, die Oberfläche baut daraus die Regler.
 - Bilder, Schriftdateien, Modelle und Töne heißen nach dem SHA-256 ihres Inhalts und liegen getrennt vom
@@ -180,7 +186,8 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
 1. **Blatt wählen, lostippen.** Der Text läuft von selbst in sinnvollen Rändern und sitzt auf den Linien, wenn das
    Papier welche hat. Ohne weiteres Zutun ist das Ergebnis brauchbar.
 2. **Irgendwo hinklicken und schreiben**, oder einen Rahmen aufziehen: Der Text bricht darin um. „Einpassen“ wählt die
-   Größe so, dass er den Rahmen füllt, ohne überzulaufen, in lesbaren Grenzen.
+   Größe so, dass er den Rahmen füllt, ohne überzulaufen, in lesbaren Grenzen. Reicht der Platz selbst dann nicht, fehlen
+   ganze Zeilen am Ende, und das wird gemeldet. Anschriften werden kleiner, statt umzubrechen.
 3. **Anlässe** mit fertigen Feldern: Brief (Absender, Empfänger, Datum, Betreff, Text, Gruß), Umschlag, Postkarte,
    Klappkarte, Etikett. Man füllt Felder aus, die Plätze stimmen (Fensterumschlag nach DIN 5008).
 4. **Platte fotografieren** (Hauptweg, sobald das Papier schon etwas trägt oder nicht in der Ecke liegt). Papier auf die
@@ -189,7 +196,7 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
    der Matte gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
    zugleich. Das Foto liegt maßstäblich unter dem Entwurf; erkannte Linien und Kästchen werden zu Plätzen, auf die man
    tippt. Es wird nie mitgezeichnet und verlässt den Browser nicht. Ecken und Blattrand lassen sich von Hand nachziehen,
-   die geschätzte Abweichung in mm steht dabei. Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
+   die geschätzte Abweichung in mm steht dabei. Ein gedreht liegendes Blatt behält seine Drehung (`Paper.rotation`). Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
    Anlegeecke).
    Grund: Der A2L hat keine Kamera von oben (`support_birdseye: false`), und eine Website kommt nicht an die
    Druckerkamera. Das Foto über Bambu Handy landet erst in der Suite, also nach dem Entwurf, und bleibt die Gegenprobe.
@@ -198,7 +205,7 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
 
 **Passt es auf dem echten Papier?** Es muss klar sein, wo das Blatt auf der Matte liegt: Anlegeecke wählen, die
 Vorschau zeigt Matte und Blatt. „Lage einmessen“ zeichnet ein Kreuz auf ein Probeblatt; man misst zwei Abstände zum
-Rand, trägt sie ein, und der Versatz gilt ab dann für alle Projekte an diesem Drucker.
+Rand, trägt sie ein, und der Versatz gilt ab dann für alle Projekte an diesem Drucker (nur im `.lac`, die Sperre rechnet mit).
 
 ## 5b. Prüfblatt
 
@@ -276,7 +283,7 @@ Ebenen übertragbar.
 - **Ausgabe**: Die Suite speichert den Stift je Objekt als `toolhead_setting` (Name der Vorlage) neben `color` am
   Objekt in `2D/2dmodel.json` und das Tempo als `KCPenDraw: { speed }` in `object_settings` (so in echten
   Suite-Dateien, FileVersion 01.03.00.00). v1 hat beides nie gesetzt. Eigene Stifte bekommen die nächstliegende
-  Vorlage. Je Stift ein Objekt je Ebene, nach Stift sortiert, damit wenig gewechselt wird; vor dem Export steht
+  Vorlage. `drawing_colors` in den `plate_settings` nennt bei mehreren Farben deren Reihenfolge. Je Stift ein Objekt je Ebene, nach Stift sortiert, damit wenig gewechselt wird; vor dem Export steht
   dort, welche Stifte in welcher Reihenfolge gebraucht werden. Wahlweise eine Datei je Stift.
 
 ## 7. Ausgabe

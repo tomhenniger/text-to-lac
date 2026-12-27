@@ -16,7 +16,8 @@ export interface Glyph {
   id: string;
   advance: number;
   strokes: Stroke[];
-  source: 'screen' | 'paper' | 'import' | 'v1';
+  /** `derived` (aus eigenen Zeichen gebaut) und `borrowed` (aus einer eingebauten Schrift) gibt es nur im Satz, nie gespeichert. */
+  source: 'screen' | 'paper' | 'import' | 'v1' | 'derived' | 'borrowed';
   position: GlyphPosition;
   confidence?: number;
 }
@@ -101,11 +102,33 @@ export interface Paper {
   /** Lage der oberen linken Blattecke auf der Matte in mm. */
   matX: number;
   matY: number;
+  /** Drehung des Blatts auf der Matte um diese Ecke, Grad im Uhrzeigersinn. */
+  rotation: number;
 }
 
+export type PenKind = 'fine' | 'gel' | 'marker' | 'watercolor';
+
+/** Ein echter Stift. Projekte vor den Stiften kennen nur Farbe und Breite; das ist ein eigener Stift ohne Namen. */
 export interface Pen {
   color: string;
+  /** Strichbreite auf dem Papier in mm. */
   width: number;
+  kind?: PenKind | undefined;
+  /** Zeichentempo in mm/s; ohne Angabe gilt das des Maschinen-Presets. */
+  speed?: number | undefined;
+  /** Name eines eigenen Stifts. */
+  name?: string | undefined;
+}
+
+/** Zweiter Zug mit eigenem Stift. Maße in mm auf dem Papier, unabhängig von Größe und Drehung der Ebene. */
+export interface SecondStroke {
+  kind: 'shadow' | 'outline';
+  pen: Pen;
+  /** Versatz des Schattens nach rechts und unten. */
+  dx: number;
+  dy: number;
+  /** Luft zwischen Strich und Kontur. */
+  distance: number;
 }
 
 export interface LayerBase {
@@ -116,6 +139,9 @@ export interface LayerBase {
   transform: Transform;
   pen: Pen;
   process: ProcessKind;
+  /** Gewünschte Strichstärke in mm. Über der Stiftbreite entsteht sie durch mehrere versetzte Züge. */
+  lineWidth?: number | undefined;
+  second?: SecondStroke | undefined;
 }
 
 export interface Variation {
@@ -126,11 +152,41 @@ export interface Variation {
   /** Die folgenden Werte relativ zur Versalhöhe. */
   baseline: number;
   spacing: number;
+  /** Weiche Verformung ganzer Zeichen. */
   wobble: number;
   /** Größte Steigung einer Zeile (0,01 = 1 mm auf 100 mm). */
   drift: number;
   /** ± Grad. */
   slant: number;
+}
+
+/** Stelle mit eigenem Stift: Zeichen `from` bis vor `to`, gezählt wie in `glyphOverrides`. */
+export interface PenMark {
+  from: number;
+  to: number;
+  pen: Pen;
+}
+export interface PenCycle {
+  by: 'line' | 'word' | 'letter';
+  order: 'cycle' | 'random';
+  pens: Pen[];
+}
+export interface TextPens {
+  /** Aufsteigend und ohne Überschneidung. Gehen vor `auto`. */
+  marks: PenMark[];
+  auto: PenCycle | null;
+}
+
+/** Rahmen, in dem der Text umbricht; seine Breite ist `width`, sein Ursprung die linke obere Ecke. */
+export interface TextFrame {
+  height: number;
+  /** Größe so wählen, dass der Rahmen gefüllt ist; `size` zählt dann nicht. */
+  fit: boolean;
+  /** Größte Versalhöhe beim Einpassen. */
+  maxSize: number;
+  align: 'top' | 'middle' | 'bottom';
+  /** Beim Einpassen lieber kleiner werden als geschriebene Zeilen umzubrechen, etwa bei Anschriften. */
+  keepLines?: boolean | undefined;
 }
 
 export interface TextLayer {
@@ -159,6 +215,8 @@ export interface TextLayer {
   lineOffsets: { line: number; dx: number; dy: number }[];
   /** index zählt Zeichen im Text; char sichert, dass die Änderung nur gilt, solange dort dasselbe steht. */
   glyphOverrides: { index: number; char: string; dx: number; dy: number; variant: number | null }[];
+  pens?: TextPens | undefined;
+  frame?: TextFrame | undefined;
 }
 
 export interface TraceLayer {
@@ -238,6 +296,8 @@ export interface Doc {
   /** Unten nach oben. */
   layers: Layer[];
   underlay: Underlay | null;
+  /** Eigene Stifte dieses Projekts. */
+  pens?: Pen[] | undefined;
 }
 
 /** Striche mit gemeinsamem Stift, wie sie in den Export gehen. */
@@ -245,6 +305,8 @@ export interface StrokeGroup {
   name: string;
   /** Hex-Farbe oder null für den Stift der Ebene. */
   color: string | null;
+  /** Eigener Stift der Gruppe; geht vor `color`. */
+  pen?: Pen | undefined;
   strokes: Stroke[];
 }
 

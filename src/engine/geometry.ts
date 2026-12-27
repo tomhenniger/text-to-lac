@@ -1,4 +1,4 @@
-import type { Point, Stroke, Transform } from './types.ts';
+import type { Paper, Point, Stroke, Transform } from './types.ts';
 
 export interface Box {
   minX: number;
@@ -43,6 +43,9 @@ export function transformer(t: Transform): (p: Point) => Point {
   const s = Math.sin(a) * t.scale;
   return ([x, y]) => [t.x + x * c - y * s, t.y + x * s + y * c];
 }
+
+/** Punkt auf dem Blatt (mm ab seiner oberen linken Ecke) → Matten-mm. */
+export const sheetToMat = (p: Pick<Paper, 'matX' | 'matY' | 'rotation'>): ((p: Point) => Point) => transformer({ x: p.matX, y: p.matY, scale: 1, rotation: p.rotation });
 
 export function inverseTransformer(t: Transform): (p: Point) => Point {
   const a = (-t.rotation * Math.PI) / 180;

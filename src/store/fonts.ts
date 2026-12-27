@@ -1,9 +1,22 @@
 import { loadBuiltinFont } from '../engine/font/builtin.ts';
 import { type FontFace, faceOf } from '../engine/font/face.ts';
+import { completeFace, HELPER_FONTS } from '../engine/font/supplement.ts';
+import type { HandFont } from '../engine/types.ts';
 import { read } from './db.ts';
 import { outlineAsset } from './files.ts';
 
 const outlines = new Map<string, Promise<FontFace>>();
+
+const completed = new Map<string, { stamp: string; face: FontFace }>();
+/** Eigene Schrift mit Ergänztem; neu gerechnet nur, wenn sich die Schrift geändert hat. */
+async function handFace(font: HandFont): Promise<FontFace> {
+  const stamp = `${font.updatedAt} ${font.glyphs.reduce((n, g) => n + g.variants.length, 0)}`;
+  const known = completed.get(font.id);
+  if (known?.stamp === stamp) return known.face;
+  const face = completeFace(faceOf(font), await Promise.all(HELPER_FONTS.map((id) => loadBuiltinFont(id)!)));
+  completed.set(font.id, { stamp, face });
+  return face;
+}
 
 /**
  * Schrift zu einer Kennung: eigene, eingebaute oder TTF aus den Dateien. Läuft auch im Worker.
@@ -13,7 +26,7 @@ export async function loadFont(id: string): Promise<FontFace | null> {
   const assetId = outlineAsset(id);
   if (assetId === null) {
     const own = await read('fonts', id);
-    return own ? faceOf(own) : await (loadBuiltinFont(id) ?? null);
+    return own ? await handFace(own) : await (loadBuiltinFont(id) ?? null);
   }
   const known = outlines.get(id);
   if (known) return known;

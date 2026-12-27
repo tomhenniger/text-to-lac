@@ -6,6 +6,8 @@ import { createSheets, sheetArt } from '../../src/engine/template/sheet.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { DRAWINGS, renderDrawing } from '../support/drawings.ts';
 import { loadLegacy } from '../support/legacy.ts';
+import { formEn } from '../support/plate-scenes.ts';
+import { photographPlate } from '../support/plate.ts';
 import { binaryStl, cubeTriangles } from '../support/stl.ts';
 import { handwrite, photograph, SCANNER } from '../support/synth.ts';
 import { v1Font, v1Layout } from '../support/v1-data.ts';
@@ -24,7 +26,7 @@ test('Text schreiben, exportieren, neu laden', async ({ page }) => {
     const { doc } = hs.editor.useEditor.getState();
     const drawn = await hs.client.drawing.run('draw', { layer, paper: doc.paper });
     const groups = await hs.client.tasks.run('route', { groups: hs.document.placeLayers(doc, new Map([[layer.id, drawn]])) });
-    const lac = await hs.client.tasks.run('lac', { groups });
+    const lac = await hs.client.tasks.run('lac', { groups, offset: { dx: 0, dy: 0 } });
     const png = await hs.client.tasks.run('png', { groups, pxPerMm: 2, frame: { x: 0, y: 0, w: 300, h: 300 } });
     await hs.editor.flush();
     return { missing: drawn.missing, strokes: groups[0]!.strokes.length, zip: [...lac.slice(0, 2)], png: [...png.slice(1, 4)], id: doc.id };
@@ -41,6 +43,40 @@ test('Text schreiben, exportieren, neu laden', async ({ page }) => {
     return { id: doc.id, name: doc.name, layers: doc.layers.length };
   });
   expect(again).toEqual({ id: first.id, name: 'Karte', layers: 1 });
+});
+
+test('Umschlag mit zwei Stiften, eingemessenem Drucker und einer Datei je Stift', async ({ page }) => {
+  await openHarness(page);
+  const out = await page.evaluate(async () => {
+    const { hs } = window;
+    await hs.start.start();
+    const face = (await hs.fonts.loadFont('EMSReadability'))!;
+    const o = hs.occasions.OCCASIONS.find((x) => x.id === 'envelope-dl')!;
+    const paper = hs.occasions.occasionPaper(o);
+    const black = { color: '#000000', width: 0.5, kind: 'fine' as const };
+    const layers = hs.occasions.fillOccasion(o, { from: 'Max Muster', to: 'Jörg Groß\n12345 Köln' }, face, paper).map((p) => ({ id: p.field.id, name: p.field.id, visible: true, locked: false, transform: p.transform, pen: black, process: 'draw' as const, ...p.content }));
+    hs.editor.edit('Umschlag', (d) => ({ ...d, paper, layers }));
+    hs.pens.setPen(['to'], { color: '#F54336', width: 1, kind: 'marker', speed: 80 }, 'Stift');
+    await hs.printers.putPrinter({ ...hs.printers.activePrinter(), offset: { dx: 1.5, dy: -1 } });
+    const { doc } = hs.editor.useEditor.getState();
+    const drawn = new Map(await Promise.all(doc.layers.map(async (layer) => [layer.id, await hs.client.tasks.run('draw', { layer, paper })] as const)));
+    const groups = await hs.client.tasks.run('route', { groups: hs.document.placeLayers(doc, drawn) });
+    const steps = hs.tools.toolSteps(groups);
+    const sizes = await Promise.all([{ groups }, ...steps].map(async (s) => (await hs.client.tasks.run('lac', { groups: s.groups, offset: hs.printers.printerOffset() })).length));
+    await hs.editor.flush();
+    return { steps: steps.map((s) => [s.label.de, s.label.en, s.groups.length]), files: sizes.filter((n) => n > 1000).length };
+  });
+  expect(out.steps).toHaveLength(2);
+  expect(out.steps.map((s) => s[2])).toEqual([1, 1]);
+  expect(out.files).toBe(3);
+  await page.reload();
+  await page.waitForFunction(() => 'hs' in window);
+  const kept = await page.evaluate(async () => {
+    await window.hs.start.start();
+    const to = window.hs.editor.useEditor.getState().doc.layers.find((l) => l.id === 'to')!;
+    return { offset: window.hs.printers.printerOffset(), pen: to.pen };
+  });
+  expect(kept).toEqual({ offset: { dx: 1.5, dy: -1 }, pen: { color: '#F54336', width: 1, kind: 'marker', speed: 80 } });
 });
 
 test('v1-Daten übernehmen', async ({ page }) => {
@@ -123,7 +159,8 @@ test('Vorlage, 3D-Modell, Foto-Stil, SVG und Vorschau im Worker', async ({ page 
 test('Papier-Foto einlesen und damit schreiben', async ({ page }) => {
   const v1 = loadLegacy('fonts.js');
   const sheet = createSheets({ extent: 'basic', lang: 'de', format: 'A4', positions: false })[0]!;
-  const strokes = sheet.cells.filter((c) => c.kind === 'glyph').slice(0, 40).flatMap((c, i): Stroke[] => (handwrite(v1.SL_FONTS.EMSFelix!, c.key, 5, rngAt(1, i))?.strokes ?? []).map((s) => s.map(([x, y]): Point => [x + c.x + c.inkX + 1, y + c.y + c.baseY])));
+  const cells = sheet.cells.filter((c) => c.kind === 'glyph').slice(0, 40);
+  const strokes = cells.flatMap((c, i): Stroke[] => (handwrite(v1.SL_FONTS.EMSFelix!, c.key, 5, rngAt(1, i))?.strokes ?? []).map((s) => s.map(([x, y]): Point => [x + c.x + c.inkX + 1, y + c.y + c.baseY])));
   const photo = await encodePng(photograph(sheetArt(sheet, 1), [{ strokes, ink: { rgb: [30, 40, 110], width: 0.5 } }], { ...SCANNER, pxPerMm: 8 }, 1));
   await openHarness(page);
   const out = await page.evaluate(async (data) => {
@@ -136,9 +173,9 @@ test('Papier-Foto einlesen und damit schreiben', async ({ page }) => {
     const face = (await hs.fonts.loadFont('hw_foto'))!;
     const layer = { id: 'x', name: '', visible: true, locked: false, transform: { x: 0, y: 0, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer('abc', face) };
     const d = await hs.client.drawing.run('draw', { layer, paper: hs.papers.newPaper() });
-    return { glyphs: font.glyphs.length, steps: steps.length, strokes: d.groups[0]?.strokes.length ?? 0, missing: d.missing };
+    return { keys: font.glyphs.map((g) => g.key).sort(), steps: steps.length, strokes: d.groups[0]?.strokes.length ?? 0, missing: d.missing };
   }, base64(photo));
-  expect(out.glyphs).toBe(21);
+  expect(out.keys).toEqual(cells.map((c) => c.key).sort());
   expect(out.steps).toBeGreaterThan(1);
   expect(out.strokes).toBeGreaterThan(2);
   expect(out.missing).toEqual([]);
@@ -183,6 +220,35 @@ test('Zeichnung nachzeichnen, Blatt finden, Dateien der Generatoren', async ({ p
   expect(out.palette).toBeGreaterThan(0);
 });
 
+test('Platte fotografieren: Lage, Blatt drehen, Unterlage, nur das Blatt', async ({ page }) => {
+  const { image } = photographPlate({ width: 1300, k1: -0.02, sheets: [{ w: 165, h: 215.9, x: 140, y: 150, rotation: -6, rgb: [242, 240, 234], print: formEn }] });
+  const png = await encodePng(image);
+  await openHarness(page);
+  const out = await page.evaluate(async (data) => {
+    const { hs } = window;
+    const { tasks } = hs.client;
+    const imageId = await hs.imports.addImage(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], 'platte.png'));
+    const steps: number[] = [];
+    const r = await tasks.run('plate', { imageId }, { onProgress: (d) => steps.push(d) });
+    const { lens } = r;
+    const sheet = r.sheets[0];
+    if (!lens || !sheet) return null;
+    const corners = hs.plate.sheetCorners(lens, sheet);
+    const again = await tasks.run('plateSheet', { imageId, lens, corners });
+    const side = await tasks.run('turnSheet', { imageId, lens, sheet, quarter: 1 });
+    const under = await hs.imports.addImage(new File([await tasks.run('plateImage', { imageId, lens })], 'unterlage.png'));
+    const paper = hs.plate.paperFrom(sheet, hs.papers.newPaper());
+    const loose = await tasks.run('looseSheet', { imageId, corners, paper });
+    hs.editor.edit('Foto', (d) => ({ ...d, paper, underlay: hs.plate.plateUnderlay(under, paper) }));
+    await hs.editor.flush();
+    const saved = await hs.library.loadDoc(hs.editor.useEditor.getState().doc.id);
+    return { ask: r.ask, steps: steps.length, places: [sheet, again, loose!.sheet].map((x) => x.places.length), side: side.pose.w, rotation: saved?.paper.rotation, under: saved?.underlay?.width };
+  }, base64(png));
+  expect(out).toMatchObject({ ask: [], places: [5, 5, 5], side: 215.9, under: 335 });
+  expect(out!.steps).toBeGreaterThan(0);
+  expect(out!.rotation).toBeCloseTo(-6, 0);
+});
+
 test('Abbruch, Zeitgrenze und Ersetzen wartender Aufträge', async ({ page }) => {
   await openHarness(page);
   const out = await page.evaluate(async () => {
@@ -199,7 +265,7 @@ test('Abbruch, Zeitgrenze und Ersetzen wartender Aufträge', async ({ page }) =>
     const next = outcome(e.run('draw', { layer: layer(2), paper }, { key: 'x' }));
     const first = [await long, await old, await next];
     const slow = await outcome(e.run('route', { groups }, { limit: 0.1 }));
-    const blocked = await e.run('lac', { groups: [{ ...groups[0]!, strokes: [[[0, 0], [10, 10]]] }] }).then(() => null, (x: { code: string; violations?: unknown[] }) => [x.code, x.violations?.length]);
+    const blocked = await e.run('lac', { groups: [{ ...groups[0]!, strokes: [[[0, 0], [10, 10]]] }], offset: { dx: 0, dy: 0 } }).then(() => null, (x: { code: string; violations?: unknown[] }) => [x.code, x.violations?.length]);
     const bad = await outcome(e.run('scan', { file: new Blob(['<svg onload=alert(1)>'.repeat(10)]) }));
     return { first, slow, blocked, bad, after: await outcome(e.run('draw', { layer: layer(1), paper })) };
   });

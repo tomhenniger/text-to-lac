@@ -16,6 +16,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "pruefstand": "node tools/pruefstand/run.ts",
+    "platte": "node tools/pruefstand/plate.ts",
     "vorlage": "node tools/vorlage.ts"
   },
   "dependencies": {

@@ -1,30 +1,10 @@
-import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { promisify } from 'node:util';
 import { DRAWINGS } from '../../tests/support/drawings.ts';
 import { SCENARIOS } from '../../tests/support/scenarios.ts';
+import { head, line, n, one, pool } from './pool.ts';
 import type { ScanResult, Score } from './scan-one.ts';
 import type { TraceResult } from './trace-one.ts';
 
-const run = promisify(execFile);
-const one = async <T>(script: string, i: number): Promise<T> => JSON.parse((await run(process.execPath, [`${import.meta.dirname}/${script}`, String(i)], { maxBuffer: 1e8 })).stdout) as T;
-
-/** Jede Seite in einem eigenen Prozess, höchstens sechs zugleich, damit die Zeiten vergleichbar bleiben. */
-async function pool<T>(jobs: (() => Promise<T>)[], width = 6): Promise<T[]> {
-  const out: T[] = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: width }, async () => {
-    while (next < jobs.length) {
-      const i = next++;
-      out[i] = await jobs[i]!();
-    }
-  }));
-  return out;
-}
-
-const n = (v: number, d: number): string => v.toFixed(d).replace('.', ',');
-const head = (cols: string[]): string[] => [`| ${cols.join(' | ')} |`, `|${cols.map((_, i) => (i ? '--:' : '---')).join('|')}|`];
-const line = (cells: string[]): string => `| ${cells.join(' | ')} |`;
 const scanRow = (name: string, a: Score, b: Score): string =>
   line([name, `${a.found}/${a.expected}`, `${b.found}/${b.expected}`, n(a.mean, 3), `**${n(b.mean, 3)}**`, n(a.p95, 2), `**${n(b.p95, 2)}**`, n(a.strokeError, 2), `**${n(b.strokeError, 2)}**`]);
 

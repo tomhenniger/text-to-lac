@@ -6,8 +6,11 @@ export interface Slot {
   variant: number;
   position: GlyphPosition;
   kind: 'glyph' | 'sentence';
+  /** Gehört zum Minimum, mit dem die Schrift schon benutzbar ist. */
+  starter?: true;
 }
-export type Extent = 'basic' | 'detailed';
+/** `text` ist die Liste, aus der „Nur was ich brauche“ auswählt. */
+export type Extent = 'minimum' | 'basic' | 'detailed' | 'text';
 
 const LOWER = 'abcdefghijklmnopqrstuvwxyz';
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -15,12 +18,14 @@ const DIGITS = '0123456789';
 const GERMAN_LOWER = 'äöüß';
 const GERMAN_UPPER = 'ÄÖÜ';
 const PUNCTUATION = '.,;:!?-\'()"@€&+=/%';
-/** Kommt so oft vor, dass eine einzelne Form sofort auffällt. Füllt Einfach auf genau 14 Reihen zu 8. */
-const FREQUENT = 'abcdefghiklmnoprstuvwzäüß';
+const MINIMUM: Record<Lang, string> = { de: `${LOWER}ß.,!?`, en: `${LOWER}.,!?` };
+/** Was Einfach dazunimmt. Das Minimum füllt 4 Reihen zu 8, dies genau 10 weitere: eine Seite. */
+const MORE: Record<Lang, string> = { de: `äöü${UPPER}ÄÖÜ${DIGITS};:-'()"@€&+=/%`, en: `${UPPER}${DIGITS};:-'()"@$£&+=/%#` };
+/** Kommt so oft vor, dass eine einzelne Form sofort auffällt: zweite Formen, für die häufigsten eine dritte. */
+const AGAIN: Record<Lang, readonly [string, string]> = { de: ['abcdefghiklmnoprstuvwz', 'en'], en: ['abcdefghiklmnoprstuvwy', 'etaoin'] };
 const EXTENDED = 'éèêáàâçñæøåÉÈÀÇÑÆØÅ–„“‚‘’…*#§°$£_[]<>|~×÷';
 
-/** Die Zeichen, die eine einfache Schrift abdeckt. */
-export const BASIC_CHARS = LOWER + UPPER + DIGITS + GERMAN_LOWER + GERMAN_UPPER + PUNCTUATION;
+const TEXT_CHARS = LOWER + UPPER + DIGITS + GERMAN_LOWER + GERMAN_UPPER + PUNCTUATION + EXTENDED;
 
 export const JOINS: Record<Lang, string[]> = {
   de: ['ch', 'sch', 'ck', 'ei', 'ie', 'en', 'er', 'st', 'tt', 'll', 'ff', 'ss', 'nn', 'mm', 'te', 'ge', 'be', 'un', 'in', 'an', 'au', 'eu', 'ng', 'sp', 'tz', 'pf', 'qu'],
@@ -38,7 +43,9 @@ export const SENTENCES: Record<Lang, readonly string[]> = {
 const each = (chars: string | string[], variants: number, position: GlyphPosition = 'any'): Slot[] =>
   [...chars].flatMap((key) => Array.from({ length: variants }, (_, variant): Slot => ({ key, variant, position, kind: 'glyph' })));
 
-const basic = (): Slot[] => [...BASIC_CHARS].flatMap((key) => each([key], FREQUENT.includes(key) ? 2 : 1));
+const minimum = (lang: Lang): Slot[] => each(MINIMUM[lang], 1).map((s) => ({ ...s, starter: true }));
+
+const basic = (lang: Lang): Slot[] => [...minimum(lang), ...each(MORE[lang], 1), ...AGAIN[lang].flatMap((chars, i) => each(chars, 1).map((s) => ({ ...s, variant: i + 1 })))];
 
 const detailed = (lang: Lang): Slot[] => [
   ...each(LOWER + GERMAN_LOWER, 4),
@@ -52,16 +59,20 @@ const detailed = (lang: Lang): Slot[] => [
   ...[...LOWER].flatMap((c) => (['initial', 'medial', 'final'] as const).flatMap((p) => each(c, 1, p))),
 ];
 
+const LISTS: Record<Extent, (lang: Lang) => Slot[]> = { minimum, basic, detailed, text: () => each(TEXT_CHARS, 1) };
 const cache = new Map<string, readonly Slot[]>();
 export function slotList(extent: Extent, lang: Lang): readonly Slot[] {
-  const id = extent === 'basic' ? 'basic' : `detailed-${lang}`;
+  const id = `${extent}-${lang}`;
   let list = cache.get(id);
   if (!list) {
-    list = extent === 'basic' ? basic() : detailed(lang);
+    list = LISTS[extent](lang);
     cache.set(id, list);
   }
   return list;
 }
+
+/** Kann die Vorlage „Nur was ich brauche“ dieses Zeichen drucken? Sonst bleibt der Weg am Bildschirm. */
+export const isPrintable = (key: string): boolean => TEXT_CHARS.includes(key);
 
 const joins = new Set(Object.values(JOINS).flat());
 /** Ganze Wörter gelten nur an Wortgrenzen, Verbindungen wie „sch“ überall. */

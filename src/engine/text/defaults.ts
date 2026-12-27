@@ -10,7 +10,7 @@ export function variationFrom(style: StyleProfile, cap: number, outline = false)
     baseline: style.baselineJitter / cap,
     spacing: style.spacingJitter / cap,
     drift: style.baselineDrift / 1000,
-    wobble: style.measured ? 0.004 : 0.012,
+    wobble: 0.012,
     slant: style.measured ? 1 : 2,
   };
 }

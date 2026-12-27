@@ -8,7 +8,7 @@ export interface StyleSample {
   strokes: Stroke[];
 }
 
-const median = (v: readonly number[]): number => {
+export const median = (v: readonly number[]): number => {
   const s = [...v].sort((a, b) => a - b);
   return s.length ? (s[(s.length - 1) >> 1]! + s[s.length >> 1]!) / 2 : 0;
 };
@@ -50,7 +50,7 @@ function splitWords(s: StyleSample): Word[] | null {
 }
 
 /** Mittlere Neigung der senkrechten Züge in Grad, positiv nach rechts. */
-function slantOf(strokes: readonly Stroke[]): number | null {
+export function slantOf(strokes: readonly Stroke[]): number | null {
   const parts: { a: number; l: number }[] = [];
   for (const s of strokes) {
     const p = resample(s, 40);
