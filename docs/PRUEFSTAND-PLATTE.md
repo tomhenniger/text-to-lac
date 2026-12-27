@@ -8,7 +8,7 @@ Stand 27.12.2026. Neu messen:
 
 ## Echte Fotos
 
-**Geprüft an genau zwei Aufnahmen** mit dem Handy (5712 × 4284 px), je ein leeres A4-Blatt auf einem Sofa:
+**Geprüft an genau zwei Aufnahmen** mit dem Handy (5712 × 4284 px), je ein leeres A4-Blatt auf grobem Stoff:
 
 - Foto 1: STRONG-GRIP mit spiegelnder Schutzfolie, zwei Magnete, das Blatt ragt 1 bis 3 mm vorn über die Platte.
 - Foto 2: LIGHT-GRIP auf dem Kopf, ohne Folie und Magnete, das Blatt liegt auf der Griffleiste.

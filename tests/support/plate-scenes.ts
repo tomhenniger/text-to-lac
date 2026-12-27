@@ -64,7 +64,7 @@ const letter: PaperPrint = {
   texts: Array.from({ length: 30 }, (_, i) => ({ x: 20, y: 35 + i * 7, size: 2.8, text: ['Mit diesem Schreiben laden wir Sie herzlich zu unserem Sommerfest ein, das in', 'The quick brown fox jumps over the lazy dog while seven quiet zebras watch us', 'diesem Jahr am ersten Samstag im Juli stattfindet. Für Essen und Getränke ist'][i % 3]! })),
 };
 
-/** Graubraunes Sofa, wie auf den echten Fotos. */
+/** Graubrauner grober Stoff als Untergrund. */
 const SOFA = { desk: [138, 120, 100] as Rgb, weave: { kind: 'cloth', amount: 24 }, light: [0.95, 0.9, 1, 1], eye: [150, 175, 640], view: 0.38, k1: -0.015 } satisfies Partial<PlateShot>;
 
 export const SCENES: Scene[] = [
