@@ -8,7 +8,7 @@ import type { Trial } from '../../engine/font/trial.ts';
 import { type Extent, isPrintable } from '../../engine/template/charset.ts';
 import { charsOf, createSampleSheets, createSheets, type PaperFormat, sampleArt, sheetArt } from '../../engine/template/sheet.ts';
 import { useFormat } from '../../i18n/format.ts';
-import { useLang, useTexts } from '../../i18n/index.ts';
+import { textsOf, useLang, useTexts } from '../../i18n/index.ts';
 import { fileName } from '../../store/files.ts';
 import { useLibrary } from '../../store/library.ts';
 import { setSettings } from '../../store/settings.ts';
@@ -35,12 +35,14 @@ const printed = (choice: Exclude<Choice, 'sample'>): Extent => (choice === 'mini
 /** Wie viel und womit: die Leiter vom Minimum bis zur Textprobe, daneben das Blatt, das dabei herauskommt. */
 export default function Choose({ font, choice: asked, text, lang, format }: Session) {
   const t = useTexts(texts);
+  const example = textsOf(texts, lang);
   const f = useFormat();
   const ui = useLang();
   const fonts = useLibrary((s) => s.fonts);
   const touch = useMedia('(pointer: coarse)');
   const [medium, setMedium] = useState<'screen' | 'paper' | null>(null);
-  const [typed, setTyped] = useState(text || t.onlyExample);
+  const [own, setOwn] = useState(text || null);
+  const typed = own ?? example.onlyExample;
   const [busy, setBusy] = useState(false);
   const [length, setLength] = useState<Length>('short');
   const [begun, setBegun] = useState<readonly ('screen' | 'paper')[]>([]);
@@ -51,9 +53,9 @@ export default function Choose({ font, choice: asked, text, lang, format }: Sess
 
   useEffect(() => {
     let live = true;
-    void demoStrips(lang, t.strip).then((s) => live && setStrips(s), () => undefined);
+    void demoStrips(lang, example.strip).then((s) => live && setStrips(s), () => undefined);
     return () => void (live = false);
-  }, [lang, t.strip]);
+  }, [lang, example.strip]);
 
   useEffect(() => {
     let live = true;
@@ -77,7 +79,7 @@ export default function Choose({ font, choice: asked, text, lang, format }: Sess
     if (value === 'sample') return { value, label: t.sample, count: Math.ceil([...sampleTextFor(lang, sampleLength)].length / 100), left: 1, lines: [short ? t.sampleShort : t.sampleText] };
     const left = open[value].length;
     const extra = all.basic.length - all.minimum.length;
-    const about = value === 'minimum' ? t.minimumText(all.minimum.length, lang === 'de') : value === 'basic' ? t.basicText(extra) : t.detailedText;
+    const about = value === 'minimum' ? t.minimumText(all.minimum.length, lang === 'de') : value === 'basic' ? t.basicText(extra) : t.detailedText(example.joins);
     const have = all[value].length - left;
     return { value, label: t[value], count: minutesOf(open[value]), left, lines: [about, ...(font && have && left ? [t.some(have, all[value].length)] : [])] };
   });
@@ -154,7 +156,7 @@ export default function Choose({ font, choice: asked, text, lang, format }: Sess
                     <span key={x}>{x}</span>
                   ))}
                 </span>
-                <ProofView proof={strips[o.value] ?? null} x={4} y={3.5} w={(strips[o.value]?.w ?? 78) + 8} h={16} pen={0.62} label={t.stripLabel(t.strip)} className="cap-strip" />
+                <ProofView proof={strips[o.value] ?? null} x={4} y={3.5} w={(strips[o.value]?.w ?? 78) + 8} h={16} pen={0.62} label={t.stripLabel(example.strip)} className="cap-strip" />
               </Row>
             )}
           </OptionList>
@@ -168,7 +170,7 @@ export default function Choose({ font, choice: asked, text, lang, format }: Sess
               <span>{t.onlyText}</span>
             </label>
             <span className="ui-field cap-input" data-size="md">
-              <input id={id} value={typed} maxLength={60} aria-label={t.onlyLabel} onChange={(e) => { setTyped(e.target.value); if (choice !== 'text') pick('text'); }} />
+              <input id={id} value={typed} maxLength={60} aria-label={t.onlyLabel} onChange={(e) => { setOwn(e.target.value); if (choice !== 'text') pick('text'); }} />
             </span>
             <span className="cap-chars" aria-live="polite">
               {charsOf(typed).map((c) => (

@@ -38,6 +38,21 @@ const axe = async (page: Page): Promise<void> => {
   await tabThrough(page);
 };
 
+test('Beispiele folgen der Schriftsprache, nicht der Sprache der Oberfläche', async ({ page }) => {
+  await open(page, '?ansicht=erfassen', { lang: 'en', writingLang: 'de' });
+  const ladder = page.getByRole('radiogroup', { name: 'Amount' });
+  await expect(ladder).toContainText('a to z, ß and four');
+  await expect(ladder).toContainText('plus ch, sch, ei, short words');
+  await expect(page.getByRole('img', { name: /^Hanna mag Kaffee: how the pen writes/ })).toHaveCount(4);
+  const own = page.getByRole('textbox', { name: 'Your text' });
+  await expect(own).toHaveValue('Alles Gute, Oma!');
+  await page.getByRole('button', { name: /^Language of your texts/ }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await expect(ladder).toContainText('plus th, ing, ea, short words');
+  await expect(page.getByRole('img', { name: /^Hannah likes tea: how the pen writes/ })).toHaveCount(4);
+  await expect(own).toHaveValue('Happy birthday, Gran!');
+});
+
 test('Am Bildschirm schreiben: speichert von selbst, Widerrufen, neu laden, weiter', async ({ page }) => {
   await open(page, '?ansicht=erfassen');
   await page.getByRole('radio', { name: 'Bildschirm' }).click();
