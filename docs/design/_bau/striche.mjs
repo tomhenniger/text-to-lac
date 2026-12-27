@@ -1,0 +1,75 @@
+// Ein-Linien-Pfade aus app/fonts.js, in Millimetern (Ursprung oben links, y nach unten).
+import fs from 'node:fs';
+import vm from 'node:vm';
+const ctx = { window: {} };
+vm.runInNewContext(fs.readFileSync(new URL('../../../app/fonts.js', import.meta.url), 'utf8'), ctx);
+export const FONTS = ctx.window.SL_FONTS;
+
+export const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// glattes Rauschen: 1-D, -1..1
+export const rauschen = saat => { const r = zufall(saat), g = Array.from({ length: 256 }, () => r() * 2 - 1); return x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return g[i & 255] * (1 - u) + g[i + 1 & 255] * u; }; };
+
+/** Text setzen. leben 0..1 streut Grundlinie, Größe, Neigung und verformt jeden Buchstaben ein wenig. */
+export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breite = Infinity, zeile = 9, leben = .5, saat = 1, richten = 'links', wort = 1 } = {}) {
+  const f = FONTS[font], k = versal / f.capheight, r = zufall(saat), n1 = rauschen(saat + 7), n2 = rauschen(saat + 13);
+  const adv = c => { const g = f.glyphs[c]; if (!g) throw new Error(`Glyphe „${c}“ fehlt in ${font}`); return g.adv * k * (c === ' ' ? wort : 1) + leben * .05 * versal; };
+  const weite = s => [...s].reduce((a, c) => a + adv(c), 0);
+  const zeilen = [];
+  for (const absatz of text.split('\n')) {
+    let akt = '';
+    for (const w of absatz.split(' ')) { const v = akt ? akt + ' ' + w : w; if (weite(v) > breite && akt) { zeilen.push(akt); akt = w; } else akt = v; }
+    zeilen.push(akt);
+  }
+  const strokes = []; let maxB = 0;
+  zeilen.forEach((z, zi) => {
+    const w = weite(z); maxB = Math.max(maxB, w);
+    let cx = x + (richten === 'mitte' ? (breite - w) / 2 : richten === 'rechts' ? breite - w : 0) + (richten === 'links' ? leben * r() * versal * .25 : 0);
+    const grund = y + versal + zi * zeile, drift = (r() - .5) * leben * .006;
+    for (const c of z) {
+      const g = f.glyphs[c], gr = 1 + (r() - .5) * .13 * leben, dy = (r() - .5) * .16 * leben * versal, nei = (r() - .5) * .12 * leben, ab = (r() - .5) * .07 * leben * versal, ph = r() * 200;
+      for (const s of g.strokes) strokes.push(s.map(([px, py]) => {
+        const u = px * k * gr, v = py * k * gr, am = .034 * leben * versal;
+        const xx = cx + u + v * nei + n1(ph + py / 210 + px / 400) * am, yy = grund - v + dy + (cx - x) * drift + n2(ph + px / 210) * am;
+        return [xx, yy];
+      }));
+      cx += adv(c) + ab;
+    }
+  });
+  strokes.zeilen = zeilen; strokes.breite = maxB; strokes.hoehe = versal + (zeilen.length - 1) * zeile;
+  return strokes;
+}
+const F = n => +n.toFixed(2);
+/** weicher Pfad (Catmull-Rom als Bézier); Ecken bleiben Ecken. */
+export function pfad(strokes, { weich = true, stellen = 2 } = {}) {
+  const f = n => +n.toFixed(stellen);
+  return strokes.map(s => {
+    if (!weich || s.length < 3) return 'M' + s.map(p => f(p[0]) + ' ' + f(p[1])).join('L');
+    let d = `M${f(s[0][0])} ${f(s[0][1])}`;
+    const spitz = i => { if (i <= 0 || i >= s.length - 1) return true; const a = [s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]], b = [s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1]]; const l = Math.hypot(...a) * Math.hypot(...b) || 1; return (a[0] * b[0] + a[1] * b[1]) / l < .35; };
+    for (let i = 0; i < s.length - 1; i++) {
+      const p0 = s[i - 1] || s[i], p1 = s[i], p2 = s[i + 1], p3 = s[i + 2] || p2, len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const t = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.min(l / 6, len / 3); return [(b[0] - a[0]) / l * m, (b[1] - a[1]) / l * m]; };
+      const a = spitz(i) ? [0, 0] : t(p0, p2), b = spitz(i + 1) ? [0, 0] : t(p1, p3);
+      d += `C${f(p1[0] + a[0])} ${f(p1[1] + a[1])} ${f(p2[0] - b[0])} ${f(p2[1] - b[1])} ${f(p2[0])} ${f(p2[1])}`;
+    }
+    return d;
+  }).join('');
+}
+export const verschiebe = (st, dx, dy, s = 1) => st.map(q => q.map(([a, b]) => [a * s + dx, b * s + dy]));
+export const huelle = st => { let a = [1e9, 1e9, -1e9, -1e9]; for (const s of st) for (const [x, y] of s) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; return { x: a[0], y: a[1], w: a[2] - a[0], h: a[3] - a[1] }; };
+export const laenge = st => st.reduce((n, s) => n + s.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - s[i][0], p[1] - s[i][1]), 0), 0);
+/** Annahmen: 50 mm/s zeichnen, 100 mm/s Leerfahrt (Werte aus app/configs.js), 0,35 s je Heben/Senken (geschätzt). */
+export function zahlen(st) {
+  const l = laenge(st); let leer = 0;
+  for (let i = 1; i < st.length; i++) { const a = st[i - 1].at(-1), b = st[i][0]; leer += Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  return { striche: st.length, laenge: l, leer, dauer: l / 50 + leer / 100 + st.length * .35 };
+}
+/** kurze Leerfahrten: immer das nächste freie Ende, Striche umkehrbar */
+export function ordne(st) {
+  const rest = [...st], out = []; let p = [0, 0];
+  while (rest.length) { let b = 0, bd = 1e9, um = false; rest.forEach((s, i) => { const e = s.at(-1), d1 = Math.hypot(s[0][0] - p[0], s[0][1] - p[1]), d2 = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d1 < bd) { bd = d1; b = i; um = false; } if (d2 < bd) { bd = d2; b = i; um = true; } }); let s = rest.splice(b, 1)[0]; if (um) s = [...s].reverse(); out.push(s); p = s.at(-1); }
+  return out;
+}
+export const zahl = (n, d = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+export const zeit = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+export const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
