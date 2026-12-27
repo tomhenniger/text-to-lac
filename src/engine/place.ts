@@ -1,7 +1,8 @@
 import type { FontFace } from './font/face.ts';
 import { type Box, bbox, clamp, mapStrokes, sheetToMat, transformer } from './geometry.ts';
 import { MAT } from './machine/a2l.ts';
-import { NO_OFFSET, type Offset, reachable } from './output/guard.ts';
+import { NO_OFFSET, type Offset } from './output/guard.ts';
+import { limits, reachableBox } from './reach.ts';
 import { newTextLayer } from './text/defaults.ts';
 import type { Drawing, Paper, Point, TextFrame, TextLayer, Transform } from './types.ts';
 
@@ -34,25 +35,21 @@ export function paperMargins(paper: Paper): Margins {
   return { left: m, top: m, right: m, bottom: m };
 }
 
+/** Schmaler ist kein Platz mehr für etwas Neues. */
+const LEAST = 10;
 /**
- * Fläche auf dem Blatt, auf der Text stehen soll: innerhalb der Ränder und dort, wo der Stift hinkommt. Der A2L erreicht
- * die obersten 45 mm der Matte nicht, bei A4 hoch fehlt deshalb immer ein Streifen. Liegt das Blatt gedreht, weicht je
- * Grenze die Seite zurück, die weniger Fläche kostet.
+ * Fläche auf dem Blatt, auf der Neues stehen soll: innerhalb der Ränder und dort, wo der Stift hinkommt. Der A2L erreicht
+ * die obersten 45 mm der Matte nicht, bei A4 hoch fehlt deshalb immer ein Streifen. Liegt das Blatt gedreht, ist es das
+ * größte aufrechte Rechteck darin. Lassen die Ränder nichts übrig, zählt nur noch der Stift, sonst das Blatt.
  */
 export function writableArea(paper: Paper, offset: Offset = NO_OFFSET, margins = paperMargins(paper)): Box {
-  const a = reachable('draw', offset);
-  const box: Box = { minX: margins.left, minY: margins.top, maxX: paper.w - margins.right, maxY: paper.h - margins.bottom };
-  const angle = (paper.rotation * Math.PI) / 180;
-  const [c, s] = [Math.cos(angle), Math.sin(angle)].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)) as [number, number];
-  // Jede Grenze der Maschine als nx·x + ny·y <= limit in Blattmaßen.
-  const limits: [number, number, number][] = [[c, -s, a.maxX - paper.matX], [-c, s, paper.matX - a.minX], [s, c, a.maxY - paper.matY], [-s, -c, paper.matY - a.minY]];
-  for (const [nx, ny, limit] of limits) {
-    const over = nx * (nx > 0 ? box.maxX : box.minX) + ny * (ny > 0 ? box.maxY : box.minY) - limit;
-    if (over <= 0) continue;
-    if (ny === 0 || (nx !== 0 && (box.maxY - box.minY) * Math.abs(ny) <= (box.maxX - box.minX) * Math.abs(nx))) box[nx > 0 ? 'maxX' : 'minX'] -= over / nx;
-    else box[ny > 0 ? 'maxY' : 'minY'] -= over / ny;
-  }
-  return box;
+  const all = limits(paper, offset);
+  const within = (m: Margins): Box => ({ minX: m.left, minY: m.top, maxX: paper.w - m.right, maxY: paper.h - m.bottom });
+  const roomy = (b: Box): boolean => b.maxX - b.minX >= LEAST && b.maxY - b.minY >= LEAST;
+  const box = reachableBox(within(margins), all);
+  if (roomy(box)) return box;
+  const bare = reachableBox(within({ left: 1, top: 1, right: 1, bottom: 1 }), all);
+  return roomy(bare) ? bare : within(margins);
 }
 
 /** Schriftgröße, die auf dieses Blatt passt: auf Linien etwa halbe Zeilenhöhe, sonst nach der Blattbreite. */

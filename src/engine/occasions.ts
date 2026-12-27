@@ -1,7 +1,8 @@
 import type { FontFace } from './font/face.ts';
 import { NO_OFFSET, type Offset } from './output/guard.ts';
 import { newPaper } from './papers.ts';
-import { frameText, type PlacedText, placePaper, writableArea } from './place.ts';
+import { frameText, type PlacedText, placePaper } from './place.ts';
+import { limits, reaches } from './reach.ts';
 import type { Label, Lang, Paper, TextFrame, TextLayer } from './types.ts';
 
 export interface OccasionField {
@@ -95,8 +96,8 @@ export const occasionPaper = (o: Occasion): Paper => placePaper(newPaper(o.paper
 
 /** Felder, die der Stift auf diesem Blatt ganz erreicht. Den anderen fehlt der Streifen oben auf der Matte. */
 export function reachableFields(o: Occasion, paper: Paper = occasionPaper(o), offset: Offset = NO_OFFSET): Set<string> {
-  const a = writableArea(paper, offset, { left: 0, top: 0, right: 0, bottom: 0 });
-  return new Set(o.fields.filter((f) => f.x >= a.minX && f.y >= a.minY && f.x + f.w <= a.maxX + 1e-9 && f.y + f.h <= a.maxY + 1e-9).map((f) => f.id));
+  const all = limits(paper, offset);
+  return new Set(o.fields.filter((f) => reaches(all, { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h })).map((f) => f.id));
 }
 
 /** Setzt die ausgefüllten Felder als eingepasste Texte. Leere Felder ergeben keine Ebene. */
