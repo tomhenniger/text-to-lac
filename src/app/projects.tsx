@@ -29,7 +29,7 @@ async function remove(id: string): Promise<void> {
   const doc = await loadDoc(id);
   if (!doc) return;
   await deleteDoc(id);
-  notify({ tone: 'info', title: { de: texts.removed.de(doc.name), en: texts.removed.en(doc.name) }, action: { label: texts.restore, run: () => void saveDoc(doc).catch(report) } });
+  notify({ tone: 'info', title: { de: texts.removed.de(doc.name), en: texts.removed.en(doc.name) }, actions: [{ label: texts.restore, run: () => void saveDoc(doc).catch(report) }] });
 }
 
 /** Alle gespeicherten Projekte zum Öffnen und Löschen. Start und Menü zeigen nur die letzten. */

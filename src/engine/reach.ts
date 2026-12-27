@@ -73,6 +73,8 @@ export interface Unreachable {
   share: number;
 }
 const PITCH = 4;
+/** Fester Ursprung weit draußen: So treffen sich die Linien benachbarter Flächen. */
+const ORIGIN: Stroke = [[-3000, -3000], [-3000, -3000], [-3000, -3000]];
 
 /** Was der Stift auf einer konvexen Fläche nicht erreicht: auf dem Blatt oder, für das Plattenfoto, auf der ganzen Platte. */
 export function unreachable(paper: Paper, offset: Offset = NO_OFFSET, poly: readonly Point[] = sheetPoly(paper)): Unreachable {
@@ -81,7 +83,7 @@ export function unreachable(paper: Paper, offset: Offset = NO_OFFSET, poly: read
   const inside = over.reduce<readonly Point[]>((p, l) => cut(p, l), poly);
   const whole = area(poly);
   return {
-    hatch: over.length ? hatchPolygons(inside.length > 2 ? [[...poly], [...inside]] : [[...poly]], PITCH, -45) : [],
+    hatch: over.length ? hatchPolygons([ORIGIN, [...poly], ...(inside.length > 2 ? [[...inside]] : [])], PITCH, -45) : [],
     edges: over.flatMap((l) => {
       const on = inside.filter((p) => Math.abs(past(l, p)) < EPS);
       return on.length > 1 ? [[on[0]!, on.at(-1)!]] : [];

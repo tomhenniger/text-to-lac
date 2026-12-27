@@ -23,12 +23,14 @@ export function go(view: string, params: Record<string, string> = {}, replace = 
   const query = new URLSearchParams({ ...(view && { ansicht: view }), ...params }).toString();
   const now = useRoute.getState();
   if (now.view === view && new URLSearchParams(now.params).toString() === new URLSearchParams(params).toString()) return;
-  history[replace ? 'replaceState' : 'pushState']({ here: true }, '', query ? `?${query}` : location.pathname);
+  history[replace ? 'replaceState' : 'pushState']({ here: true, from: replace ? state()?.from : now.view }, '', query ? `?${query}` : location.pathname);
   useRoute.setState({ view, params }, true);
 }
+/** `from` ist die Ansicht davor; fehlt sie, wurde die Adresse direkt aufgerufen. */
+const state = (): { here?: boolean; from?: string } | null => history.state as { here?: boolean; from?: string } | null;
 /** Zurück dorthin, wo man herkam; beim direkten Aufruf an den Anfang. */
 export function back(): void {
-  if ((history.state as { here?: boolean } | null)?.here) history.back();
+  if (state()?.here) history.back();
   else go('', {}, true);
 }
 
@@ -64,4 +66,11 @@ function sheetView(): [view: string, params: Record<string, string>] {
 }
 
 /** Zum Blatt mit dem offenen Dokument, in beiden Modi. */
-export const showSheet = (): void => (settings.getState().mode === 'pro' ? go('') : go(...sheetView()));
+export const showSheet = (replace = false): void => (settings.getState().mode === 'pro' ? go('', {}, replace) : go(...sheetView(), replace));
+/** Zurück in den Editor, aus dem man kam, samt Aufgabe; vom Start oder direkt aufgerufen zum Blatt. */
+export function backToSheet(): void {
+  const from = state()?.from;
+  const editor = from !== undefined && (settings.getState().mode === 'pro' ? resolve(from, 'pro') === PRO : ['text', TRACE, OCCASION, GENERATORS_VIEW].includes(from));
+  if (editor) history.back();
+  else showSheet(true);
+}

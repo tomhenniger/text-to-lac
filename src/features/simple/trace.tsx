@@ -6,6 +6,8 @@ import { report } from '../../app/notify.ts';
 import { HelpButton, UndoRedo } from '../../app/parts.tsx';
 import { penName } from '../../app/pens.ts';
 import { go, LINES, setMode, TRACE, useRoute } from '../../app/route.ts';
+import { onPlate } from '../../app/plate.ts';
+import { PlateButton } from '../../app/plate-button.tsx';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { useSummary } from '../../app/summary.ts';
 import type { Rgba } from '../../engine/imaging/raster.ts';
@@ -60,7 +62,7 @@ function PhotoStep() {
     if (file) await (handlerFor(file.name, file.type)?.own ? takePhoto(file) : Promise.resolve());
   };
   return (
-    <SimpleFrame back="start" middle={steps} end={<HelpButton />}>
+    <SimpleFrame back="start" middle={steps} end={<><PlateButton /><HelpButton /></>}>
       <div className="trace-start">
         <div>
           {busy ? (
@@ -147,6 +149,7 @@ function SheetStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
   const phone = useMedia('(max-width: 640px)');
   const [corners, setCorners] = useState<Quad>(layer.corners ?? FULL_QUAD);
   const [found, setFound] = useState(layer.corners !== null);
+  const fixed = useEditor((s) => onPlate(s.doc));
   const [original, setOriginal] = useState(() => originalOf(useEditor.getState().doc, layer));
   // Beim Ziehen darf das Bild nicht kippen, auch wenn eine Ecke an der anderen vorbeigeht.
   const [turn, setTurn] = useState(() => turnOf(corners));
@@ -163,7 +166,7 @@ function SheetStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
     <SimpleFrame
       back={phone ? 'back' : 'start'}
       middle={steps}
-      end={<HelpButton />}
+      end={<><PlateButton /><HelpButton /></>}
       side={
         <>
           <div>
@@ -172,10 +175,13 @@ function SheetStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
               {found ? t.cornersFound : t.cornersNone}
             </p>
           </div>
-          <div>
-            <span className="ui-label">{t.original}</span>
-            <Select label={t.original} value={original} onChange={setOriginal} options={[{ value: FREE, label: t.originalFree }, ...ORIGINALS.map((id) => ({ value: id, label: name(id) }))]} />
-          </div>
+          {/* Liegt das Papier fotografiert auf der Platte, passt sich die Zeichnung ihm an. */}
+          {!fixed && (
+            <div>
+              <span className="ui-label">{t.original}</span>
+              <Select label={t.original} value={original} onChange={setOriginal} options={[{ value: FREE, label: t.originalFree }, ...ORIGINALS.map((id) => ({ value: id, label: name(id) }))]} />
+            </div>
+          )}
           <div className="grid gap-2">
             <Button full icon="erkennen" onClick={() => void detect().catch(report)}>
               {t.detect}
@@ -270,7 +276,7 @@ function LinesStep({ layer, photo, steps }: { layer: Trace; photo: Photo; steps:
     <SimpleFrame
       back={phone ? 'back' : 'start'}
       middle={steps}
-      end={<UndoRedo />}
+      end={<><PlateButton /><UndoRedo /></>}
       side={
         <>
           <h1>{t.linesTitle}</h1>

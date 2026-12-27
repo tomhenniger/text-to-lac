@@ -1,23 +1,16 @@
-import { useMemo, useRef } from 'react';
+import { lazy, Suspense } from 'react';
 import { runId } from '../../app/commands.ts';
-import { redraw, useDrawings } from '../../app/drawings.ts';
-import { duplicateLayers, rename, removeLayers, reorder, setLocked, setVisible } from '../../app/layers.ts';
-import { sceneItem } from '../../app/scene.ts';
+import { duplicateLayers, removeLayers } from '../../app/layers.ts';
 import { useSummary } from '../../app/summary.ts';
-import { Thumb } from '../../app/thumb.tsx';
-import { useRenaming } from '../../app/ui-state.ts';
-import type { Layer } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
-import { edit, select, travel, useEditor } from '../../store/editor.ts';
+import { edit, travel, useEditor } from '../../store/editor.ts';
 import { Button, IconButton } from '../../ui/button.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { InkChip } from '../../ui/ink.tsx';
-import { ReorderList } from '../../ui/reorder.tsx';
 import { Empty } from '../../ui/status.tsx';
 import './panels.css';
 import { useAssetName } from './asset-name.ts';
-import { useStudio } from './state.ts';
 import { inkTexts, texts } from './texts.ts';
 
 /** Ebenen, Eigenschaften, Stifte, Verlauf: die Bereiche rechts im Pro-Modus. */

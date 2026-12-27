@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { runId } from '../../app/commands.ts';
 import { openFiles, newDocument, openSaved, pickFiles } from '../../app/files.ts';
 import { report } from '../../app/notify.ts';
 import { HelpButton } from '../../app/parts.tsx';
@@ -60,7 +61,7 @@ export default function Start() {
         <section className="start-recent" aria-label={t.recent}>
           {docs.length > 0 && <h2>{t.recent}</h2>}
           {docs.map((d) => (
-            <button key={d.id} type="button" className="start-doc" onClick={() => void openSaved(d.id).then(showSheet).catch(report)}>
+            <button key={d.id} type="button" className="start-doc" onClick={() => void openSaved(d.id).then(() => showSheet()).catch(report)}>
               <span>
                 <DocThumb id={d.id} version={d.updatedAt} landscape={58} portrait={76} />
               </span>
@@ -81,6 +82,9 @@ export default function Start() {
             </Button>
             <Button variant="ghost" icon="kacheln" onClick={() => go('werkzeuge')}>
               {t.generators}
+            </Button>
+            <Button variant="ghost" icon="kamera" onClick={() => runId('plate.photo')}>
+              {t.photo}
             </Button>
             <Button variant="ghost" icon="ordner" onClick={() => void pickFiles().then((x) => openFiles(x)).catch(report)}>
               {t.open}

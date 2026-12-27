@@ -27,6 +27,7 @@ import { TextArea } from '../../ui/field.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { InkChip } from '../../ui/ink.tsx';
 import { Select } from '../../ui/menu.tsx';
+import { PlateButton } from '../../app/plate-button.tsx';
 import { Zoomer } from '../../ui/parts.tsx';
 import { Notice } from '../../ui/status.tsx';
 import { Caret } from './caret.tsx';
@@ -130,7 +131,7 @@ export default function Occasions() {
     <SimpleFrame
       back="start"
       middle={<span className="font-semibold">{t[kind]}</span>}
-      end={<UndoRedo />}
+      end={<><PlateButton /><UndoRedo /></>}
       stage={{ tool, overlays: overlay, over: layer && layout && caret !== null && <Caret layer={layer} layout={layout} index={caret} /> }}
       below={
         <Below

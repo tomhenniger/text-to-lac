@@ -7,6 +7,7 @@ import { useFormat } from '../i18n/format.ts';
 import { defineTexts, useTexts } from '../i18n/index.ts';
 import { edit, useEditor } from '../store/editor.ts';
 import { Button, IconButton } from '../ui/button.tsx';
+import { onPlate } from './plate.ts';
 import { go } from './route.ts';
 
 const texts = defineTexts({
@@ -26,8 +27,7 @@ const texts = defineTexts({
 export function DeadHint({ paper, offset, ink }: { paper: Paper; offset: Offset; ink: Box | null }) {
   const t = useTexts(texts);
   const f = useFormat();
-  // Das Bild unter einer Nachzeichnung ist kein Foto der Platte.
-  const photo = useEditor(({ doc: { underlay, layers } }) => underlay !== null && !layers.some((l) => 'imageId' in l && l.imageId === underlay.imageId));
+  const photo = useEditor((s) => onPlate(s.doc));
   const docId = useEditor((s) => s.doc.id);
   const [closed, setClosed] = useState('');
   const better = useMemo(() => betterPlace(paper, offset, ink), [paper, offset, ink]);

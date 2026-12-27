@@ -40,16 +40,16 @@ function Toast() {
   const notice = useNotice((s) => s.notice);
   const id = useNotice((s) => s.id);
   useEffect(() => {
-    if (notice?.tone !== 'info' || notice.action) return;
+    const seconds = notice?.seconds ?? (notice?.tone === 'info' && !notice.actions ? 5 : 0);
+    if (!seconds) return;
     // Wer gerade darauf zeigt oder mit der Tastatur darin steht, dem verschwindet er nicht.
-    const timer = setInterval(() => document.querySelector('.ui-toast:is(:hover, :focus-within)') || notify(null), 5000);
+    const timer = setInterval(() => document.querySelector('.ui-toast:is(:hover, :focus-within)') || notify(null), seconds * 1000);
     return () => clearInterval(timer);
   }, [notice, id]);
   if (!notice) return null;
-  const { action } = notice;
   return (
     <div className="ui-toast" key={id}>
-      <Notice tone={notice.tone} title={label(notice.title)} {...(action && { actions: <Button onClick={() => { notify(null); action.run(); }}>{label(action.label)}</Button> })}>
+      <Notice tone={notice.tone} title={label(notice.title)} {...(notice.actions && { actions: notice.actions.map((a) => <Button key={a.label.en} onClick={() => { notify(null); a.run(); }}>{label(a.label)}</Button>) })}>
         {notice.text && label(notice.text)}
       </Notice>
       <IconButton icon="x" label={t.close} onClick={() => notify(null)} />

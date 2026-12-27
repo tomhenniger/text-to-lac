@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { commandsFor, menuEntries, useCommandContext } from '../../app/commands.ts';
+import { commandsFor, menuEntries, runId, useCommandContext } from '../../app/commands.ts';
 import { newPaper, PAPERS } from '../../engine/papers.ts';
 import { placePaper } from '../../engine/place.ts';
 import type { Paper } from '../../engine/types.ts';
+import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { edit, useEditor } from '../../store/editor.ts';
-import { IconButton } from '../../ui/button.tsx';
+import { Button, IconButton } from '../../ui/button.tsx';
 import { NumberField } from '../../ui/field.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { Menu, Select } from '../../ui/menu.tsx';
@@ -54,6 +55,9 @@ function PaperProps() {
   const known = PAPERS.some((p) => p.id === paper.preset);
   const resize = (w: number, h: number): void => setPaper((p) => ({ ...p, preset: 'custom', w, h, matX: p.matX + (p.w - w) / 2, matY: p.matY + (p.h - h) / 2 }), 'paper-size');
   const quarter = ((Math.round(paper.rotation / 90) % 4) + 4) % 4;
+  const f = useFormat();
+  // So liegt es im Foto der Platte.
+  const askew = Math.abs(paper.rotation - Math.round(paper.rotation / 90) * 90) > 0.04;
   return (
     <div className="ui-props">
       <div className="flex min-h-5 items-center gap-2">
@@ -78,12 +82,13 @@ function PaperProps() {
         <p className="ui-hint">{t.rulingHint}</p>
       </Group>
       <Group title={t.onMat}>
+        <Button full icon="kamera" onClick={() => runId('plate.photo')}>{t.platePhoto}</Button>
         <div className="flex gap-3">
           <div className="w-[44%] max-w-36 flex-none"><NineGrid value={null} ratio={1.1} onChange={(cell) => setPaper((p) => placePaper(p, PLACE_CELLS[cell]))} /></div>
           <div className="grid flex-1 grid-cols-1 content-start gap-1.5">
             <NumberField label={t.fromLeft} value={paper.matX} unit="mm" step={0.5} onChange={(matX) => setPaper({ matX }, 'mat-x')} />
             <NumberField label={t.fromTop} value={paper.matY} unit="mm" step={0.5} onChange={(matY) => setPaper({ matY }, 'mat-y')} />
-            <Select label={t.rotation} value={String(quarter)} onChange={(v) => setPaper((p) => placePaper({ ...p, rotation: Number(v) * 90 }, { h: 'center', v: 'center' }))} options={ROTATIONS.map((r) => ({ value: String(r / 90), label: t.degrees(r) }))} />
+            <Select label={t.rotation} value={askew ? 'schief' : String(quarter)} onChange={(v) => v !== 'schief' && setPaper((p) => placePaper({ ...p, rotation: Number(v) * 90 }, { h: 'center', v: 'center' }))} options={[...(askew ? [{ value: 'schief', label: t.askew(f.number(paper.rotation, 1)) }] : []), ...ROTATIONS.map((r) => ({ value: String(r / 90), label: t.degrees(r) }))]} />
           </div>
         </div>
       </Group>

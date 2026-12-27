@@ -7,7 +7,9 @@ import { report } from '../../app/notify.ts';
 import { addPageText, firstFont } from '../../app/page-text.ts';
 import { UndoRedo } from '../../app/parts.tsx';
 import { penName } from '../../app/pens.ts';
-import { go, useRoute } from '../../app/route.ts';
+import { plateWaits } from '../../app/plate.ts';
+import { PlateButton } from '../../app/plate-button.tsx';
+import { GENERATORS_VIEW, go, TRACE, useRoute } from '../../app/route.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { useSummary } from '../../app/summary.ts';
 import { sheet } from '../../app/ui-state.ts';
@@ -146,7 +148,7 @@ export default function WriteText() {
     <SimpleFrame
       back="start"
       middle={<DocName chevron />}
-      end={<UndoRedo />}
+      end={<><PlateButton /><UndoRedo /></>}
       stage={{ tool, over, ...(marks && { overlays: marks }) }}
       {...(layer && page === 'platz' && !phone && { above: <FloatingBar layer={layer} layout={layout} /> })}
       below={<Below layer={layer} page={page} />}
@@ -155,9 +157,7 @@ export default function WriteText() {
         piece ? (
           <PiecePanel key={piece.id} layer={piece} />
         ) : !layer ? (
-          <Empty text={t.noText}>
-            <Button onClick={() => void addPageText().catch(report)}>{t.addText}</Button>
-          </Empty>
+          <Blank />
         ) : page === 'stifte' ? (
           <PensPage key={layer.id} layer={layer} face={face} onMarking={setMarker} />
         ) : page === 'platz' ? (
@@ -168,6 +168,27 @@ export default function WriteText() {
       }
       foot={<Foot page={page} />}
     />
+  );
+}
+
+/** Noch kein Text. Auf einem fotografierten Papier steht jeder Weg offen. */
+function Blank() {
+  const t = useTexts(texts);
+  const waits = useEditor((s) => plateWaits(s.doc));
+  const write = (): void => void addPageText().catch(report);
+  if (!waits)
+    return (
+      <Empty text={t.noText}>
+        <Button onClick={write}>{t.addText}</Button>
+      </Empty>
+    );
+  return (
+    <div className="grid gap-2">
+      <p className="mb-1">{t.blankText}</p>
+      <Button size="lg" full icon="text" onClick={write}>{t.addText}</Button>
+      <Button size="lg" full icon="bild" onClick={() => go(TRACE)}>{t.blankTrace}</Button>
+      <Button size="lg" full icon="kacheln" onClick={() => go(GENERATORS_VIEW, { dazu: '1' })}>{t.blankMore}</Button>
+    </div>
   );
 }
 

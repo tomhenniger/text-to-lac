@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { GENERATORS_VIEW, go, useRoute } from '../../app/route.ts';
+import { PlateButton } from '../../app/plate-button.tsx';
 import { SheetScale } from '../../app/sheet-scale.tsx';
 import { centeredBox } from '../../app/model-layout.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
@@ -48,6 +49,7 @@ export default function ModelView({ form }: { form: Form }) {
     <SimpleFrame
       back="back"
       {...(!narrow && { middle: forms })}
+      end={<PlateButton />}
       lead={
         <div className="gen-part">
           <h1 className="ui-sr">{label(TILE.label)}</h1>

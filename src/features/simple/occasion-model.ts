@@ -1,5 +1,6 @@
 import { DEFAULT_PEN, newLayer } from '../../app/layers.ts';
 import { firstFont } from '../../app/page-text.ts';
+import { onPlate } from '../../app/plate.ts';
 import { go, OCCASION } from '../../app/route.ts';
 import type { FontFace } from '../../engine/font/face.ts';
 import { fillOccasion, letterDate, type Occasion, type OccasionField, occasionPaper, OCCASIONS } from '../../engine/occasions.ts';
@@ -107,7 +108,10 @@ export function switchTo(o: Occasion, look: Look): void {
   spare.values = { ...Object.fromEntries(known), ...now };
   edit({ de: 'Anlass gewechselt', en: 'Changed format' }, (d) => {
     const values: Record<string, string> = { ...(kindOf(o) === 'letter' && { date: letterDate(new Date(), settings.getState().writingLang) }), ...spare.values };
-    const blank: Doc = { ...d, paper: layPaper(occasionPaper(o)), layers: d.layers.filter((l) => !parse(l.id)) };
+    const usual = layPaper(occasionPaper(o));
+    // Ein fotografiertes Papier in dieser Größe bleibt, wo es liegt.
+    const stays = onPlate(d) && Math.abs(d.paper.w - usual.w) < 4 && Math.abs(d.paper.h - usual.h) < 4;
+    const blank: Doc = { ...d, paper: stays ? d.paper : usual, layers: d.layers.filter((l) => !parse(l.id)) };
     // Die Innenseite einer Karte ist erst der zweite Durchgang.
     const back = kindOf(o) === 'card' ? otherSide(o) : null;
     const filled = [...(back ? [back] : []), o].reduce((x, side) => side.fields.reduce((y, f) => put(y, side, f, values[f.id] ?? '', look), x), blank);

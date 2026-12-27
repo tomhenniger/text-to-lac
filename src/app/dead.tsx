@@ -23,13 +23,13 @@ export const useOffset = (): Offset => usePrinters((s) => activePrinter(s).offse
 const line = (strokes: readonly Stroke[]): string => strokes.map((s) => `M${s.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}`).join('');
 const MIN = 0.5;
 
-/** Schraffur auf dem Papier. `on` ist eine größere Fläche in Blatt-mm, etwa die ganze Platte im Foto. */
-export function DeadZones({ paper, on, mm }: { paper: Paper; on?: readonly Point[]; /** Pixel je mm, wo es keine Zeichenfläche gibt. */ mm?: number }) {
+/** Schraffur auf dem Papier. `on` ist weitere Flächen in Blatt-mm, etwa die ganze Platte im Foto. */
+export function DeadZones({ paper, on, mm }: { paper: Paper; on?: readonly (readonly Point[])[]; /** Pixel je mm, wo es keine Zeichenfläche gibt. */ mm?: number }) {
   const offset = useOffset();
-  const [own, wide] = useMemo(() => [unreachable(paper, offset), on && unreachable(paper, offset, on)], [paper, offset, on]);
+  const [own, wide] = useMemo(() => [unreachable(paper, offset), (on ?? []).map((a) => unreachable(paper, offset, a))], [paper, offset, on]);
   const frame = useMemo(() => (on ? limits(paper, offset) : null), [on, paper, offset]);
-  if (!own.zones.length && !wide) return null;
-  const hatch = line([...own.hatch, ...(wide?.hatch ?? [])]);
+  if (!own.zones.length && !on) return null;
+  const hatch = line([...own.hatch, ...wide.flatMap((a) => a.hatch)]);
   const edge = frame ? `${line([quad(frame)])}Z` : line(own.edges);
   const { w, h } = paper;
   return (

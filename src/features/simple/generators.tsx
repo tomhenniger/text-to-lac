@@ -5,6 +5,7 @@ import { errorLabel, report } from '../../app/notify.ts';
 import { HelpButton } from '../../app/parts.tsx';
 import { penName } from '../../app/pens.ts';
 import { GENERATORS_VIEW, go, useRoute } from '../../app/route.ts';
+import { PlateButton } from '../../app/plate-button.tsx';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { generator } from '../../engine/generators/index.ts';
 import type { Param, ParamValues } from '../../engine/params.ts';
@@ -65,7 +66,7 @@ function Browser({ tile, form, params }: { tile: Tile; form: Form; params: Reado
     go(GENERATORS_VIEW, { ...(dazu && { dazu }), ...(ebene && { dazu: '1' }), art: id }, true);
   };
   return (
-    <SimpleFrame back={target.add ? 'back' : 'start'} middle={<span className="font-semibold">{t.title}</span>} end={<HelpButton />} lead={<Head key={`${tile.id}${form}`} tile={tile} form={form} target={target} draft={draft} shown={shown} />} side={<Body key={`${tile.id}${form}`} tile={tile} form={form} target={target} draft={draft} shown={shown} />} foot={<Foot tile={tile} form={form} target={target} draft={draft} shown={shown} />}>
+    <SimpleFrame back={target.add ? 'back' : 'start'} middle={<span className="font-semibold">{t.title}</span>} end={<><PlateButton /><HelpButton /></>} lead={<Head key={`${tile.id}${form}`} tile={tile} form={form} target={target} draft={draft} shown={shown} />} side={<Body key={`${tile.id}${form}`} tile={tile} form={form} target={target} draft={draft} shown={shown} />} foot={<Foot tile={tile} form={form} target={target} draft={draft} shown={shown} />}>
       <div className="gen-desk">
         <Overview value={tile.id} onChange={pick} />
       </div>

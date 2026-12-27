@@ -67,7 +67,7 @@ function Review({ font, file, change, onSheet, stored }: Props & { stored: Store
         await changeFont(font.id, (x) => ({ ...font, name: x.name }));
         await change((old) => withTaken(old, stored.id, null));
       };
-      notify({ tone: 'info', title: { de: texts.appliedNote.de, en: texts.appliedNote.en }, action: { label: texts.undo, run: () => void undo().catch(report) } });
+      notify({ tone: 'info', title: { de: texts.appliedNote.de, en: texts.appliedNote.en }, actions: [{ label: texts.undo, run: () => void undo().catch(report) }] });
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FIRST_FONT } from '../../app/page-text.ts';
+import { FIRST_FONT, fillsPage, isText, refit, roomFor, type Text } from '../../app/page-text.ts';
 import { addLayers, DEFAULT_PEN, newLayer } from '../../app/layers.ts';
 import type { FontFace } from '../../engine/font/face.ts';
 import { inverseTransformer } from '../../engine/geometry.ts';
 import { newPaper } from '../../engine/papers.ts';
-import { alignShift, type Cell, type Margins, paperMargins, sizeFor, writableArea } from '../../engine/place.ts';
+import { alignShift, type Cell, paperMargins } from '../../engine/place.ts';
 import { layoutLayer } from '../../engine/plot/document.ts';
 import { newTextLayer, variationFrom } from '../../engine/text/defaults.ts';
 import type { TextLayout } from '../../engine/text/layout.ts';
@@ -13,16 +13,13 @@ import type { Doc, GeneratorLayer, ImageStyleLayer, Layer, LayerBase, Paper, Pen
 import { edit, editLayer, useEditor } from '../../store/editor.ts';
 import { loadFont } from '../../store/fonts.ts';
 import { useLibrary } from '../../store/library.ts';
-import { printerOffset } from '../../store/printers.ts';
 import type { Box } from '../../ui/canvas/index.ts';
 import type { Place } from '../../ui/texts.ts';
 
-export type Text = LayerBase & TextLayer;
+export { fillsPage, isText, onPage, roomFor, type Text } from '../../app/page-text.ts';
 /** Erzeugtes: aus einem Generator oder einem Foto. */
 export type Piece = LayerBase & (GeneratorLayer | ImageStyleLayer);
 export const isPiece = (l: Layer): l is Piece => l.type === 'generator' || l.type === 'image';
-export const isText = (l: Layer): l is Text => l.type === 'text';
-
 
 const faces = new Map<string, FontFace>();
 /** Schon geladene Schrift. Sofort greifbar, damit ein Klick aufs Blatt gleich schreiben kann. */
@@ -84,22 +81,6 @@ export function withFont(l: Text, from: FontFace | null, to: FontFace): Text {
 
 /* --- Platz auf dem Blatt --- */
 
-const evenly = (m: number): Margins => ({ left: m, top: m, right: m, bottom: m });
-/** Beschreibbare Fläche mit überall gleichem Rand. */
-export const roomFor = (paper: Paper, margin?: number): Box => writableArea(paper, printerOffset(), margin === undefined ? undefined : evenly(margin));
-
-/** Füllt der Rahmen das Blatt, richtet sich der Text darin aus, statt sich zu verschieben. */
-export function fillsPage(l: Text, paper: Paper): boolean {
-  const area = roomFor(paper);
-  return l.frame !== undefined && l.width !== null && l.transform.rotation === 0 && l.width * l.transform.scale > (area.maxX - area.minX) * 0.8 && l.frame.height * l.transform.scale > (area.maxY - area.minY) * 0.8;
-}
-export const onPage = (l: Text, area: Box): Text => ({
-  ...l,
-  width: (area.maxX - area.minX) / l.transform.scale,
-  frame: { fit: false, maxSize: 40, align: 'top', ...l.frame, height: (area.maxY - area.minY) / l.transform.scale },
-  transform: { ...l.transform, x: area.minX, y: area.minY },
-});
-
 const H = { left: 'start', center: 'center', right: 'end' } as const;
 const V = { top: 'start', middle: 'center', bottom: 'end' } as const;
 const COLS = ['Left', 'Center', 'Right'] as const;
@@ -141,7 +122,7 @@ export function changePaper(id: string): void {
   edit({ de: 'Papier geändert', en: 'Changed paper' }, (d: Doc) => {
     const fresh = newPaper(id);
     const paper: Paper = { ...fresh, ruling: d.paper.ruling, rulingSpacing: d.paper.rulingSpacing };
-    return { ...d, paper, layers: d.layers.map((l) => (isText(l) && fillsPage(l, d.paper) ? { ...onPage(l, roomFor(paper)), ...(Math.abs(l.size - sizeFor(d.paper)) < 0.05 && { size: sizeFor(paper) }) } : l)) };
+    return { ...d, paper, layers: d.layers.map((l) => refit(l, d.paper, paper)) };
   });
 }
 export const defaultMargin = (paper: Paper): number => Math.round(paperMargins(paper).left);

@@ -72,7 +72,7 @@ export default function Calibrate() {
   const put = async (offset: Offset, title: { de: string; en: string }): Promise<void> => {
     const old = activePrinter();
     await putPrinter({ ...old, offset, measuredAt: offset === NO_OFFSET ? null : now() });
-    notify({ tone: 'info', title, action: { label: texts.undo, run: () => void putPrinter(old).catch(report) } });
+    notify({ tone: 'info', title, actions: [{ label: texts.undo, run: () => void putPrinter(old).catch(report) }] });
   };
   const take = async (): Promise<void> => {
     if (!next || !('offset' in next)) return;

@@ -69,7 +69,7 @@ function Row({ font }: { font: HandFont }) {
   };
   const remove = async (): Promise<void> => {
     await deleteFont(font.id);
-    notify({ tone: 'info', title: { de: texts.removed.de(font.name), en: texts.removed.en(font.name) }, action: { label: texts.restore, run: () => void addFont(font).catch(report) } });
+    notify({ tone: 'info', title: { de: texts.removed.de(font.name), en: texts.removed.en(font.name) }, actions: [{ label: texts.restore, run: () => void addFont(font).catch(report) }] });
   };
   return (
     <li>

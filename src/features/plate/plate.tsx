@@ -5,15 +5,17 @@ import { notify, report } from '../../app/notify.ts';
 import { isPhoto, useObjectUrl } from '../../app/photo.ts';
 import { PhotoDrop } from '../../app/photo-drop.tsx';
 import { UndoRedo } from '../../app/parts.tsx';
-import { go } from '../../app/route.ts';
+import { go, useRoute } from '../../app/route.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { useSummary } from '../../app/summary.ts';
 import { sheet as view } from '../../app/ui-state.ts';
 import { UnderlayImage } from '../../app/underlay.tsx';
+import { useDead } from '../../app/use-dead.ts';
 import { sheetToMat } from '../../engine/geometry.ts';
 import { PAPERS } from '../../engine/papers.ts';
 import { PLATE } from '../../engine/plate/mat.ts';
 import { type Place, PLATE_QUESTIONS, type PlateReading, type PlateSheet, SHEET_DOUBTS, sheetCorners, type SheetPose, type Turn } from '../../engine/plate/index.ts';
+import { boxPoly } from '../../engine/reach.ts';
 import type { Point } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
@@ -28,8 +30,9 @@ import { Menu, Select } from '../../ui/menu.tsx';
 import { Corners, type Quad, Zoomer } from '../../ui/parts.tsx';
 import { Busy, Notice, Progress } from '../../ui/status.tsx';
 import { tasks } from '../../workers/client.ts';
+import { leave, settled, toEditor } from './arrive.ts';
 import { MAT_SPOT, onSheet, toPaper } from './reading.ts';
-import { dragSheet, dropSheet, layerFor, loadPlates, moveOnto, type Plate, sizeSheet, takePlate, turnSheet, usePlate, writeOn } from './session.ts';
+import { dragSheet, dropSheet, layerFor, loadPlates, type Plate, sizeSheet, takePlate, turnSheet, usePlate, writeOn } from './session.ts';
 import { texts } from './texts.ts';
 
 const EDGE: Quad = [[0.12, 0.12], [0.88, 0.12], [0.88, 0.88], [0.12, 0.88]];
@@ -67,13 +70,18 @@ export default function PlateView() {
       if (!reading.lens || reading.ask.includes('corners')) return setWork({ imageId, ask: { kind: 'corners', reading }, busy: null });
       if (reading.ask.includes('turn')) return setWork({ imageId, ask: { kind: 'turn', reading }, busy: null });
       await takePlate(imageId, reading);
-      setWork(null);
-      setFresh(false);
+      await done();
     } catch (e) {
       if (signal.aborted) return;
       setWork(null);
       throw e;
     }
+  };
+  /** Ein sicheres Papier führt gleich in den Editor, alles andere zeigt das Foto mit den Papieren. */
+  const done = async (): Promise<void> => {
+    if (await settled()) return;
+    setWork(null);
+    setFresh(false);
   };
   const take = async (files: readonly File[]): Promise<void> => {
     const [file] = files;
@@ -98,7 +106,7 @@ export default function PlateView() {
         </div>
       </SimpleFrame>
     );
-  if (work?.ask) return <Clarify key={work.ask.kind} work={work} ask={work.ask} onBack={cancel} onLoose={() => void loose(work.imageId).catch(report)} onRead={(input) => void run(work.imageId, input).catch(report)} onDone={() => { setWork(null); setFresh(false); }} />;
+  if (work?.ask) return <Clarify key={work.ask.kind} work={work} ask={work.ask} onBack={cancel} onLoose={() => void loose(work.imageId).catch(report)} onRead={(input) => void run(work.imageId, input).catch(report)} onDone={done} />;
   if (work)
     return (
       <SimpleFrame back="back" middle={<DocName />}>
@@ -186,7 +194,7 @@ function RawPhoto({ id, label, busy }: { id: string; label: string; busy?: boole
 const papers = (label: (l: { de: string; en: string }) => string, size: (w: number, h: number) => string) => PAPERS.filter((p) => p.id !== 'none' && p.w <= 300 && p.h <= 300).map((p) => ({ value: p.id, label: label(p.label), detail: size(p.w, p.h) }));
 
 /** Ecken ziehen und die Rückseite antippen, alles auf dem Foto selbst. */
-function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; ask: Ask; onBack: () => void; onLoose: () => void; onRead: (input?: { corners?: Quad; turn?: Turn }) => void; onDone: () => void }) {
+function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; ask: Ask; onBack: () => void; onLoose: () => void; onRead: (input?: { corners?: Quad; turn?: Turn }) => void; onDone: () => Promise<void> }) {
   const t = useTexts(texts);
   const f = useFormat();
   const label = useLabel();
@@ -209,7 +217,7 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
         if (!found) return notify({ tone: 'warning', title: { de: texts.unreadable.de, en: texts.unreadable.en } });
         await takePlate(work.imageId, { ask: [], corners: null, turn: 0, lens: found.lens, error: null, sheets: [found.sheet] }, true);
       }
-      onDone();
+      await onDone();
     } finally {
       setBusy(false);
     }
@@ -299,22 +307,32 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
   const first = Math.max(0, sheets.findIndex((s) => !s.doubts.length));
   const [picked, setPicked] = useState(first);
   const [place, setPlace] = useState<number | null>(null);
+  const dead = useDead();
   const at = Math.min(picked, sheets.length - 1);
   const sheet = sheets[at];
   const unsure = sheet !== undefined && sheet.doubts.length > 0;
   const texted = Object.keys(plate.texts).filter((k) => layerFor(plate, k, layers)?.text.trim());
   const known = new Set(Object.values(plate.texts));
+  const wanted = useRoute((s) => s.params.felder !== undefined);
+  // Der Hauptweg geht in den Editor; im Foto schreibt, wer es will oder schon damit angefangen hat.
+  const [writing, setWriting] = useState(wanted || texted.length > 0);
   const own = layers.some((l) => !known.has(l.id));
 
   const spot = (pose: SheetPose): SheetPose => (loose ? { ...pose, ...MAT_SPOT } : pose);
   const frame = useMemo(() => {
     const map = toPaper(loose ? { ...paper, ...MAT_SPOT } : paper);
     const box = loose ? { minX: -8, minY: -8, maxX: paper.w + 8, maxY: paper.h + 8 } : PLATE;
-    const p = ([[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY]] as Point[]).map(map);
+    // Ein Papier darf über die Platte hinausragen; auch dann ist es ganz zu sehen.
+    const p = [...boxPoly(box), ...(loose ? [] : sheets.flatMap((s) => around(0, 0, s.pose.w, s.pose.h).map(sheetToMat(s.pose))))].map(map);
     const [xs, ys] = [p.map((q) => q[0]), p.map((q) => q[1])];
     return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
-  }, [paper, loose]);
+  }, [paper, loose, sheets]);
+  const areas = useMemo(() => {
+    const map = toPaper(paper);
+    return [boxPoly(PLATE), ...sheets.map((s) => around(0, 0, s.pose.w, s.pose.h).map(sheetToMat(s.pose)))].map((a) => a.map(map));
+  }, [paper, sheets]);
   const under = useMemo(() => (
+    <>
     <UnderlayImage underlay={{ ...underlay, visible: true, opacity: 1 }} whole>
       <svg className="plate-lines" viewBox={`${PLATE.minX} ${PLATE.minY} ${PLATE.maxX - PLATE.minX} ${PLATE.maxY - PLATE.minY}`} aria-hidden="true">
         {sheets.map((s, i) => (
@@ -322,12 +340,14 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
         ))}
       </svg>
     </UnderlayImage>
-  ), [underlay, sheets, at, loose]);
+    {dead && !loose && <dead.DeadZones paper={paper} on={areas} />}
+    </>
+  ), [underlay, sheets, at, loose, dead, paper, areas]);
   const stage = {
     tool: null,
     frame,
     under,
-    over: sheets.map((s, n) => s.places.length > 0 && !s.doubts.length && <Places key={n} sheet={{ ...s, pose: spot(s.pose) }} loose={loose} texts={s.places.map((_, i) => layerFor(plate, `${n}:${i}`, layers)?.text ?? '')} active={n === at ? place : null} onPick={(i) => { setPicked(n); setPlace(i); }} />),
+    over: !writing ? sheets.map((s, n) => <Pick key={n} pose={spot(s.pose)} loose={loose} on={n === at} label={s.doubts.length ? t.doubtful : t.open(title(s))} onPick={() => pick(n)} />) : sheets.map((s, n) => s.places.length > 0 && !s.doubts.length && <Places key={n} sheet={{ ...s, pose: spot(s.pose) }} loose={loose} texts={s.places.map((_, i) => layerFor(plate, `${n}:${i}`, layers)?.text ?? '')} active={n === at ? place : null} onPick={(i) => { setPicked(n); setPlace(i); }} />),
   };
 
   const title = (s: PlateSheet): string => {
@@ -346,11 +366,20 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
   };
   const adjust = (): void => onAsk({ kind: 'corners', reading: { ...reading, ask: [] } });
   const trace = (): void => onAsk({ kind: 'sheet', i: at, corners: sheetCorners(reading.lens!, sheet!) as Quad });
-  const pick = (i: number): void => {
+  const run = (p: Promise<unknown>): void => void p.catch(report);
+  /** Wer aufs Papier zeigt, will darauf arbeiten; im Foto geschrieben wird auf dem gewählten. */
+  function pick(i: number): void {
     setPicked(i);
     setPlace(null);
+    if (!writing && !sheets[i]!.doubts.length) run(toEditor(i));
+  }
+  const drop = (): void => {
+    setPicked(0);
+    setPlace(null);
+    run(dropSheet(at).then(settled));
   };
-  const run = (p: Promise<void>): void => void p.catch(report);
+  // Steht schon auf mehreren Papieren etwas, bleibt die ganze Matte das Blatt.
+  const onward = (): void => (sheet && new Set(texted.map((k) => k.split(':')[0])).size < 2 ? run(toEditor(at)) : leave());
 
   const list = sheets.length > 0 && (
     <ul className="plate-list" aria-label={t.sheets}>
@@ -379,6 +408,7 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
       side={
         <>
           <h1>{unsure ? t.isSheet : sheets.length ? t.found(sheets.length) : t.noneFound}</h1>
+          {!writing && !unsure && sheets.length > 1 && <p>{t.choose}</p>}
           {list}
           {!sheets.length && <p>{t.noneText}</p>}
           {sheet && unsure && (
@@ -391,13 +421,13 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
                 </Button>
                 <Menu
                   fit
-                  items={papers(label, (w, h) => t.size(f.number(w, 0), f.number(h, 0))).map((p) => ({ id: p.value, label: `${p.label}, ${p.detail}`, run: () => { const x = PAPERS.find((q) => q.id === p.value)!; run(sizeSheet(at, x.w, x.h)); } }))}
+                  items={papers(label, (w, h) => t.size(f.number(w, 0), f.number(h, 0))).map((p) => ({ id: p.value, label: `${p.label}, ${p.detail}`, run: () => { const x = PAPERS.find((q) => q.id === p.value)!; run(sizeSheet(at, x.w, x.h).then(settled)); } }))}
                 >
                   <Button size="lg" full iconEnd="runter">
                     {t.giveSize}
                   </Button>
                 </Menu>
-                <Button variant="ghost" size="lg" full onClick={() => { run(dropSheet(at)); pick(0); }}>
+                <Button variant="ghost" size="lg" full onClick={drop}>
                   {t.nothing}
                 </Button>
               </div>
@@ -406,18 +436,18 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
           )}
           {sheet && !unsure && (
             <>
-              {!loose && own && onSheet(paper, sheet.pose) ? (
-                <p>{t.isHere}</p>
+              {!writing ? (
+                <>
+                  {!loose && own && onSheet(paper, sheet.pose) && <p>{t.isHere}</p>}
+                  <Button size="md" icon="text" className="plate-in" onClick={() => setWriting(true)}>
+                    {sheets.length === 1 && sheet.places.length ? t.fillIn : t.inPhoto}
+                  </Button>
+                </>
               ) : (
                 <>
                   <Words key={`${at}:${place}`} plate={plate} id={place === null ? `${at}` : `${at}:${place}`} name={place === null ? t.textOn : t.textIn(place + 1)} title={title(sheet)} />
                   {sheet.places.length > 0 && (place === null ? <p className="ui-hint">{t.hint}</p> : <Button variant="ghost" size="md" className="plate-left" onClick={() => setPlace(null)}>{t.whole}</Button>)}
                 </>
-              )}
-              {!loose && own && !onSheet(paper, sheet.pose) && (
-                <Button size="md" onClick={() => moveOnto(at)}>
-                  {t.onto}
-                </Button>
               )}
             </>
           )}
@@ -450,7 +480,7 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
       }
       foot={
         unsure ? (
-          <Button variant="primary" size="lg" full onClick={() => { run(dropSheet(at)); pick(0); }}>
+          <Button variant="primary" size="lg" full onClick={drop}>
             {t.without}
           </Button>
         ) : (
@@ -459,9 +489,14 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
               <span>{texted.length ? t.written(texted.length) : ''}</span>
               <span>{summary && summary.seconds > 0 ? t.about(f.duration(summary.seconds)) : ''}</span>
             </span>
-            <Button variant="primary" size="lg" full disabled={!layers.length} onClick={() => go('export')}>
-              {t.output}
+            <Button variant="primary" size="lg" full onClick={onward}>
+              {t.onward}
             </Button>
+            {writing && (
+              <Button size="lg" full disabled={!layers.length} onClick={() => go('export')}>
+                {t.output}
+              </Button>
+            )}
           </>
         )
       }
@@ -519,6 +554,18 @@ function SheetLines({ sheet, on }: { sheet: PlateSheet; on: boolean }) {
       <path className="plate-sheet" d={`M${points(pose, around(0, 0, pose.w, pose.h))}Z`} />
       {on && around(0, 0, pose.w, pose.h).map(sheetToMat(pose)).map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2.4} />)}
     </g>
+  );
+}
+
+/** Ein Papier im Foto zum Antippen. */
+function Pick({ pose, loose, on, label, onPick }: { pose: SheetPose; loose: boolean; on: boolean; label: string; onPick: () => void }) {
+  const paper = useEditor((s) => s.doc.paper);
+  const scale = useZoom(view) * ACTUAL;
+  const spot = loose ? { ...paper, ...MAT_SPOT } : paper;
+  return (
+    <Anchored at={toPaper(spot)(sheetToMat(pose)([pose.w / 2, pose.h / 2]))} shift={[-0.5, -0.5]}>
+      <button type="button" className="plate-pick" aria-label={label} data-on={on || undefined} style={{ width: pose.w * scale, height: pose.h * scale, transform: `rotate(${pose.rotation - spot.rotation}deg)` }} onClick={onPick} />
+    </Anchored>
   );
 }
 

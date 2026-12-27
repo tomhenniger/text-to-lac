@@ -18,7 +18,7 @@ export async function arrive(): Promise<void> {
     if (params.tool === 'pen') {
       setMode('pro');
       chooseTool('pen');
-    } else notify({ tone: 'info', title: { de: 'SVG aufs Blatt legen', en: 'Put an SVG on the sheet' }, action: { label: { de: 'SVG öffnen', en: 'Open SVG' }, run: () => runId('app.place') } });
+    } else notify({ tone: 'info', title: { de: 'SVG aufs Blatt legen', en: 'Put an SVG on the sheet' }, actions: [{ label: { de: 'SVG öffnen', en: 'Open SVG' }, run: () => runId('app.place') }] });
     return;
   }
   const taken = new URLSearchParams(location.hash.slice(1));

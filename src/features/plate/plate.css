@@ -49,6 +49,8 @@
 .plate-rule { stroke: #1cc05a; stroke-width: 0.45; opacity: 0.75; }
 .plate-place { stroke: #1cc05a; stroke-width: 0.7; }
 .plate-place[data-kind="box"] { fill: rgb(28 192 90 / 0.1); }
+.plate-pick { display: block; border-radius: 2px; transition: background-color var(--dauer-kurz) var(--ease-ruhig); }
+.plate-pick:hover { background: rgb(28 192 90 / 0.16); }
 .plate-field { display: grid; place-items: center; min-width: 24px; min-height: 24px; border-radius: 2px; transition: background-color var(--dauer-kurz) var(--ease-ruhig); }
 .plate-field:hover { background: rgb(28 192 90 / 0.18); }
 .plate-field[aria-pressed="true"] { box-shadow: 0 0 0 2px #1cc05a; }

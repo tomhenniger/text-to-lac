@@ -113,6 +113,8 @@ export const paperTexts = defineTexts({
   pitch: { de: 'Abstand', en: 'Spacing' },
   firstLine: { de: 'Beginn', en: 'Start' },
   rulingHint: { de: 'Die Linien zeigen nur, was auf deinem Papier ist. Gezeichnet werden sie nicht.', en: 'The lines show what is already on your paper. They are not drawn.' },
+  platePhoto: { de: 'Foto der Platte', en: 'Photo of the plate' },
+  askew: { de: (d: string) => `Um ${d}° gedreht`, en: (d: string) => `Rotated ${d}°` },
   onMat: { de: 'Lage auf der Matte', en: 'Position on the mat' },
   fromLeft: { de: 'Links', en: 'Left' },
   fromTop: { de: 'Oben', en: 'Top' },

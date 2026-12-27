@@ -42,7 +42,7 @@ export default function Export() {
         <div className="grid h-full place-items-center">
           {nothing ? (
             <Empty text={t.empty}>
-              <Button onClick={showSheet}>{t.emptyAction}</Button>
+              <Button onClick={() => showSheet()}>{t.emptyAction}</Button>
             </Empty>
           ) : (
             <Busy label={t.waiting} onCancel={back} />

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { penName, penSort } from '../../app/pens.ts';
+import { runId } from '../../app/commands.ts';
 import { useDrawings } from '../../app/drawings.ts';
 import { removeLayers } from '../../app/layers.ts';
-import { go } from '../../app/route.ts';
 import { inkBox, sceneItem } from '../../app/scene.ts';
 import type { TextLayout } from '../../engine/text/layout.ts';
 import { useFormat } from '../../i18n/format.ts';
@@ -103,7 +103,7 @@ export function PlacePage({ layer, layout }: { layer: Text; layout: TextLayout |
         </Switch>
       </div>
       <div className="text-photo">
-        <Button icon="kamera" full onClick={() => go('platte')}>
+        <Button icon="kamera" full onClick={() => runId('plate.photo')}>
           {t.photo}
         </Button>
         <p className="ui-quiet text-small mt-2">{t.photoHint}</p>

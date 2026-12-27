@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { newDocument } from '../../app/files.ts';
 import { addLayers, margin, newLayer } from '../../app/layers.ts';
 import { errorLabel } from '../../app/notify.ts';
+import { onPlate, plateWaits } from '../../app/plate.ts';
 import { INKS } from '../../app/pens.ts';
 import { go, TRACE } from '../../app/route.ts';
 import { applyH, homography } from '../../engine/imaging/homography.ts';
@@ -67,13 +68,15 @@ export async function takePhoto(file: File): Promise<void> {
     const [photo, corners] = await Promise.all([loadPhoto(imageId), tasks.run('detectSheet', { imageId })]);
     if (mine !== turnstile) return;
     const title = file.name.replace(/\.[^.]+$/, '');
-    await newDocument(title || undefined);
+    // Ein fotografiertes Papier wartet schon auf die Zeichnung.
+    const waits = plateWaits();
+    if (!waits) await newDocument(title || undefined);
     const pen: Pen = { color: INKS[1].hex, width: 0.5 };
     const layer = newLayer({ type: 'trace', imageId, width: 100, corners, params: defaults(TRACE_PARAMS) }, title, {}, pen) as Trace;
     const placed = fitted(layer, photo, corners ?? FULL_QUAD, FREE);
-    useEditor.setState((s) => ({ doc: { ...s.doc, paper: placed.paper } }));
+    if (!waits) useEditor.setState((s) => ({ doc: { ...s.doc, paper: placed.paper } }));
     addLayers([placed.layer]);
-    useEditor.setState({ past: [] });
+    if (!waits) useEditor.setState({ past: [] });
     useIncoming.setState({ busy: false });
     go(TRACE, { schritt: 'blatt' });
   } catch (e) {
@@ -142,11 +145,13 @@ export function originalOf(doc: Doc, l: Trace): string {
 }
 /** Papier und Platz: eins zu eins auf ein Blatt in der Größe des Originals oder so groß, wie es auf das übliche passt. */
 function fitted(l: Trace, photo: Photo, q: Quad, original: string): { paper: Paper; layer: Trace } {
+  const { doc } = useEditor.getState();
   const aspect = quadAspect(q, photo.image.w, photo.image.h);
   const free = original === FREE;
-  const paper = sheetFor(free ? usualPaper() : original, aspect > 1);
-  const a = free ? roomFor(paper, margin(paper)) : { minX: 0, minY: 0, maxX: paper.w, maxY: paper.h };
-  const width = free ? Math.min(a.maxX - a.minX, (a.maxY - a.minY) / aspect) : paper.w;
+  // Unter einem Foto der Platte liegt das Papier fest.
+  const paper = onPlate(doc) ? doc.paper : sheetFor(free ? usualPaper() : original, aspect > 1);
+  const a = free || onPlate(doc) ? roomFor(paper, margin(paper)) : { minX: 0, minY: 0, maxX: paper.w, maxY: paper.h };
+  const width = free || onPlate(doc) ? Math.min(a.maxX - a.minX, (a.maxY - a.minY) / aspect) : paper.w;
   const corners = q.every((p, i) => p[0] === FULL_QUAD[i]![0] && p[1] === FULL_QUAD[i]![1]) ? null : q;
   return { paper, layer: { ...l, corners, width, transform: { x: (a.minX + a.maxX - width) / 2, y: (a.minY + a.maxY - width * aspect) / 2, scale: 1, rotation: 0 } } };
 }

@@ -63,9 +63,11 @@ export function follow(old: readonly PlateSheet[], next: readonly PlateSheet[]):
     return best;
   });
 }
+/** Dasselbe Papier, aber die andere Seite ist oben: Ohne Schrift darauf verrät ein Foto nicht, wie herum es gemeint ist. */
+export const sideways = ({ pose }: PlateSheet, paper: Paper): boolean => pose.w > pose.h !== paper.w > paper.h && sameSize(pose, { w: paper.h, h: paper.w }, 4);
 /** Das Blatt, für das der Entwurf gedacht ist. */
 export const fitting = (sheets: readonly PlateSheet[], paper: Paper): number | null => {
-  const i = sheets.findIndex((s) => !s.doubts.length && sameSize(s.pose, paper, 4));
+  const i = sheets.findIndex((s) => !s.doubts.length && (sameSize(s.pose, paper, 4) || sideways(s, paper)));
   return i < 0 ? null : i;
 };
 

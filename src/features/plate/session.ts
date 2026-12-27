@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { newLayer } from '../../app/layers.ts';
+import { refit } from '../../app/page-text.ts';
 import { DEFAULT_FONT_ID } from '../../engine/font/builtin.ts';
 import { newPaper } from '../../engine/papers.ts';
 import { paperFrom, type PlateReading, type PlateSheet, plateUnderlay, sheetCorners } from '../../engine/plate/index.ts';
-import type { Doc, Layer, Paper } from '../../engine/types.ts';
+import type { Doc, Label, Layer, Paper } from '../../engine/types.ts';
 import { getMeta, setMeta } from '../../store/db.ts';
 import { edit, editLayer, useEditor } from '../../store/editor.ts';
 import { loadFont } from '../../store/fonts.ts';
@@ -11,7 +12,7 @@ import { addAsset } from '../../store/library.ts';
 import { printerOffset } from '../../store/printers.ts';
 import { tasks } from '../../workers/client.ts';
 import type { Quad } from '../../ui/parts.tsx';
-import { carry, fitting, follow, inOrder, onSheet, sized, textOn } from './reading.ts';
+import { carry, fitting, follow, inOrder, onSheet, sideways, sized, textOn } from './reading.ts';
 
 /** Was ein Foto der Platte ergeben hat und welche Textebene zu welchem Papier gehört. */
 export interface Plate {
@@ -49,14 +50,34 @@ export function usePlate(): Plate | null {
   const docId = useEditor((s) => s.doc.id);
   return useSession((s) => (s.docId === docId ? (s.plates[id] ?? null) : null));
 }
-const current = (): Plate => useSession.getState().plates[currentId()]!;
+export const current = (): Plate => useSession.getState().plates[currentId()]!;
 
 const layersOf = (plate: Plate | undefined, i: number): string[] => Object.entries(plate?.texts ?? {}).flatMap(([k, id]) => (Number(k.split(':')[0]) === i ? [id] : []));
 
-/** Legt das Foto unter den Entwurf. Ein leeres Dokument richtet sich nach dem Foto, sonst rückt das passende Blatt an seine Stelle. */
+/** Dreht ein quer gelesenes Papier so, wie der Entwurf darauf steht. */
+async function upright(imageId: string, lens: PlateReading['lens'], sheet: PlateSheet, paper: Paper): Promise<PlateSheet> {
+  if (!sideways(sheet, paper)) return sheet;
+  const turned = (quarter: number): Promise<PlateSheet> => tasks.run('turnSheet', { imageId, lens: lens!, sheet, quarter });
+  const one = await turned(1);
+  const off = Math.abs((((one.pose.rotation - paper.rotation) % 360) + 540) % 360 - 180);
+  return inOrder(off <= 90 ? one : await turned(3));
+}
+
+/** Von der Aufnahme bis zum Editor ist alles ein Schritt im Verlauf, auch mit Nachziehen und Auswählen dazwischen. */
+const TOOK: Label = { de: 'Foto der Platte übernommen', en: 'Used plate photo' };
+let first: Doc | null = null;
+function oneStep(): void {
+  const { past } = useEditor.getState();
+  const at = past.findIndex((p) => p.doc === first);
+  if (first && at >= 0 && past[at]!.label === TOOK) useEditor.setState({ past: past.slice(0, at + 1) });
+  first = null;
+}
+
+/** Legt das Foto unter den Entwurf. Liegt nur ein Papier da, gilt es, auch in anderer Größe; sonst rückt das passende an seine Stelle. */
 export async function takePlate(imageId: string, found: PlateReading, loose = false): Promise<void> {
   const reading = { ...found, sheets: found.sheets.map(inOrder) };
   const { lens, sheets } = reading;
+  const only = sheets.length === 1 && !sheets[0]!.doubts.length;
   const png = await tasks.run('plateImage', { imageId, lens: lens! });
   const under = await addAsset('image', 'platte.png', 'image/png', png.buffer);
   const { doc } = useEditor.getState();
@@ -72,19 +93,20 @@ export async function takePlate(imageId: string, found: PlateReading, loose = fa
   const own = doc.layers.some((l) => !known.has(l.id));
   const main = old ? old.reading.sheets.findIndex((s) => onSheet(doc.paper, s.pose)) : -1;
   let paper: Paper = doc.paper;
-  if (!loose) {
-    const to = main >= 0 ? now[main] : own ? fitting(sheets, doc.paper) : sheets.length === 1 && !sheets[0]!.doubts.length ? 0 : null;
-    if (to != null) paper = paperFrom(sheets[to]!, doc.paper);
-    else if (!own) paper = newPaper('none');
-  }
-  edit({ de: 'Foto der Platte übernommen', en: 'Used plate photo' }, (d) => ({
+  const to = (main >= 0 ? now[main] : null) ?? (only ? 0 : own ? fitting(sheets, doc.paper) : null);
+  if (to !== null) {
+    if (doc.layers.length && !loose) sheets[to] = await upright(imageId, lens, sheets[to]!, doc.paper);
+    paper = paperFrom(sheets[to]!, doc.paper);
+  } else if (!own) paper = newPaper('none');
+  first = doc;
+  edit(TOOK, (d) => ({
     ...d,
     paper,
     underlay: { ...plateUnderlay(under, loose ? { ...paper, matX: 0, matY: 0, rotation: 0 } : paper), opacity: 1 },
     layers: d.layers.map((l) => {
       const i = old?.reading.sheets.findIndex((_, n) => layersOf(old, n).includes(l.id)) ?? -1;
       const to = now[i];
-      return to == null ? l : { ...l, transform: carry(carry(l.transform, d.paper, old!.reading.sheets[i]!.pose), sheets[to]!.pose, paper) };
+      return to == null ? refit(l, d.paper, paper) : { ...l, transform: carry(carry(l.transform, d.paper, old!.reading.sheets[i]!.pose), sheets[to]!.pose, paper) };
     }),
   }));
   await keep(under, { imageId, reading, loose, texts });
@@ -138,14 +160,19 @@ export async function turnSheet(i: number): Promise<void> {
 export const dropSheet = (i: number): Promise<void> => changeSheet(i, null);
 
 /** Der Entwurf gehört auf dieses Blatt: Das Dokument übernimmt seine Lage. */
-export function moveOnto(i: number): void {
-  const plate = current();
-  const next = plate.reading.sheets[i]!;
+export async function moveOnto(i: number): Promise<void> {
+  const { doc } = useEditor.getState();
+  let plate = current();
+  const was = plate.reading.sheets[i]!;
+  if (onSheet(doc.paper, was.pose)) return oneStep();
+  const next = doc.layers.length && !plate.loose ? await upright(plate.imageId, plate.reading.lens, was, doc.paper) : was;
+  if (next !== was) await keep(currentId(), (plate = { ...plate, reading: { ...plate.reading, sheets: plate.reading.sheets.with(i, next) } }));
   const mine = new Set(Object.values(plate.texts));
   edit({ de: 'Entwurf auf das Papier gelegt', en: 'Placed design on the sheet' }, (d) => {
     const paper = paperFrom(next, d.paper);
-    return { ...d, paper, underlay: d.underlay && { ...plateUnderlay(d.underlay.imageId, paper), opacity: d.underlay.opacity }, layers: d.layers.map((l) => (mine.has(l.id) ? { ...l, transform: carry(l.transform, d.paper, paper) } : l)) };
+    return { ...d, paper, underlay: d.underlay && { ...plateUnderlay(d.underlay.imageId, paper), opacity: d.underlay.opacity }, layers: d.layers.map((l) => (mine.has(l.id) ? { ...l, transform: carry(l.transform, d.paper, paper) } : refit(l, d.paper, paper))) };
   });
+  oneStep();
 }
 
 let making: { key: string; text: string } | null = null;

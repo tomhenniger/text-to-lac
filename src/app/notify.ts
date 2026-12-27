@@ -6,7 +6,9 @@ export interface Notice {
   tone: 'error' | 'warning' | 'info';
   title: Label;
   text?: Label;
-  action?: { label: Label; run: () => void };
+  actions?: readonly { label: Label; run: () => void }[];
+  /** So lange steht ein Hinweis. Mit Knopf bleibt er sonst, bis ihn jemand schließt. */
+  seconds?: number;
 }
 /** Meldungen ohne eigenen Ort: abgewiesene Datei, übernommene Daten. Alles andere steht dort, wo es passiert. */
 export const useNotice = create<{ notice: Notice | null; id: number }>(() => ({ notice: null, id: 0 }));
@@ -21,6 +23,6 @@ export function report(e: unknown): void {
   if (isAbort(e)) return;
   if (!(e instanceof EngineError)) console.error(e);
   // Wer hier nicht weiterkommt, braucht den Ausweg gleich daneben.
-  const rescue = e instanceof EngineError && e.code === 'unsaved' && { action: { label: { de: 'Als Datei sichern', en: 'Save as a file' }, run: () => void import('./files.ts').then((m) => m.saveCopy()).catch(report) } };
+  const rescue = e instanceof EngineError && e.code === 'unsaved' && { actions: [{ label: { de: 'Als Datei sichern', en: 'Save as a file' }, run: () => void import('./files.ts').then((m) => m.saveCopy()).catch(report) }] };
   notify({ tone: 'error', title: errorLabel(e), ...rescue });
 }
