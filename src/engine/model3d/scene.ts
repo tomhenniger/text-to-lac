@@ -70,6 +70,7 @@ function sharpEdges(mesh: Mesh, crease: number): Sharp {
   const sharp = Uint8Array.from(bend, (v) => (v >= crease ? 1 : 0));
   const smooth = straightenSaws(mesh, sharp, span);
   for (let round = 0; round < 4; round++) if (!pruneSpurs(mesh, sharp, span, mesh.size * 0.04)) break;
+  closeGaps(mesh, sharp, crease / 3);
   for (let e = 0; e < a.length; e++) {
     if (!sharp[e]) continue;
     degree[a[e]!]!++;
@@ -163,6 +164,49 @@ function straightenSaws(mesh: Mesh, sharp: Uint8Array, span: (e: number) => numb
     }
   }
   return smooth;
+}
+
+/**
+ * Trifft eine Mulde stellenweise flach auf eine Fläche, sinkt der Knick ihres Rands unter die Grenze und der Zug reißt ab.
+ * Vom losen Ende geht es deshalb über schwächere Knicke geradeaus weiter, aber nur, wenn das wieder auf einen Zug führt.
+ */
+function closeGaps(mesh: Mesh, sharp: Uint8Array, least: number): void {
+  const { a, b, bend } = mesh.edge;
+  const degree = new Uint16Array(mesh.pos.length / 3);
+  const weak = new Map<number, number[]>();
+  for (let e = 0; e < a.length; e++)
+    for (const v of [a[e]!, b[e]!]) {
+      if (sharp[e]) degree[v]!++;
+      else if (bend[e]! >= least) weak.set(v, [...(weak.get(v) ?? []), e]);
+    }
+  const way = (e: number, v: number): number[] => {
+    const [i, j] = [v * 3, (a[e] === v ? b[e]! : a[e]!) * 3];
+    const d = [0, 1, 2].map((k) => mesh.pos[j + k]! - mesh.pos[i + k]!);
+    const l = Math.hypot(...d) || 1;
+    return d.map((c) => c / l);
+  };
+  for (let e = 0; e < a.length; e++)
+    for (const tip of sharp[e] === 1 ? [a[e]!, b[e]!] : []) {
+      if (degree[tip] !== 1) continue;
+      const path: number[] = [];
+      let v = tip;
+      let dir = way(e, tip).map((c) => -c);
+      do {
+        let best = -1;
+        for (const f of weak.get(v) ?? [])
+          if (!path.includes(f) && way(f, v).reduce((sum, c, k) => sum + c * dir[k]!, 0) > 0.7 && (best < 0 || bend[f]! > bend[best]!)) best = f;
+        if (best < 0) break;
+        path.push(best);
+        dir = way(best, v);
+        v = a[best] === v ? b[best]! : a[best]!;
+      } while (!degree[v] && path.length < 200);
+      if (!degree[v] || v === tip) continue;
+      for (const f of path) {
+        sharp[f] = 1;
+        degree[a[f]!]!++;
+        degree[b[f]!]!++;
+      }
+    }
 }
 
 /** Kurze Stichel abschneiden, die von einem Knickzug abzweigen und im Nichts enden. */

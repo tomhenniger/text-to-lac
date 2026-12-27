@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { strokeLength } from '../../src/engine/geometry.ts';
 import { runSync } from '../../src/engine/job.ts';
 import { cameraAt } from '../../src/engine/model3d/camera.ts';
 import { loadModel } from '../../src/engine/model3d/load.ts';
@@ -8,7 +9,7 @@ import { buildMesh, type Mesh } from '../../src/engine/model3d/mesh.ts';
 import { makeScene, traceLines } from '../../src/engine/model3d/scene.ts';
 import { mulberry32 } from '../../src/engine/rng.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
-import { box, dog, join, sphere, torus, wreck } from '../support/models.ts';
+import { box, dog, join, soup, sphere, torus, wreck } from '../support/models.ts';
 import { RayCaster } from '../support/raycast.ts';
 import { circle, extrude, rect } from '../support/solids.ts';
 
@@ -160,4 +161,18 @@ describe('Weiche Umrisse unter der Oberfläche', () => {
     const lines = hidden(runSync(buildMesh(extrude(rect(-20, -10, 40, 20), 0, 4, [circle(0, 0, 3)]))), cameraAt(0, 0));
     for (const x of [-3, 3]) expect(lines.some((s) => s.every((p) => Math.abs(p[0] - x) < 0.05) && size(s, 1) > 3.8)).toBe(true);
   });
+});
+
+it('Mulde, die stellenweise flach ausläuft: Ihr Rand bleibt trotzdem ganz', () => {
+  // Trichter mit Spitze neben der Mitte: Der Knick am Rand geht von 11° bis 37°.
+  const n = 72;
+  const ring = (r: number): number[] => Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI), 0]).flat();
+  const tri = Array.from({ length: n }, (_, i) => {
+    const k = (i + 1) % n;
+    return [i, k, 2 * n, n + i, n + k, k, n + i, k, i];
+  }).flat();
+  const mesh = runSync(buildMesh(soup([...ring(10), ...ring(20), 6, 0, -3], tri)));
+  const { inner } = runSync(traceLines(runSync(makeScene(mesh, cameraAt(0, 90), 1)), { crease: 30, outline: true, edges: true, hidden: false, pen: 0.5 }));
+  const rim = inner.filter((s) => s.every((p) => Math.abs(Math.hypot(...p) - 10) < 0.1));
+  expect(rim.reduce((sum, s) => sum + strokeLength(s), 0)).toBeGreaterThan(2 * Math.PI * 10 * 0.99);
 });
