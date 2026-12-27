@@ -118,3 +118,5 @@ export class Engine {
 export const drawing = new Engine();
 /** Langes: Scan, Export, Vorlage, Wegeplanung. */
 export const tasks = new Engine();
+/** Textprobe: eigener Worker, weil er zwischen Eingriffen den Stand behält. */
+export const sampling = new Engine();

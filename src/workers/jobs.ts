@@ -1,9 +1,13 @@
+import type { Edit } from '../engine/align/align.ts';
+import type { AlignInput, AlignResult } from '../engine/align/types.ts';
 import type { Rgba } from '../engine/imaging/raster.ts';
 import type { PlotGroup } from '../engine/output/guard.ts';
 import type { Frame } from '../engine/output/picture.ts';
 import type { LayerDrawing } from '../engine/plot/document.ts';
 import type { MeshReport } from '../engine/model3d/mesh.ts';
 import type { ScannedPage } from '../engine/scan/index.ts';
+import type { SamplePage } from '../engine/scan/sample.ts';
+import type { SampleRequest } from '../engine/template/pdf.ts';
 import type { SheetRequest } from '../engine/template/sheet.ts';
 import type { Quad } from '../engine/trace/sheet.ts';
 import type { Layer, Paper } from '../engine/types.ts';
@@ -22,13 +26,20 @@ export interface Jobs {
   lac: [{ groups: PlotGroup[] }, Uint8Array<ArrayBuffer>];
   png: [{ groups: PlotGroup[]; pxPerMm: number; frame: Frame }, Uint8Array<ArrayBuffer>];
   template: [SheetRequest, Uint8Array<ArrayBuffer>];
+  sampleTemplate: [SampleRequest, Uint8Array<ArrayBuffer>];
+  /** Linierte Seite der Textprobe lesen. */
+  scanSample: [{ file: Blob }, SamplePage];
+  /** Textprobe zuordnen; `fonts` sind die Kennungen der Startvorlagen. Der Worker behält den Stand für `alignEdit`. */
+  align: [Omit<AlignInput, 'start'> & { fonts: readonly string[]; edits?: readonly Edit[] }, AlignResult];
+  /** Eingriff aus der Prüfansicht; `refine` lernt aus Bestätigtem und ordnet alle Wörter neu. */
+  alignEdit: [Edit | { type: 'refine' }, AlignResult];
   /** Prüft ein Modell (STL, OBJ, 3MF) vor dem Ablegen und nennt Dreiecke und Schäden. */
   checkMesh: [{ data: ArrayBuffer; name: string }, MeshReport];
 }
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

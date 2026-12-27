@@ -151,6 +151,7 @@ export function createSheets(req: SheetRequest): Sheet[] {
 export function sheetFromBits(bits: readonly boolean[]): Sheet | null {
   const id = decodePageId(bits);
   if (!id) return null;
+  if (id.extent === 'sample') return sampleSheet(id);
   const all = slotList(id.extent, id.lang);
   const slots = id.mask.map((m) => all[id.start + m]);
   return slots.length && slots.every((s) => s !== undefined) ? sheetFrom(id, slots) : null;
@@ -196,15 +197,21 @@ const TEXT = {
 };
 const POSITION_MARK: Record<GlyphPosition, [string, string]> = { any: ['', ''], initial: ['', '-'], medial: ['-', '-'], final: ['-', ''] };
 
-export function sheetArt(sheet: Sheet, pageCount: number): PageArt {
-  const id = sheet.id;
-  if (!id) throw new Error('Nur Vorlagen der Version 2 lassen sich drucken.');
+/** Eckmarken und Seitenkennung, auf jeder Vorlage gleich. */
+function headArt(sheet: Sheet, id: PageId): PageArt {
   const art: PageArt = { w: sheet.w, h: sheet.h, rects: [], lines: [], texts: [] };
   for (const [x, y] of sheet.marker.positions) art.rects.push({ x, y, w: MARKER, h: MARKER, rgb: BLACK });
   const [ox, oy] = idOrigin(sheet.w);
   encodePageId(id).forEach((bit, i) => {
     if (bit) art.rects.push({ x: ox + (i % ID_COLUMNS) * ID_BOX.module, y: oy + Math.floor(i / ID_COLUMNS) * ID_BOX.module, w: ID_BOX.module, h: ID_BOX.module, rgb: BLACK });
   });
+  return art;
+}
+
+export function sheetArt(sheet: Sheet, pageCount: number): PageArt {
+  const id = sheet.id;
+  if (!id) throw new Error('Nur Vorlagen der Version 2 lassen sich drucken.');
+  const art = headArt(sheet, id);
   const t = TEXT[id.lang];
   art.texts.push({ x: 21, y: 22.6, text: t.how, size: 6.2, rgb: [110, 110, 110] });
   art.texts.push({ x: 21, y: sheet.h - 13.5, text: `${t.title} · ${t.page} ${sheet.page + 1}/${pageCount} · ${t.print}`, size: 7, rgb: [110, 110, 110] });
@@ -229,4 +236,69 @@ export function sheetArt(sheet: Sheet, pageCount: number): PageArt {
     else art.texts.push({ x: c.x + 0.7, y: c.y + c.baseY, text: before + c.key + after, size: c.key.length > 2 ? 8 : c.key.length > 1 || before || after ? 7.5 : 9, rgb: LABEL });
   }
   return art;
+}
+
+/** Linierte Seite der Textprobe. */
+const LINE = { first: 36, pitch: 9, segments: 6 };
+
+export const sampleLines = (sheet: Sheet): number[] => [...new Set(sheet.cells.map((c) => c.y + c.baseY))];
+
+/** Jede Linie zerfällt in Abschnitte: An ihnen misst der Scan die Wölbung des Papiers. */
+function sampleSheet(id: PageId): Sheet {
+  const { w, h } = PAGE[id.format];
+  const rows = Math.floor((h - 26 - LINE.first) / LINE.pitch) + 1;
+  const cw = (w - 2 * MARGIN) / LINE.segments;
+  const cells = Array.from({ length: rows * LINE.segments }, (_, i): SheetCell => {
+    const x = MARGIN + (i % LINE.segments) * cw;
+    const y = LINE.first + Math.floor(i / LINE.segments) * LINE.pitch - 7;
+    return { key: '', variant: 0, position: 'any', kind: 'sentence', x, y, w: cw, h: LINE.pitch, inkX: 0, inkY: 0, capY: 1, xHeightY: 4, baseY: 7, descY: LINE.pitch };
+  });
+  return { template: 'v2', format: id.format, page: id.page, w, h, marker: { size: MARKER, positions: markerPositions(w, h) }, cells, id };
+}
+
+export const createSampleSheets = (lang: Lang, format: PaperFormat, pages = 2): Sheet[] =>
+  Array.from({ length: pages }, (_, page) => sampleSheet({ format, lang, extent: 'sample', page, start: 0, mask: [] }));
+
+const SAMPLE_TEXT = {
+  de: { how: 'Schreib den Text so, wie du immer schreibst: dunkler Stift, auf die Linien. Verschreiben und Durchstreichen ist in Ordnung.', text: 'Text zum Abschreiben' },
+  en: { how: 'Write the text the way you always write: dark pen, on the lines. Mistakes and crossing out are fine.', text: 'Text to copy' },
+};
+
+export function sampleArt(sheet: Sheet, pageCount: number): PageArt {
+  const id = sheet.id!;
+  const art = headArt(sheet, id);
+  const t = TEXT[id.lang];
+  art.texts.push({ x: 21, y: 22.6, text: SAMPLE_TEXT[id.lang].how, size: 7, rgb: [110, 110, 110] });
+  art.texts.push({ x: 21, y: sheet.h - 13.5, text: `${t.title} · ${t.page} ${sheet.page + 1}/${pageCount} · ${t.print}`, size: 7, rgb: [110, 110, 110] });
+  for (const y of sampleLines(sheet)) art.lines.push({ a: [MARGIN, y], b: [sheet.w - MARGIN, y], width: 0.25, rgb: GUIDE });
+  return art;
+}
+
+/** Beiblatt mit dem Text zum Danebenlegen; es wird nicht eingelesen. */
+export function sampleTextArt(text: string, lang: Lang, format: PaperFormat): PageArt[] {
+  const { w, h } = PAGE[format];
+  const blank = (): PageArt => ({ w, h, rects: [], lines: [], texts: [{ x: 20, y: 24, text: SAMPLE_TEXT[lang].text, size: 16, rgb: [30, 30, 30] }] });
+  const pages = [blank()];
+  // Helvetica läuft im Mittel eine halbe Schriftgröße je Zeichen; 78 Zeichen bei 12 pt passen auch mit breiten Buchstaben.
+  let y = 38;
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    const flush = (): void => {
+      if (!line) return;
+      if (y > h - 15) {
+        pages.push(blank());
+        y = 38;
+      }
+      pages.at(-1)!.texts.push({ x: 20, y, text: line, size: 12, rgb: [30, 30, 30] });
+      y += 7.5;
+      line = '';
+    };
+    for (const word of paragraph.split(/\s+/)) {
+      if (line && line.length + word.length + 1 > 78) flush();
+      line = line ? `${line} ${word}` : word;
+    }
+    flush();
+    y += 3;
+  }
+  return pages;
 }

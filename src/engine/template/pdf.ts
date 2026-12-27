@@ -1,5 +1,6 @@
 import { EngineError } from '../errors.ts';
-import { createSheets, type PageArt, type Rgb, sheetArt, type SheetRequest } from './sheet.ts';
+import type { Lang } from '../types.ts';
+import { createSampleSheets, createSheets, type PageArt, type PaperFormat, type Rgb, sampleArt, sampleTextArt, sheetArt, type SheetRequest } from './sheet.ts';
 
 const PT = 72 / 25.4;
 const n = (v: number): string => (Math.round(v * 1000) / 1000).toString();
@@ -62,4 +63,18 @@ export function createTemplatePdf(req: SheetRequest): Uint8Array<ArrayBuffer> {
     sheets.map((s) => sheetArt(s, sheets.length)),
     req.lang === 'de' ? 'Handschrift-Vorlage' : 'Handschrift template',
   );
+}
+
+export interface SampleRequest {
+  text: string;
+  lang: Lang;
+  format: PaperFormat;
+  /** Linierte Seiten; zwei reichen auch für große Schrift. */
+  pages?: number;
+}
+
+/** Vorlage der Textprobe: Beiblatt mit dem Text, dann linierte Seiten. */
+export function createSamplePdf({ text, lang, format, pages }: SampleRequest): Uint8Array<ArrayBuffer> {
+  const sheets = createSampleSheets(lang, format, pages);
+  return writePdf([...sampleTextArt(text, lang, format), ...sheets.map((s) => sampleArt(s, sheets.length))], lang === 'de' ? 'Handschrift-Textprobe' : 'Handschrift writing sample');
 }
