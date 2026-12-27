@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["node"], "tsBuildInfoFile": ".tsbuild/engine" },
+  "include": ["src/engine"]
+}

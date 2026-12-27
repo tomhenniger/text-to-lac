@@ -9,3 +9,8 @@ venv/
 node_modules/
 session-*
 *.handschrift.json
+dist/
+.tsbuild/
+test-results/
+playwright-report/
+.pruefstand/

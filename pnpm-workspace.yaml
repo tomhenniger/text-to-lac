@@ -1,0 +1,5 @@
+# Keine Installationsskripte: was hier nicht steht, darf nichts ausführen.
+packages: []
+onlyBuiltDependencies: []
+strictDepBuilds: false
+saveExact: true

@@ -1,0 +1,47 @@
+import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+const forbiddenSinks = [
+  { selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]", message: 'Kein HTML aus Zeichenketten.' },
+  { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Kein HTML aus Zeichenketten.' },
+];
+
+export default tseslint.config(
+  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', 'test-results', 'playwright-report'] },
+  js.configs.recommended,
+  ...tseslint.configs.strict,
+  {
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      // Bildpuffer werden im Kern per Index gelesen; die Grenzen sichern die Schleifen.
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/consistent-type-imports': 'error',
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-syntax': ['error', ...forbiddenSinks],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules },
+  },
+  {
+    files: ['src/engine/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'navigator', 'localStorage', 'fetch', 'Image', 'DOMParser', 'process', 'Buffer', 'performance'].map((name) => ({
+          name,
+          message: 'Die Engine läuft ohne DOM, Netz und Laufzeitumgebung.',
+        })),
+      ],
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Zufall nur über einen Startwert.' }],
+    },
+  },
+);
