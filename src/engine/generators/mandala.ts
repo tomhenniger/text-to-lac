@@ -3,8 +3,8 @@ import { layOver, type Shape } from '../overlap.ts';
 import { bool, flag, label, num, number, select, str } from '../params.ts';
 import { rngAt } from '../rng.ts';
 import type { Point, Stroke } from '../types.ts';
-import { circle, seedParam } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { circle, drawing, seedParam } from './common.ts';
+import type { Generator } from './types.ts';
 
 /** Zeichnet einen Ring aus lauter gleichen Teilen: Koordinaten u = 0..1 über das Teil, r = 0..1 vom Innen- zum Außenrand. */
 type Motif = (count: number, ro: number, ri: number, pen: number) => { u: number; r: number }[][];
@@ -83,8 +83,8 @@ export const mandala: Generator = {
     { id: 'lace', label: label('Spitzendecke', 'Lace'), values: { folds: 16, rings: 10, mood: 'lace', seed: 5 } },
     { id: 'colour', label: label('Zum Ausmalen', 'For colouring'), values: { folds: 8, rings: 5, mood: 'mixed', seed: 7 } },
   ],
-  draw(v, c) {
-    const R = num(v, 'size') / 2 - c.pen / 2;
+  run(v, c) {
+    const R = num(v, 'size') / 2 - c.penWidth / 2;
     const folds = num(v, 'folds');
     const n = num(v, 'rings');
     const mood = str(v, 'mood');
@@ -92,7 +92,7 @@ export const mandala: Generator = {
     const centre = num(v, 'size') / 2;
     const strokes: Stroke[] = [];
     // Breite und schmale Ringe wechseln sich ab, nach außen wird alles etwas größer.
-    if (mood === 'flower') return drawing(blossom(centre, R, folds, n, c.pen, r), num(v, 'size'), num(v, 'size'));
+    if (mood === 'flower') return drawing(blossom(centre, R, folds, n, c.penWidth, r), num(v, 'size'), num(v, 'size'));
     const start = R * 0.13;
     const weights = Array.from({ length: n }, (_, k) => {
       const wide = mood === 'mixed' && k % 2 === 0;
@@ -115,11 +115,11 @@ export const mandala: Generator = {
       const ideal = (2 * Math.PI * (ri + ro)) / 2 / ((ro - ri) * (name === 'braid' ? 1.6 : 1.05));
       const count = q.wide ? folds * (ri > R * 0.62 ? 2 : 1) : Math.max(1, Math.round(ideal / folds)) * folds;
       const turn = q.wide && k % 4 === 0 ? 0.5 : 0;
-      const air = flag(v, 'lines') ? c.pen * 1.4 : 0;
+      const air = flag(v, 'lines') ? c.penWidth * 1.4 : 0;
       const [lo, hi] = [ri + air, ro - air];
       const cell = (2 * Math.PI) / count;
       // Blütenblätter greifen unter den inneren Ring, dadurch wächst die Blüte.
-      const parts = MOTIFS[name]!(count, hi, lo, c.pen).filter((p) => fits(p, cell * ((lo + hi) / 2), hi - lo, c.pen));
+      const parts = MOTIFS[name]!(count, hi, lo, c.penWidth).filter((p) => fits(p, cell * ((lo + hi) / 2), hi - lo, c.penWidth));
       for (const part of parts) {
         const ends = [part[0]!, part[part.length - 1]!];
         const runs = ends[0]!.u === 0 && ends[1]!.u === 1;
@@ -133,7 +133,7 @@ export const mandala: Generator = {
       ri = ro;
     }
     return drawing(
-      strokes.map((s) => simplify(s, c.pen * 0.03)),
+      strokes.map((s) => simplify(s, c.penWidth * 0.03)),
       num(v, 'size'),
       num(v, 'size'),
     );

@@ -4,8 +4,8 @@ import { gradientNoise } from '../noise.ts';
 import { bool, flag, label, num, number, select, str } from '../params.ts';
 import { mulberry32 } from '../rng.ts';
 import type { Stroke } from '../types.ts';
-import { arc, rectangle, seedParam, sizeParams } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { arc, drawing, rectangle, seedParam, sizeParams } from './common.ts';
+import type { Generator } from './types.ts';
 
 export const truchet: Generator = {
   id: 'truchet',
@@ -37,7 +37,7 @@ export const truchet: Generator = {
     { id: 'weave', label: label('Geflecht', 'Weave'), values: { tile: 'weave', size: 18, lines: 4, seed: 7 } },
     { id: 'original', label: label('Truchet 1704', 'Truchet 1704'), values: { tile: 'triangle', size: 15, lines: 8, order: 45, seed: 2 } },
   ],
-  draw(v, c) {
+  run(v, c) {
     const tile = str(v, 'tile');
     const cols = Math.max(1, Math.round(num(v, 'w') / num(v, 'size')));
     const s = num(v, 'w') / cols;
@@ -46,7 +46,7 @@ export const truchet: Generator = {
     const r = mulberry32(num(v, 'seed'));
     const drift = gradientNoise(num(v, 'seed') + 9);
     const order = num(v, 'order') / 100;
-    const n = Math.min(num(v, 'lines'), Math.floor(s / (c.pen * 1.6)));
+    const n = Math.min(num(v, 'lines'), Math.floor(s / (c.penWidth * 1.6)));
     const strokes: Stroke[] = [];
     const Q = Math.PI / 2;
     for (let j = 0; j < rows; j++)
@@ -88,7 +88,7 @@ export const truchet: Generator = {
               continue;
             }
             // Ein Band läuft gerade durch, das andere taucht darunter hindurch.
-            const [lo, hi] = [s / 2 - band / 2 - c.pen * 1.6, s / 2 + band / 2 + c.pen * 1.6];
+            const [lo, hi] = [s / 2 - band / 2 - c.penWidth * 1.6, s / 2 + band / 2 + c.penWidth * 1.6];
             const over: Stroke = [
               [m, 0],
               [m, s],
@@ -120,8 +120,8 @@ export const truchet: Generator = {
           strokes.push(...lines.map((q) => q.map(turn)));
         }
       }
-    const joined = linkStrokes(strokes, c.pen * 0.2, tile === 'triangle' ? 0.9 : 0.5)
-      .filter((q) => strokeLength(q) > c.pen * 5)
+    const joined = linkStrokes(strokes, c.penWidth * 0.2, tile === 'triangle' ? 0.9 : 0.5)
+      .filter((q) => strokeLength(q) > c.penWidth * 5)
       .map((q) => simplify(q, 0.01));
     if (flag(v, 'frame')) joined.push(rectangle(0, 0, w, h));
     return drawing(joined, w, h);

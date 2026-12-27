@@ -1,12 +1,13 @@
 import { type Job, part } from '../job.ts';
-import { cameraAt } from '../model3d/camera.ts';
+import { cameraAt, center, viewFromEuler } from '../model3d/camera.ts';
 import { coarsen, type Mesh, yUpToZUp } from '../model3d/mesh.ts';
 import { renderView, type SectionPlane, type Shading, type ViewStyle } from '../model3d/render.ts';
 import { gridSheet, type GridView, technicalSheet } from '../model3d/sheet.ts';
 import { bool, flag, label, num, number, type ParamValues, select, str, text } from '../params.ts';
 import type { Drawing } from '../types.ts';
 import { bbox, mapStrokes } from '../geometry.ts';
-import { drawing, type Generator, missing } from './types.ts';
+import { drawing } from './common.ts';
+import type { Generator } from './types.ts';
 
 const SHADINGS = [
   ['none', 'Keine', 'None'],
@@ -53,6 +54,24 @@ function styleOf(v: ParamValues): ViewStyle {
   };
 }
 
+/** v1 speicherte die Drehung als Winkel um drei Achsen und zeichnete ohne Schattierung und mit einfachem Umriss. */
+function upgrade(raw: ParamValues): ParamValues {
+  const angle = (key: string): number => (Number.isFinite(Number(raw[key])) ? Number(raw[key] ?? 0) : 0);
+  if (!('rotX' in raw || 'rotY' in raw || 'rotZ' in raw) || 'yaw' in raw) return raw;
+  return { shading: 'none', shadow: false, outlineWeight: 1, ...raw, ...viewFromEuler(angle('rotX'), angle('rotY'), angle('rotZ')) };
+}
+
+const radii = new WeakMap<Mesh, number>();
+function radius(m: Mesh): number {
+  const known = radii.get(m);
+  if (known) return known;
+  const c = center(m);
+  let r = 0;
+  for (let i = 0; i < m.pos.length; i += 3) r = Math.max(r, Math.hypot(m.pos[i]! - c[0], m.pos[i + 1]! - c[1], m.pos[i + 2]! - c[2]));
+  radii.set(m, r);
+  return r;
+}
+
 const PREVIEW_TRIANGLES = 12_000;
 const coarse = new WeakMap<Mesh, Mesh>();
 const turned = new WeakMap<Mesh, Mesh>();
@@ -77,7 +96,7 @@ export const model: Generator = {
     'STL, OBJ or 3MF as a drawing: one view, a technical sheet or several views in a grid.',
   ),
   category: 'model',
-  needs: 'model',
+  needs: { kind: 'mesh', label: label('3D-Modell', '3D model'), accept: '.stl,.obj,.3mf,model/stl,model/obj,model/3mf' },
   params: [
     select(
       'layout',
@@ -92,9 +111,9 @@ export const model: Generator = {
     number('size', label('Größe', 'Size'), 20, 280, 1, 120, 'mm', { v1: 'inpSize', ...single }),
     number('w', label('Blattbreite', 'Sheet width'), 60, 300, 1, 277, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
     number('h', label('Blatthöhe', 'Sheet height'), 60, 255, 1, 190, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
-    number('yaw', label('Drehung', 'Rotation'), -180, 180, 1, 35, '°', turning),
-    number('pitch', label('Neigung', 'Tilt'), -90, 90, 1, 25, '°', turning),
-    number('roll', label('Rollen', 'Roll'), -180, 180, 1, 0, '°', turning),
+    number('yaw', label('Drehung', 'Rotation'), -180, 180, 0.1, 35, '°', turning),
+    number('pitch', label('Neigung', 'Tilt'), -90, 90, 0.1, 25, '°', turning),
+    number('roll', label('Rollen', 'Roll'), -180, 180, 0.1, 0, '°', turning),
     number('perspective', label('Perspektive', 'Perspective'), 0, 100, 1, 0, '%', {
       hint: label('0 = parallel, sonst je größer, desto näher steht der Betrachter.', '0 = parallel; the higher, the closer the viewer.'),
       ...turning,
@@ -109,11 +128,11 @@ export const model: Generator = {
       'hidden',
       label('Verdeckte Linien', 'Hidden lines'),
       [
-        ['none', 'Weglassen', 'Omit'],
+        ['visible', 'Weglassen', 'Omit'],
         ['dashed', 'Gestrichelt', 'Dashed'],
-        ['solid', 'Alle zeichnen (Drahtgitter)', 'Draw all (wireframe)'],
+        ['all', 'Alle zeichnen (Drahtgitter)', 'Draw all (wireframe)'],
       ],
-      'none',
+      'visible',
       { v1: 'inpModelHidden' },
     ),
 
@@ -187,23 +206,24 @@ export const model: Generator = {
     }),
   ],
   presets: [
-    { id: 'drawing', label: label('Schraffierte Zeichnung', 'Hatched drawing'), values: { layout: 'single', shading: 'hatch', shadow: true, hidden: 'none' } },
-    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'none' } },
+    { id: 'drawing', label: label('Schraffierte Zeichnung', 'Hatched drawing'), values: { layout: 'single', shading: 'hatch', shadow: true, hidden: 'visible' } },
+    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'visible' } },
     { id: 'blueprint', label: label('Technische Zeichnung', 'Technical drawing'), values: { layout: 'technical', hidden: 'dashed', shading: 'none', outlineWeight: 2, crease: 25 } },
     {
       id: 'turnaround',
       label: label('Drehfolge', 'Turnaround'),
-      values: { layout: 'grid', count: 8, columns: 4, shading: 'cross', shadow: false, hidden: 'none', pitch: 15, outlineWeight: 1 },
+      values: { layout: 'grid', count: 8, columns: 4, shading: 'cross', shadow: false, hidden: 'visible', pitch: 15, outlineWeight: 1 },
     },
   ],
-  *draw(v, c): Job<Drawing> {
-    if (!c.model) throw missing('model');
+  upgrade,
+  *run(v, c): Job<Drawing> {
+    if (c.input?.kind !== 'mesh') return drawing([], 0, 0);
     const preview = c.quality === 'preview';
-    const mesh = yield* part(prepare(c.model, flag(v, 'zUp'), preview), 0, 0.05);
+    const mesh = yield* part(prepare(c.input.mesh, flag(v, 'zUp'), preview), 0, 0.05);
     let style = styleOf(v);
     // Beim Drehen zählt die Form: Punkte und Schatten kommen erst mit dem fertigen Bild.
     if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shadow: false, shading: style.shading === 'stipple' ? 'hatch' : style.shading, density: Math.min(0.7, style.density) };
-    const pen = c.pen;
+    const pen = c.penWidth;
     const distance = num(v, 'perspective') > 0 ? 8 / (1 + num(v, 'perspective') * 0.06) : null;
     const [w, h] = [num(v, 'w'), num(v, 'h')];
     const layout = str(v, 'layout');
@@ -222,7 +242,7 @@ export const model: Generator = {
             titleBlock: flag(v, 'titleBlock'),
             section: flag(v, 'sheetSection') ? num(v, 'sectionAt') / 100 : null,
             ortho: plain,
-            iso: { ...style, hidden: 'none', shadow: false },
+            iso: { ...style, hidden: 'visible', shadow: false },
             text: { title: str(v, 'title'), author: str(v, 'author'), date: str(v, 'date') },
           },
           pen,
@@ -247,7 +267,7 @@ export const model: Generator = {
     const camera = cameraAt(num(v, 'yaw'), num(v, 'pitch'), num(v, 'roll'), distance);
     const size = num(v, 'size');
     // Umkugel statt Rahmen: Beim Drehen bleiben Größe und Lage ruhig.
-    const scale = size / mesh.size;
+    const scale = size / (2 * radius(mesh));
     const axis = 'xyz'.indexOf(str(v, 'section'));
     const plane: SectionPlane | null = axis >= 0 ? { axis: axis as 0 | 1 | 2, at: num(v, 'sectionAt') / 100 } : null;
     const r = yield* part(renderView(mesh, camera, scale, style, pen, plane), 0.05, 1);

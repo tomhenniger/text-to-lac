@@ -1,12 +1,13 @@
 import { type Box, hatchPolygons, simplify } from '../geometry.ts';
 import { type Job, part } from '../job.ts';
+import { thicken } from '../linking.ts';
 import { crossHatch, dots, hatchTone, MAX_COVER, stipplePoints } from '../tone.ts';
 import type { Point, Stroke } from '../types.ts';
 import { type Camera, projectPoints } from './camera.ts';
 import { dashStroke, InkMap } from './dash.ts';
 import type { Mesh } from './mesh.ts';
 import { visibleParts } from './occluder.ts';
-import { makeScene, type Scene, thicken, traceLines } from './scene.ts';
+import { makeScene, type Scene, traceLines } from './scene.ts';
 import { cut, type Section } from './section.ts';
 import { type Light, shade, surfaceLines } from './shade.ts';
 
@@ -18,7 +19,7 @@ export interface ViewStyle {
   outlineWeight: number;
   edges: boolean;
   crease: number;
-  hidden: 'none' | 'dashed' | 'solid';
+  hidden: 'visible' | 'dashed' | 'all';
   shading: Shading;
   light: Light;
   contrast: number;
@@ -53,7 +54,7 @@ export function* renderView(mesh: Mesh, camera: Camera, scale: number, style: Vi
     section = yield* part(cut(mesh, axis, mesh.min[axis] + (mesh.max[axis] - mesh.min[axis]) * plane.at, camera.toward[axis] >= 0), 0, 0.2);
   }
   const scene = yield* part(makeScene(section?.mesh ?? mesh, camera, scale), 0.2, 0.25);
-  const lines = yield* part(traceLines(scene, { crease: style.crease, outline: style.outline, edges: style.edges, hidden: style.hidden !== 'none', pen }), 0.25, 0.5);
+  const lines = yield* part(traceLines(scene, { crease: style.crease, outline: style.outline, edges: style.edges, hidden: style.hidden !== 'visible', pen }), 0.25, 0.5);
   const strokes: Stroke[] = [...thicken(lines.contour, style.outlineWeight, pen), ...lines.inner];
   if (lines.hidden.length) {
     const ink = new InkMap(pen * 0.8);

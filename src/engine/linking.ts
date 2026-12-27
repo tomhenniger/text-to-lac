@@ -177,3 +177,27 @@ export function travel(strokes: readonly Stroke[]): number {
   for (let i = 1; i < strokes.length; i++) d += dist(strokes[i - 1]![strokes[i - 1]!.length - 1]!, strokes[i]![0]!);
   return d;
 }
+
+/** Kräftige Kontur: den Strich mehrfach mit etwas Versatz ziehen, damit er aus demselben Stift breiter kommt. */
+export function thicken(strokes: readonly Stroke[], times: number, pen: number): Stroke[] {
+  if (times <= 1) return [...strokes];
+  return strokes.flatMap((s) => {
+    const out: Stroke = [];
+    for (let k = 0; k < times; k++) {
+      const line = offset(s, (k - (times - 1) / 2) * pen * 0.6);
+      // Hin und zurück in einem Zug, ohne den Stift zu heben.
+      out.push(...(k % 2 ? line.toReversed() : line));
+    }
+    return [out];
+  });
+}
+
+function offset(s: Stroke, d: number): Stroke {
+  const closed = s.length > 3 && dist(s[0]!, s[s.length - 1]!) < 1e-6;
+  return s.map((p, i): Point => {
+    const a = s[i > 0 ? i - 1 : closed ? s.length - 2 : 0]!;
+    const b = s[i < s.length - 1 ? i + 1 : closed ? 1 : i]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] - ((b[1] - a[1]) / l) * d, p[1] + ((b[0] - a[0]) / l) * d];
+  });
+}

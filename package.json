@@ -37,6 +37,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "fake-indexeddb": "6.2.9",
     "globals": "17.15.1",
+    "jsqr": "1.4.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",

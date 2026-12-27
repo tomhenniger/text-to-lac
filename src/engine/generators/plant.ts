@@ -3,8 +3,8 @@ import { layOver, type Shape } from '../overlap.ts';
 import { label, num, number, select, str } from '../params.ts';
 import { rngAt } from '../rng.ts';
 import type { Point, Stroke } from '../types.ts';
-import { chaikin, circle, seedParam } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { chaikin, circle, drawing, seedParam } from './common.ts';
+import type { Generator } from './types.ts';
 
 interface Species {
   start: string;
@@ -56,11 +56,11 @@ export const plant: Generator = {
     { id: 'branch', label: label('Zweig', 'Twig'), values: { species: 'branch', lean: 10, wild: 45, seed: 4 } },
     { id: 'meadow', label: label('Wiesenblumen', 'Meadow flowers'), values: { species: 'meadow', count: 5, wild: 45, lean: 0, seed: 2 } },
   ],
-  draw(v, c) {
+  run(v, c) {
     const kind = SPECIES[str(v, 'species')]!;
     const count = num(v, 'count');
     const seed = num(v, 'seed');
-    const height = num(v, 'h') - c.pen;
+    const height = num(v, 'h') - c.penWidth;
     const shapes: Shape[] = [];
     for (let k = 0; k < count; k++) {
       const r = rngAt(seed, 11, k);
@@ -76,15 +76,15 @@ export const plant: Generator = {
     const fit = height / (b.maxY - b.minY);
     // Blätter, die kleiner als ein paar Stiftbreiten sind, würden zu Klecksen.
     const strokes = layOver(
-      shapes.filter((q) => !q.cover || strokeLength(q.cover) * fit > c.pen * 11),
-      c.pen / fit,
-      (c.pen * 3) / fit,
+      shapes.filter((q) => !q.cover || strokeLength(q.cover) * fit > c.penWidth * 11),
+      c.penWidth / fit,
+      (c.penWidth * 3) / fit,
     );
-    const done = mapStrokes(strokes, ([x, y]) => [(x - b.minX) * fit + c.pen / 2, (y - b.minY) * fit + c.pen / 2]);
+    const done = mapStrokes(strokes, ([x, y]) => [(x - b.minX) * fit + c.penWidth / 2, (y - b.minY) * fit + c.penWidth / 2]);
     return drawing(
-      done.map((s) => simplify(s, c.pen * 0.04)),
-      (b.maxX - b.minX) * fit + c.pen,
-      height + c.pen,
+      done.map((s) => simplify(s, c.penWidth * 0.04)),
+      (b.maxX - b.minX) * fit + c.penWidth,
+      height + c.penWidth,
     );
   },
 };

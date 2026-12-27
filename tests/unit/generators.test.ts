@@ -1,17 +1,15 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { EngineError } from '../../src/engine/errors.ts';
 import { bbox } from '../../src/engine/geometry.ts';
-import { GENERATORS, type Generator, runGenerator } from '../../src/engine/generators/index.ts';
-import { runAsync, runSync } from '../../src/engine/job.ts';
-import { plainLettering } from '../../src/engine/lettering.ts';
-import { loadModel } from '../../src/engine/model3d/load.ts';
+import { generate, generateJob, GENERATORS, type Generator } from '../../src/engine/generators/index.ts';
+import { runAsync } from '../../src/engine/job.ts';
+import { cameraAt, orbit, viewFromEuler } from '../../src/engine/model3d/camera.ts';
 import type { ParamValues } from '../../src/engine/params.ts';
 import type { Drawing, Stroke } from '../../src/engine/types.ts';
+import { inputFor } from '../support/inputs.ts';
 import { stats } from '../support/plot.ts';
 
-const winkel = await loadModel(new Uint8Array(readFileSync(new URL('../fixtures/winkel.3mf', import.meta.url))), 'winkel.3mf');
-const make = (g: Generator, values: ParamValues, pen = 0.4): Drawing =>
-  runSync(runGenerator(g, values, { pen, lang: 'de', lettering: plainLettering, quality: 'full', ...(g.needs === 'model' && { model: winkel }) }));
+const make = (g: Generator, values: ParamValues, penWidth = 0.4): Drawing => generate(g.id, values, { penWidth, input: inputFor(g.needs?.kind) });
 const lines = (d: Drawing): Stroke[] => d.groups.flatMap((q) => q.strokes);
 
 function checkFrame(d: Drawing): void {
@@ -51,6 +49,8 @@ for (const g of GENERATORS) {
         expect(make(g, p.values)).toEqual(d);
         checkFrame(d);
         const s = stats(lines(d));
+        // Ein Punktraster besteht nur aus Punkten: viele Striche, und der Weg dazwischen ist länger als sie selbst.
+        if (p.values.type === 'dots') return expect(s.strokes).toBeLessThan(1500);
         expect(s.strokes).toBeLessThan(1500);
         // Leerfahrten bleiben kürzer als die gezeichnete Strecke.
         expect(s.travel).toBeLessThan(s.drawn);
@@ -62,7 +62,13 @@ for (const g of GENERATORS) {
       ['größte', 'max'],
     ] as const)('%s Werte aller Regler', (_, edge) => {
       const values = Object.fromEntries(g.params.flatMap((p) => (p.kind === 'number' ? [[p.key, p[edge]]] : [])));
-      for (const pen of [0.2, 1]) checkFrame(make(g, values, pen));
+      for (const pen of [0.2, 1])
+        try {
+          checkFrame(make(g, values, pen));
+        } catch (e) {
+          // Zu klein für den Stift, „bis“ nicht größer als „von“, Kurve ohne Ausdehnung: Das wird gesagt statt falsch gezeichnet.
+          if (!(e instanceof EngineError) || !['qr', 'fxplot', 'spiro'].includes(g.id)) throw e;
+        }
     });
     const seed = g.params.find((p) => p.key === 'seed');
     // Beim Modell und bei Karten wirkt der Startwert nur auf einzelne Verzierungen.
@@ -74,9 +80,8 @@ for (const g of GENERATORS) {
 }
 
 it('ein laufender Generator lässt sich abbrechen', async () => {
-  const g = GENERATORS.find((x) => x.id === 'contours')!;
   const signal = { aborted: false };
-  const run = runAsync(runGenerator(g, { w: 300, h: 255 }, { pen: 0.3, lang: 'de', lettering: plainLettering, quality: 'full' }), {
+  const run = runAsync(generateJob('contours', { w: 300, h: 255 }, { penWidth: 0.3, input: null }), {
     signal,
     slice: 1,
     onProgress: () => (signal.aborted = true),
@@ -93,5 +98,31 @@ describe('Umschläge und Karten', () => {
       expect(x > d.w - 74 && y < 40, `Marke bei ${x},${y}`).toBe(false);
       expect(y, 'Strichcode-Zone').toBeLessThan(d.h - 15);
     }
+  });
+});
+
+describe('3D-Modell aus alten Projekten', () => {
+  it('übernimmt die Drehung aus v1', () => {
+    // v1 drehte mit Rx · Ry · Rz und y nach oben. Die Zeilen der Matrix sind rechts, oben und zum Betrachter hin.
+    const mul = (p: number[][], q: number[][]): number[][] => p.map((r) => [0, 1, 2].map((j) => r.reduce((t, v, k) => t + v * q[k]![j]!, 0)));
+    const turn = (deg: number): [number, number] => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    for (const [x, y, z] of [[0, 0, 0], [25.7, 36, 0], [35.3, 45, 0], [90, 0, 0], [-90, 30, 0], [12, -140, 75], [170, 20, -60]] as const) {
+      const [[a, b], [c, d], [e, f]] = [turn(x), turn(y), turn(z)];
+      const r = mul(mul([[1, 0, 0], [0, a, -b], [0, b, a]], [[c, 0, d], [0, 1, 0], [-d, 0, c]]), [[e, -f, 0], [f, e, 0], [0, 0, 1]]);
+      const v = viewFromEuler(x, y, z);
+      const cam = cameraAt(v.yaw, v.pitch, v.roll);
+      for (const [row, axis] of [[r[0]!, cam.right], [r[1]!, cam.up], [r[2]!, cam.toward]] as const)
+        [row[0]!, -row[2]!, row[1]!].forEach((want, i) => expect(axis[i], `${x}/${y}/${z}`).toBeCloseTo(want, 3));
+    }
+    expect(viewFromEuler(35.3, 45, 0).pitch).toBeCloseTo(35.3, 1);
+    const d = make(GENERATORS.find((g) => g.id === 'model')!, { rotX: 25.7, rotY: 36, rotZ: 0, hidden: 'dashed', crease: 30, size: 120 });
+    expect([d.w, d.h]).toEqual([120, 120]);
+  });
+  it('dreht mit der Maus um die Achsen des Bildschirms', () => {
+    const start = { yaw: 20, pitch: 30, roll: 0 };
+    expect(orbit({ yaw: 0, pitch: 0, roll: 0 }, 0, 30)).toMatchObject({ pitch: 30, yaw: 0 });
+    const there = orbit(start, 25, 0);
+    const back = orbit(there, -25, 0);
+    for (const k of ['yaw', 'pitch', 'roll'] as const) expect(back[k]).toBeCloseTo(start[k], 1);
   });
 });

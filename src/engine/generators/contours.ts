@@ -7,8 +7,8 @@ import { bool, flag, label, num, number, select, str } from '../params.ts';
 import type { Drawing } from '../types.ts';
 import { mulberry32 } from '../rng.ts';
 import { rank } from '../tone.ts';
-import { rectangle, seedParam, sizeParams } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { drawing, rectangle, seedParam, sizeParams } from './common.ts';
+import type { Generator } from './types.ts';
 
 export const contours: Generator = {
   id: 'contours',
@@ -40,11 +40,11 @@ export const contours: Generator = {
     { id: 'calm', label: label('Sanfte Hügel', 'Soft hills'), values: { terrain: 'hills', levels: 20, major: 0, scale: 120, seed: 3 } },
     { id: 'wood', label: label('Holzmaserung', 'Wood grain'), values: { terrain: 'grain', levels: 48, major: 0, scale: 90, seed: 2 } },
   ],
-  *draw(v, c): Job<Drawing> {
+  *run(v, c): Job<Drawing> {
     const [w, h, scale, levels, major] = [num(v, 'w'), num(v, 'h'), num(v, 'scale'), num(v, 'levels'), num(v, 'major')];
     const kind = str(v, 'terrain');
     const seed = num(v, 'seed');
-    const inset = flag(v, 'frame') ? c.pen : 0;
+    const inset = flag(v, 'frame') ? c.penWidth : 0;
     const step = Math.max(0.6, Math.sqrt((w * h) / 90_000));
     const cols = Math.ceil((w - 2 * inset) / step) + 1;
     const rows = Math.ceil((h - 2 * inset) / step) + 1;
@@ -88,21 +88,21 @@ export const contours: Generator = {
     const gap = (hi - lo) / (levels + 1);
     const heights = Array.from({ length: levels }, (_, i) => lo + gap * (i + (kind === 'island' ? 0.02 : 1)));
     // Wo es zu steil wird, fallen Zwischenlinien weg, bevor sie zusammenlaufen.
-    const sets = yield* isolines(f, 1, heights, c.pen / step, (l, slope) => {
+    const sets = yield* isolines(f, 1, heights, c.penWidth / step, (l, slope) => {
       const spacing = (gap / slope) * step;
-      const need = Math.log2((c.pen * 1.9) / spacing);
+      const need = Math.log2((c.penWidth * 1.9) / spacing);
       return need <= 0 || rank(l, 4) >= need;
     });
     const strokes = sets.flatMap((s, l) =>
       s.flatMap((q) => {
         const p = q.map(([x, y]): [number, number] => [inset + x * sx, inset + y * sy]);
         // Winzige Kuppen wären nur Kleckse.
-        if (isClosed(q) && strokeLength(p) < c.pen * 16) return [];
+        if (isClosed(q) && strokeLength(p) < c.penWidth * 16) return [];
         const heavy = kind === 'island' && l === 0 ? 3 : major > 0 && l % major === 0 ? 2 : 1;
         if (heavy === 1) return [p];
         // Kräftige Linie: gleich noch einmal zurück, um eine halbe Stiftbreite versetzt.
-        const back = p.map(([x, y]): [number, number] => [x + c.pen * 0.45, y + c.pen * 0.45]).reverse();
-        return heavy === 2 ? [[...p, ...back]] : [[...p, ...back, ...p.map(([x, y]): [number, number] => [x - c.pen * 0.45, y - c.pen * 0.45])]];
+        const back = p.map(([x, y]): [number, number] => [x + c.penWidth * 0.45, y + c.penWidth * 0.45]).reverse();
+        return heavy === 2 ? [[...p, ...back]] : [[...p, ...back, ...p.map(([x, y]): [number, number] => [x - c.penWidth * 0.45, y - c.penWidth * 0.45])]];
       }),
     );
     if (flag(v, 'frame')) strokes.push(rectangle(0, 0, w, h));

@@ -33,6 +33,38 @@ export function cameraAt(yaw: number, pitch: number, roll = 0, distance: number 
   return { right: mix(right, up, c, s), up: mix(up, right, c, -s), toward: [ce * sa, -ce * ca, se], distance };
 }
 
+/** Winkel einer Ansicht in Grad, so wie `cameraAt` sie nimmt. */
+export interface ViewAngles {
+  yaw: number;
+  pitch: number;
+  roll: number;
+}
+
+const round = (radians: number): number => Math.round((radians * 18000) / Math.PI) / 100;
+function anglesOf(right: Vec3, toward: Vec3): ViewAngles {
+  // Genau von oben oder unten fallen Drehung und Rollen zusammen; dann zählt nur die Drehung.
+  if (Math.abs(toward[2]) > 0.99999) return { yaw: round(Math.atan2(right[1], right[0])), pitch: toward[2] > 0 ? 90 : -90, roll: 0 };
+  const yaw = Math.atan2(toward[0], -toward[1]);
+  const pitch = Math.asin(toward[2]);
+  const flat = cameraAt((yaw * 180) / Math.PI, (pitch * 180) / Math.PI);
+  return { yaw: round(yaw), pitch: round(pitch), roll: round(Math.atan2(dot(right, flat.up), dot(right, flat.right))) };
+}
+
+/** Freies Drehen mit der Maus: `dx` und `dy` in Grad um die Achsen des Bildschirms. */
+export function orbit(v: ViewAngles, dx: number, dy: number): ViewAngles {
+  const c = cameraAt(v.yaw, v.pitch, v.roll);
+  const mix = (p: Vec3, q: Vec3, x: number, y: number): Vec3 => [p[0] * x + q[0] * y, p[1] * x + q[1] * y, p[2] * x + q[2] * y];
+  const [a, b] = [(dx * Math.PI) / 180, (dy * Math.PI) / 180];
+  const tilted = mix(c.up, c.toward, Math.sin(b), Math.cos(b));
+  return anglesOf(mix(c.right, tilted, Math.cos(a), Math.sin(a)), mix(c.right, tilted, -Math.sin(a), Math.cos(a)));
+}
+
+/** Übernimmt die Drehung aus v1 (Winkel um x, y, z nacheinander, Modell dort mit y nach oben). */
+export function viewFromEuler(x: number, y: number, z: number): ViewAngles {
+  const [a, b, c, d, e, f] = [x, y, z].flatMap((w) => [Math.cos((w * Math.PI) / 180), Math.sin((w * Math.PI) / 180)]) as [number, number, number, number, number, number];
+  return anglesOf([c * e, -d, -c * f], [b * f - a * e * d, -a * c, b * e + a * f * d]);
+}
+
 export const VIEWS = {
   front: [0, 0],
   back: [180, 0],

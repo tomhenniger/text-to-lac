@@ -4,8 +4,8 @@ import { gradientNoise } from '../noise.ts';
 import { label, num, number, select, str } from '../params.ts';
 import { mulberry32 } from '../rng.ts';
 import type { Drawing, Point, Stroke } from '../types.ts';
-import { circle, seedParam, sizeParams } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { circle, drawing, seedParam, sizeParams } from './common.ts';
+import type { Generator } from './types.ts';
 
 /** Merkt sich Linienpunkte und beantwortet: Ist hier noch Platz? */
 class Spacing {
@@ -122,15 +122,15 @@ export const flow: Generator = {
     { id: 'dunes', label: label('Dünen', 'Dunes'), values: { field: 'dunes', spacing: 1.6, variation: 30, scale: 140, seed: 2, least: 25 } },
     { id: 'planet', label: label('Planet', 'Planet'), values: { field: 'planet', spacing: 1.5, variation: 50, scale: 70, seed: 3 } },
   ],
-  *draw(v, c): Job<Drawing> {
+  *run(v, c): Job<Drawing> {
     const [w, h, scale, seed] = [num(v, 'w'), num(v, 'h'), num(v, 'scale'), num(v, 'seed')];
     const kind = str(v, 'field');
     const n = gradientNoise(seed);
     const shade = gradientNoise(seed + 55);
-    const near = Math.max(c.pen * 1.5, num(v, 'spacing'));
+    const near = Math.max(c.penWidth * 1.5, num(v, 'spacing'));
     const swing = num(v, 'variation') / 100;
     const cloudy = (x: number, y: number): number => near * (1 + swing * 2.4 * Math.max(0, Math.min(1, 0.35 + shade(x / scale / 0.8 + 9, y / scale / 0.8) * 1.2)) ** 1.5);
-    const r = Math.min(w, h) / 2 - c.pen / 2;
+    const r = Math.min(w, h) / 2 - c.penWidth / 2;
     // Breite und Länge auf der Kugel, dazu das Licht von links oben.
     const globe = (x: number, y: number): [number, number, number] => {
       const [dx, dy] = [(x - w / 2) / r, (y - h / 2) / r];
@@ -157,7 +157,7 @@ export const flow: Generator = {
     const lines = yield* streamlines(angle, spacing, inside, start, near * (1 + swing * 3.2), num(v, 'least'));
     if (kind === 'planet') lines.push(circle(w / 2, h / 2, r));
     return drawing(
-      lines.map((s) => simplify(s, c.pen * 0.05)),
+      lines.map((s) => simplify(s, c.penWidth * 0.05)),
       w,
       h,
     );

@@ -1,0 +1,232 @@
+import { EngineError } from '../errors.ts';
+import type { GlyphPosition, Lang, Point } from '../types.ts';
+import { type Extent, type Slot, slotList } from './charset.ts';
+import { decodePageId, encodePageId, ID_COLUMNS, MASK_BITS, type PageId } from './page-id.ts';
+
+export type Rgb = [number, number, number];
+
+/** Gedrucktes in mm auf dem Blatt; daraus entstehen PDF, Vorschau und Testbilder. */
+export interface PageArt {
+  w: number;
+  h: number;
+  rects: { x: number; y: number; w: number; h: number; rgb: Rgb }[];
+  lines: { a: Point; b: Point; width: number; rgb: Rgb; dash?: number }[];
+  texts: { x: number; y: number; text: string; size: number; rgb: Rgb }[];
+}
+
+export interface Guide {
+  a: Point;
+  b: Point;
+  width: number;
+  dash?: number;
+}
+
+export interface SheetCell {
+  key: string;
+  variant: number;
+  position: GlyphPosition;
+  kind: 'glyph' | 'sentence';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Ab hier darf Tinte stehen, davor ist die Beschriftung gedruckt. Relativ zur Zellecke, wie alle folgenden. */
+  inkX: number;
+  inkY: number;
+  capY: number;
+  xHeightY: number;
+  baseY: number;
+  descY: number;
+}
+
+export interface Sheet {
+  template: 'v1' | 'v2';
+  format: PaperFormat;
+  page: number;
+  w: number;
+  h: number;
+  marker: { size: number; positions: [Point, Point, Point, Point] };
+  cells: SheetCell[];
+  id: PageId | null;
+}
+
+export type PaperFormat = 'A4' | 'Letter';
+const PAGE: Record<PaperFormat, { w: number; h: number; row: number }> = { A4: { w: 210, h: 297, row: 17 }, Letter: { w: 215.9, h: 279.4, row: 16.2 } };
+
+const MARGIN = 12;
+const MARKER = 6;
+const GRID_TOP = 26;
+const COLUMNS = 8;
+const ROWS = 14;
+/** Versalhöhe auf der Vorlage: 7 mm = 700 Font-Einheiten, wie in v1. */
+export const UNITS_PER_MM = 100;
+const CAP = 7;
+export const ID_BOX = { module: 2, y: 13 };
+
+/** Reihenfolge: oben links, oben rechts, unten rechts, unten links. */
+export function markerPositions(w: number, h: number): [Point, Point, Point, Point] {
+  const r = w - MARGIN - MARKER;
+  const b = h - MARGIN - MARKER;
+  return [[MARGIN, MARGIN], [r, MARGIN], [r, b], [MARGIN, b]];
+}
+
+export const pageSize = (f: PaperFormat): { w: number; h: number } => PAGE[f];
+export const idOrigin = (w: number): Point => [(w - ID_COLUMNS * ID_BOX.module) / 2, ID_BOX.y];
+
+const spanOf = (s: Slot): number => (s.kind === 'sentence' ? COLUMNS : [...s.key].length > 2 ? 2 : 1);
+
+/** Verteilt Kästchen auf das Raster; hört auf, wenn das Blatt voll ist, und meldet, wie viele passten. */
+function place(slots: readonly Slot[], format: PaperFormat): { cells: SheetCell[]; used: number } {
+  const page = PAGE[format];
+  const cw = (page.w - 2 * MARGIN) / COLUMNS;
+  const cells: SheetCell[] = [];
+  let row = 0;
+  let col = 0;
+  for (const s of slots) {
+    const span = spanOf(s);
+    if (col + span > COLUMNS) {
+      row++;
+      col = 0;
+    }
+    if (row >= ROWS) return { cells, used: cells.length };
+    const sentence = s.kind === 'sentence';
+    const baseY = sentence ? 12 : 10.4;
+    cells.push({
+      ...s,
+      x: MARGIN + col * cw,
+      y: GRID_TOP + row * page.row,
+      w: span * cw,
+      h: page.row,
+      inkX: sentence ? 0.5 : labelWidth(s),
+      inkY: sentence ? 3.4 : 0,
+      capY: baseY - CAP,
+      xHeightY: baseY - CAP * (480 / 700),
+      baseY,
+      descY: baseY + CAP * (250 / 700),
+    });
+    col += span;
+  }
+  return { cells, used: slots.length };
+}
+
+const labelWidth = (s: Slot): number => (spanOf(s) > 1 ? 7.5 : [...s.key].length > 1 ? 4.6 : 4);
+
+function sheetFrom(id: PageId, slots: readonly Slot[]): Sheet {
+  const { w, h } = PAGE[id.format];
+  return { template: 'v2', format: id.format, page: id.page, w, h, marker: { size: MARKER, positions: markerPositions(w, h) }, cells: place(slots, id.format).cells, id };
+}
+
+export interface SheetRequest {
+  extent: Extent;
+  lang: Lang;
+  format: PaperFormat;
+  /** Eigene Formen für Wortanfang, -mitte und -ende (nur detailliert). */
+  positions: boolean;
+  /** Wie viele Formen je Schlüssel schon da sind; die werden nicht noch einmal gedruckt. */
+  have?: ReadonlyMap<string, number>;
+}
+
+export const haveKey = (key: string, position: GlyphPosition): string => (position === 'any' ? key : `${key}\n${position}`);
+
+export function createSheets(req: SheetRequest): Sheet[] {
+  const all = slotList(req.extent, req.lang);
+  const wanted = all.flatMap((s, i) =>
+    (s.position !== 'any' && !req.positions) || (s.kind === 'glyph' && s.variant < (req.have?.get(haveKey(s.key, s.position)) ?? 0)) ? [] : [i],
+  );
+  const sheets: Sheet[] = [];
+  for (let at = 0; at < wanted.length; ) {
+    const start = wanted[at]!;
+    const window = wanted.slice(at).filter((i) => i - start < MASK_BITS);
+    const { used } = place(window.map((i) => all[i]!), req.format);
+    const chosen = window.slice(0, used);
+    const id: PageId = { format: req.format, lang: req.lang, extent: req.extent, page: sheets.length, start, mask: chosen.map((i) => i - start) };
+    sheets.push(sheetFrom(id, chosen.map((i) => all[i]!)));
+    at += used;
+  }
+  if (!sheets.length) throw new EngineError('template-nothing-left', { de: 'Für diesen Umfang ist schon alles erfasst.', en: 'Everything for this scope is already captured.' });
+  return sheets;
+}
+
+/** Baut die Seite aus ihrer gedruckten Kennung wieder auf; null, wenn die Prüfsumme nicht stimmt. */
+export function sheetFromBits(bits: readonly boolean[]): Sheet | null {
+  const id = decodePageId(bits);
+  if (!id) return null;
+  const all = slotList(id.extent, id.lang);
+  const slots = id.mask.map((m) => all[id.start + m]);
+  return slots.length && slots.every((s) => s !== undefined) ? sheetFrom(id, slots) : null;
+}
+
+const GUIDE: Rgb = [176, 212, 242];
+const GUIDE_FAINT: Rgb = [208, 229, 246];
+const LABEL: Rgb = [96, 150, 196];
+const BLACK: Rgb = [0, 0, 0];
+
+/** Hilfslinien einer Zelle, relativ zu ihrer Ecke. Rahmen und Grundlinie braucht der Scan zum Ausrichten. */
+export function cellGuides(sheet: Sheet, c: SheetCell): { base: Guide; frame: Guide[]; other: Guide[] } {
+  const legacy = sheet.template === 'v1';
+  const from = legacy ? c.inkX : 0;
+  const to = legacy ? c.w - 1 : c.w;
+  const line = (y: number, width: number, dash?: number): Guide => ({ a: [from, y], b: [to, y], width, ...(dash ? { dash } : {}) });
+  const frameWidth = legacy ? 0.2 : 0.15;
+  return {
+    base: line(c.baseY, legacy ? 0.3 : 0.25),
+    frame: [
+      { a: [0, 0], b: [0, c.h], width: frameWidth },
+      { a: [c.w, 0], b: [c.w, c.h], width: frameWidth },
+      { a: [0, 0], b: [c.w, 0], width: frameWidth },
+      { a: [0, c.h], b: [c.w, c.h], width: frameWidth },
+    ],
+    other: legacy ? [line(c.capY, 0.2, 1), line(c.xHeightY, 0.2, 1), line(c.descY, 0.2, 1)] : [line(c.capY, 0.15), line(c.xHeightY, 0.15), line(c.descY, 0.15)],
+  };
+}
+
+const TEXT = {
+  de: {
+    title: 'Handschrift',
+    how: 'Mit dunklem Stift in die Kästchen schreiben, Buchstaben auf die kräftigere Linie. Fehler einfach leer lassen. Danach das ganze Blatt mit allen vier Ecken fotografieren.',
+    print: 'In Originalgröße drucken (100 %)',
+    page: 'Seite',
+  },
+  en: {
+    title: 'Handschrift',
+    how: 'Write in the boxes with a dark pen, letters on the stronger line. Leave a box empty if unsure. Then photograph the whole sheet with all four corners.',
+    print: 'Print at actual size (100%)',
+    page: 'Page',
+  },
+};
+const POSITION_MARK: Record<GlyphPosition, [string, string]> = { any: ['', ''], initial: ['', '-'], medial: ['-', '-'], final: ['-', ''] };
+
+export function sheetArt(sheet: Sheet, pageCount: number): PageArt {
+  const id = sheet.id;
+  if (!id) throw new Error('Nur Vorlagen der Version 2 lassen sich drucken.');
+  const art: PageArt = { w: sheet.w, h: sheet.h, rects: [], lines: [], texts: [] };
+  for (const [x, y] of sheet.marker.positions) art.rects.push({ x, y, w: MARKER, h: MARKER, rgb: BLACK });
+  const [ox, oy] = idOrigin(sheet.w);
+  encodePageId(id).forEach((bit, i) => {
+    if (bit) art.rects.push({ x: ox + (i % ID_COLUMNS) * ID_BOX.module, y: oy + Math.floor(i / ID_COLUMNS) * ID_BOX.module, w: ID_BOX.module, h: ID_BOX.module, rgb: BLACK });
+  });
+  const t = TEXT[id.lang];
+  art.texts.push({ x: 21, y: 22.6, text: t.how, size: 6.2, rgb: [110, 110, 110] });
+  art.texts.push({ x: 21, y: sheet.h - 13.5, text: `${t.title} · ${t.page} ${sheet.page + 1}/${pageCount} · ${t.print}`, size: 7, rgb: [110, 110, 110] });
+
+  const seen = new Set<string>();
+  for (const c of sheet.cells) {
+    const g = cellGuides(sheet, c);
+    const add = (guide: Guide, rgb: Rgb): void => {
+      const a: Point = [c.x + guide.a[0], c.y + guide.a[1]];
+      const b: Point = [c.x + guide.b[0], c.y + guide.b[1]];
+      // Benachbarte Zellen teilen sich Rahmenlinien; doppelt gedruckt wären sie auf manchen Druckern dunkler.
+      const key = [...a, ...b].map((v) => v.toFixed(2)).join();
+      if (seen.has(key)) return;
+      seen.add(key);
+      art.lines.push({ a, b, width: guide.width, rgb });
+    };
+    g.frame.forEach((l) => add(l, GUIDE_FAINT));
+    g.other.forEach((l) => add(l, GUIDE_FAINT));
+    add(g.base, GUIDE);
+    const [before, after] = POSITION_MARK[c.position];
+    if (c.kind === 'sentence') art.texts.push({ x: c.x + 1, y: c.y + 2.8, text: c.key, size: 7.5, rgb: LABEL });
+    else art.texts.push({ x: c.x + 0.7, y: c.y + c.baseY, text: before + c.key + after, size: c.key.length > 2 ? 8 : c.key.length > 1 || before || after ? 7.5 : 9, rgb: LABEL });
+  }
+  return art;
+}

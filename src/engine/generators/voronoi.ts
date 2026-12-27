@@ -5,8 +5,8 @@ import { gradientNoise } from '../noise.ts';
 import { bool, flag, label, num, number, select, str } from '../params.ts';
 import { mulberry32 } from '../rng.ts';
 import type { Drawing, Point, Stroke } from '../types.ts';
-import { chaikin, rectangle, seedParam, sizeParams } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { chaikin, drawing, rectangle, seedParam, sizeParams } from './common.ts';
+import type { Generator } from './types.ts';
 
 /** Teil eines konvexen Vielecks, auf dem (p - o) · n <= 0 gilt. */
 function halfPlane(poly: readonly Point[], ox: number, oy: number, nx: number, ny: number): Point[] {
@@ -126,7 +126,7 @@ export const voronoi: Generator = {
     { id: 'facets', label: label('Facetten', 'Facets'), values: { style: 'facets', cells: 70, even: 2, gradient: 40, gap: 0.9, spacing: 1.3, seed: 6 } },
     { id: 'wing', label: label('Libellenflügel', 'Dragonfly wing'), values: { style: 'net', cells: 380, even: 4, gradient: 90, frame: true, seed: 9 } },
   ],
-  *draw(v, c): Job<Drawing> {
+  *run(v, c): Job<Drawing> {
     const [w, h, seed] = [num(v, 'w'), num(v, 'h'), num(v, 'seed')];
     const style = str(v, 'style');
     const r = mulberry32(seed);
@@ -147,7 +147,7 @@ export const voronoi: Generator = {
     }
     const strokes: Stroke[] = [];
     const close = (q: readonly Point[]): Stroke => [...q.map((p): Point => [...p]), [...q[0]!]];
-    const round = (q: readonly Point[]): Stroke => simplify(chaikin(close(q), 4, true), c.pen * 0.04);
+    const round = (q: readonly Point[]): Stroke => simplify(chaikin(close(q), 4, true), c.penWidth * 0.04);
     if (style === 'net') {
       // Jede Kante gehört zwei Zellen, gezeichnet wird sie einmal.
       const seen = new Set<string>();
@@ -166,12 +166,12 @@ export const voronoi: Generator = {
       strokes.length = 0;
       strokes.push(...joined);
     } else {
-      const gap = Math.max(c.pen * 1.6, num(v, 'gap'));
-      const spacing = Math.max(c.pen * 1.4, num(v, 'spacing'));
+      const gap = Math.max(c.penWidth * 1.6, num(v, 'gap'));
+      const spacing = Math.max(c.penWidth * 1.4, num(v, 'spacing'));
       for (let i = 0; i < cells.length; i++) {
         if ((i & 31) === 0) yield i / cells.length;
         const outer = cells[i]!.length > 2 ? inset(cells[i]!, gap / 2) : [];
-        if (outer.length < 3 || Math.abs(areaAndCentre(outer).area) < 12 * c.pen * c.pen) continue;
+        if (outer.length < 3 || Math.abs(areaAndCentre(outer).area) < 12 * c.penWidth * c.penWidth) continue;
         if (style === 'stones') strokes.push(round(outer));
         else if (style === 'rings') {
           // Nach innen etwas weiter werdende Ringe, jeder rutscht ein Stück zur Seite.

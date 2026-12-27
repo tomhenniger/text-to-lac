@@ -2,8 +2,8 @@ import { bbox, mapStrokes, simplify } from '../geometry.ts';
 import { label, num, number, select, str } from '../params.ts';
 import { rngAt } from '../rng.ts';
 import type { Point, Stroke } from '../types.ts';
-import { seedParam } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { drawing, seedParam } from './common.ts';
+import type { Generator } from './types.ts';
 
 /** Schwingungsverhältnisse, die als musikalische Intervalle klingen und als Figur schließen. */
 const RATIOS: Record<string, readonly [number, number]> = {
@@ -46,7 +46,7 @@ export const harmonograph: Generator = {
     { id: 'butterfly', label: label('Falter', 'Butterfly'), values: { ratio: 'octave', turns: 40, detune: 5, damping: 80, sway: 30, seed: 6 } },
     { id: 'orbit', label: label('Umlaufbahn', 'Orbit'), values: { ratio: 'unison', turns: 70, detune: 9, damping: 60, sway: 20, seed: 3 } },
   ],
-  draw(v, c) {
+  run(v, c) {
     const [a, b] = RATIOS[str(v, 'ratio')]!;
     const r = rngAt(num(v, 'seed'), 7);
     const phase = Math.PI * (0.2 + 0.6 * r());
@@ -69,11 +69,11 @@ export const harmonograph: Generator = {
       ];
     });
     const box = bbox([line])!;
-    const inner = size - c.pen;
+    const inner = size - c.penWidth;
     const k = inner / Math.max(box.maxX - box.minX, box.maxY - box.minY);
-    const w = (box.maxX - box.minX) * k + c.pen;
-    const h = (box.maxY - box.minY) * k + c.pen;
-    const [placed] = mapStrokes([line], ([x, y]) => [(x - box.minX) * k + c.pen / 2, (y - box.minY) * k + c.pen / 2]);
-    return drawing([simplify(placed!, c.pen * 0.04)], w, h);
+    const w = (box.maxX - box.minX) * k + c.penWidth;
+    const h = (box.maxY - box.minY) * k + c.penWidth;
+    const [placed] = mapStrokes([line], ([x, y]) => [(x - box.minX) * k + c.penWidth / 2, (y - box.minY) * k + c.penWidth / 2]);
+    return drawing([simplify(placed!, c.penWidth * 0.04)], w, h);
   },
 };

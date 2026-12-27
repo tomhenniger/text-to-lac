@@ -1,9 +1,11 @@
 import { bbox, mapStrokes } from '../geometry.ts';
 import { bool, flag, label, num, number, select, str, text } from '../params.ts';
 import type { Stroke } from '../types.ts';
-import { rectangle, seedParam } from './common.ts';
+import { drawing, rectangle, seedParam } from './common.ts';
 import { plant } from './plant.ts';
-import { drawing, type GenContext, type Generator } from './types.ts';
+import type { Generator, GeneratorEnv } from './types.ts';
+
+type Env = Required<GeneratorEnv>;
 
 const FORMATS: Record<string, readonly [w: number, h: number, kind: 'envelope' | 'postcard' | 'card']> = {
   dl: [220, 110, 'envelope'],
@@ -15,7 +17,7 @@ const FORMATS: Record<string, readonly [w: number, h: number, kind: 'envelope' |
 };
 
 /** Mehrzeiliger Text im Kasten; ist er zu breit oder zu hoch, wird er kleiner statt abgeschnitten. */
-function block(content: string, c: GenContext, box: { x: number; y: number; w: number; h: number }, cap: number, place: { center?: boolean; bottom?: boolean } = {}): Stroke[] {
+function block(content: string, c: Env, box: { x: number; y: number; w: number; h: number }, cap: number, place: { center?: boolean; bottom?: boolean } = {}): Stroke[] {
   const lines = content.split('\n').map((s) => s.trim());
   while (lines.length && !lines[lines.length - 1]) lines.pop();
   if (!lines.length) return [];
@@ -74,7 +76,7 @@ export const letter: Generator = {
     { id: 'greeting', label: label('Grußkarte', 'Greeting card'), values: { format: 'greeting', cap: 11, to: 'Danke', message: 'für alles', decor: 'twig', seed: 4 } },
     { id: 'place', label: label('Tischkarte', 'Place card'), values: { format: 'place', cap: 9, to: 'Erika', decor: 'twig', seed: 6 } },
   ],
-  draw(v, c) {
+  run(v, c) {
     const [w, h, kind] = FORMATS[str(v, 'format')]!;
     const cap = num(v, 'cap');
     const decor = str(v, 'decor');
@@ -121,15 +123,15 @@ export const letter: Generator = {
       strokes.push(...block(str(v, 'to'), c, { ...inner, h: inner.h * split }, cap, message ? { center: true, bottom: true } : { center: true }));
       if (message) strokes.push(...block(message, c, { ...inner, y: inner.y + inner.h * 0.66, h: inner.h * 0.34 }, cap * 0.45, { center: true }));
     }
-    if (border) for (const d of [border * 0.6, border * 0.6 + Math.max(1.2, c.pen * 3)]) strokes.push(rectangle(d, d, w - 2 * d, h - 2 * d));
+    if (border) for (const d of [border * 0.6, border * 0.6 + Math.max(1.2, c.penWidth * 3)]) strokes.push(rectangle(d, d, w - 2 * d, h - 2 * d));
     if (flag(v, 'outline')) strokes.push(rectangle(0, 0, w, h));
     return drawing(strokes, w, h);
   },
 };
 
-function twig(c: GenContext, seed: number, box: { x: number; y: number; w: number; h: number }, lean: number): Stroke[] {
+function twig(c: Env, seed: number, box: { x: number; y: number; w: number; h: number }, lean: number): Stroke[] {
   const values = { h: 100, species: 'branch', count: 1, wild: 40, lean, seed };
-  const d = plant.draw(values, { ...c, pen: c.pen * (100 / box.h) });
+  const d = plant.run(values, { ...c, penWidth: c.penWidth * (100 / box.h) });
   if (!('groups' in d)) return [];
   const raw = d.groups[0]!.strokes;
   const b = bbox(raw);

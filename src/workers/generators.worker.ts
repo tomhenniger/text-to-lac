@@ -1,5 +1,5 @@
 import { EngineError } from '../engine/errors.ts';
-import { generatorById, runGenerator } from '../engine/generators/index.ts';
+import { generateJob, type GeneratorInput } from '../engine/generators/index.ts';
 import { runAsync } from '../engine/job.ts';
 import { handLettering, plainLettering } from '../engine/lettering.ts';
 import { loadModel } from '../engine/model3d/load.ts';
@@ -29,18 +29,13 @@ async function handle(m: Exclude<WorkerRequest, { kind: 'cancel' | 'forget' }>):
       reply({ id: m.id, kind: 'loaded', report: mesh.report, size });
       return;
     }
-    const g = generatorById(m.generator);
-    if (!g) throw new EngineError('unknown-generator', { de: 'Dieses Werkzeug gibt es nicht mehr.', en: 'This tool no longer exists.' });
-    const model = m.asset === null ? undefined : models.get(m.asset);
+    let input: GeneratorInput | null = null;
+    if (m.input?.kind === 'mesh') {
+      const mesh = models.get(m.input.asset);
+      if (mesh) input = { kind: 'mesh', mesh };
+    } else input = m.input;
     const drawing = await runAsync(
-      runGenerator(g, m.params, {
-        pen: m.pen,
-        lang: m.lang,
-        quality: m.quality,
-        lettering: m.font ? handLettering(m.font) : plainLettering,
-        ...(model && { model }),
-        ...(m.photo && { photo: m.photo }),
-      }),
+      generateJob(m.generator, m.params, { penWidth: m.penWidth, lang: m.lang, quality: m.quality, input, lettering: m.font ? handLettering(m.font) : plainLettering }),
       { signal, onProgress, timeout: RUN_TIMEOUT },
     );
     reply({ id: m.id, kind: 'done', drawing });

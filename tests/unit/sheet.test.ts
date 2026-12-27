@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { bbox } from '../../src/engine/geometry.ts';
+import { generate } from '../../src/engine/generators/index.ts';
 import { model } from '../../src/engine/generators/model.ts';
-import { runGenerator } from '../../src/engine/generators/types.ts';
 import { runSync } from '../../src/engine/job.ts';
 import { plainLettering } from '../../src/engine/lettering.ts';
 import { cameraAt } from '../../src/engine/model3d/camera.ts';
@@ -22,7 +22,7 @@ const line: ViewStyle = {
   outlineWeight: 1,
   edges: true,
   crease: 30,
-  hidden: 'none',
+  hidden: 'visible',
   shading: 'none',
   light: { yaw: -40, pitch: 45 },
   contrast: 1,
@@ -147,7 +147,7 @@ describe('Ansichtenblatt', () => {
 
   it('läuft über den Generator mit allen Voreinstellungen, gleiche Eingabe gleiche Ausgabe', () => {
     for (const p of model.presets) {
-      const go = (): unknown => runSync(runGenerator(model, p.values, { pen: PEN, lang: 'de', lettering: plainLettering, quality: 'full', model: winkel }));
+      const go = (): unknown => generate('model', p.values, { penWidth: PEN, input: { kind: 'mesh', mesh: winkel } });
       expect(go()).toEqual(go());
     }
   });

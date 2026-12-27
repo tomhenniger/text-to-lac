@@ -141,7 +141,7 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!;
     const plane: SectionPlane | null = name === 'side' && o.section !== null ? { axis: 0, at: o.section } : null;
-    const style = name === 'iso' ? o.iso : plane ? { ...o.ortho, hidden: 'none' as const } : o.ortho;
+    const style = name === 'iso' ? o.iso : plane ? { ...o.ortho, hidden: 'visible' as const } : o.ortho;
     const r = yield* part(renderView(mesh, cams[name], scale, style, pen, plane), i / names.length, (i + 1) / names.length);
     let [x, y] = at[name];
     if (name === 'iso') {

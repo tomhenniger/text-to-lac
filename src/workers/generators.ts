@@ -1,17 +1,17 @@
 import { EngineError } from '../engine/errors.ts';
-import type { Field } from '../engine/imaging/raster.ts';
+import type { GeneratorInput } from '../engine/generators/index.ts';
 import type { MeshReport } from '../engine/model3d/mesh.ts';
+import type { ParamValues } from '../engine/params.ts';
 import type { Drawing, HandFont, Label, Lang } from '../engine/types.ts';
 
 export interface RunRequest {
   generator: string;
-  params: Readonly<Record<string, unknown>>;
-  pen: number;
+  params: ParamValues;
+  penWidth: number;
   lang: Lang;
   quality: 'preview' | 'full';
-  /** Kennung eines zuvor geladenen Modells. */
-  asset: string | null;
-  photo: Field | null;
+  /** Eingelesene Datei; ein Modell bleibt im Worker und wird nur mit seiner Kennung genannt. */
+  input: Exclude<GeneratorInput, { kind: 'mesh' }> | { kind: 'mesh'; asset: string } | null;
   /** Schrift für Beschriftungen, null = schlichte Ein-Linien-Schrift. */
   font: HandFont | null;
 }

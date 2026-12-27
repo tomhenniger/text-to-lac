@@ -2,8 +2,8 @@ import { bbox, simplify, strokeLength } from '../geometry.ts';
 import { gradientNoise } from '../noise.ts';
 import { label, num, number, select, str } from '../params.ts';
 import type { Stroke } from '../types.ts';
-import { seedParam, sizeParams } from './common.ts';
-import { drawing, type Generator } from './types.ts';
+import { drawing, seedParam, sizeParams } from './common.ts';
+import type { Generator } from './types.ts';
 
 export const ridges: Generator = {
   id: 'ridges',
@@ -32,14 +32,14 @@ export const ridges: Generator = {
     { id: 'range', label: label('Bergketten', 'Mountain ranges'), values: { shape: 'range', rows: 62, height: 46, detail: 4, w: 190, h: 170, seed: 6 } },
     { id: 'sea', label: label('Seegang', 'Swell'), values: { shape: 'sea', rows: 70, height: 13, detail: 2.5, w: 190, h: 170, seed: 2 } },
   ],
-  draw(v, c) {
+  run(v, c) {
     const [w, h, rows, height, detail, seed] = [num(v, 'w'), num(v, 'h'), num(v, 'rows'), num(v, 'height'), num(v, 'detail'), num(v, 'seed')];
     const shape = str(v, 'shape');
     const a = gradientNoise(seed);
     const b = gradientNoise(seed + 31);
     const step = 0.4;
     const n = Math.ceil(w / step);
-    const gap = Math.max(c.pen * 1.3, (h - height) / (rows - 1));
+    const gap = Math.max(c.penWidth * 1.3, (h - height) / (rows - 1));
     const lift = (x: number, k: number): number => {
       const u = x / w;
       const row = k * 0.35;
@@ -65,7 +65,7 @@ export const ridges: Generator = {
       const base = height + k * gap;
       let cur: Stroke = [];
       const flush = (): void => {
-        if (strokeLength(cur) > c.pen * 4) strokes.push(simplify(cur, c.pen * 0.06));
+        if (strokeLength(cur) > c.penWidth * 4) strokes.push(simplify(cur, c.penWidth * 0.06));
         cur = [];
       };
       let before = 0;
@@ -73,7 +73,7 @@ export const ridges: Generator = {
         const x = (i / n) * w;
         const y = Math.max(0, base - lift(x, k) * height);
         // Ein Spalt zur vorderen Linie hält die Tinte auseinander.
-        const above = horizon[i]! - c.pen * 1.15 - y;
+        const above = horizon[i]! - c.penWidth * 1.15 - y;
         if (above > 0) {
           if (!cur.length && i > 0 && before < 0) {
             const t = before / (before - above);
