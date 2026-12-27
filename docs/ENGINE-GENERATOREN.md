@@ -45,7 +45,11 @@ Eine Datei unter `src/engine/generators/`, die ein `Generator`-Objekt ausgibt, u
 
 | Modell | Proben | falsch | sichtbare Knicke | fehlen | Punkte der Zeichnung | ohne sichtbare Kante |
 |---|---|---|---|---|---|---|
-
+| winkel | 1892 | 0 | 74 | 0 | 480 | 0 |
+| ineinander | 1937 | 0 | 14 | 0 | 480 | 0 |
+| kugel | 1940 | 0 | 0 | 0 | 480 | 0 |
+| hund | 1782 | 1 | 0 | 0 | 480 | 0 |
+| kaputt | 1794 | 1 | 0 | 0 | 480 | 0 |
 
 Proben genau an der Grenze zwischen sichtbar und verdeckt (unter 0,1 % der Modellgröße) zählen nicht mit.
 
