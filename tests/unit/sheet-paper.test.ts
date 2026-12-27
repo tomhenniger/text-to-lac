@@ -80,9 +80,7 @@ describe('Ansichtenblatt auf dem Papier', () => {
     for (const paper of PAPER) {
       const auto = draw(winkel, paper).sheet!;
       const wild = draw(winkel, paper, layer({}, { scale: '10' })).sheet!;
-      // Von selbst darf es kleiner werden, damit mehr Maße passen.
-      expect(wild.tooLarge).toBe(true);
-      expect(wild.scale).toBeGreaterThanOrEqual(auto.scale);
+      expect(wild).toMatchObject({ scale: auto.scale, tooLarge: true });
       if (auto.scale >= 0.1) expect(draw(winkel, paper, layer({}, { scale: '0.05' })).sheet).toMatchObject({ scale: 0.05, tooLarge: false });
     }
     expect(scaleLabel(0.5)).toBe('1:2');

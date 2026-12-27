@@ -11,6 +11,8 @@ import { measures } from '../../src/engine/model3d/measures.ts';
 import { buildMesh, type Mesh, type Soup } from '../../src/engine/model3d/mesh.ts';
 import { camsOf, formatOwn, MOST_OWN, ORTHO, type Own, parseOwn, targets } from '../../src/engine/model3d/own.ts';
 import { type SheetResult, type TechnicalSheet, technicalSheet } from '../../src/engine/model3d/sheet.ts';
+import { newPaper, PAPERS } from '../../src/engine/papers.ts';
+import { paperRoom } from '../../src/engine/plot/fill.ts';
 import type { HandFont, Point } from '../../src/engine/types.ts';
 import { box, sphere, torus, vase } from '../support/models.ts';
 import { moulding, oval, plate, shaft, turned } from '../support/solids.ts';
@@ -54,7 +56,11 @@ describe('Maße ableiten', () => {
 
 /* --- Nichts liegt übereinander --- */
 
-const PAPERS = { A3L: [397, 277], A3P: [277, 397], A4L: [259, 172], A4P: [165, 234], A5L: [183, 121], A5P: [121, 183], A6L: [129, 86], A6P: [86, 129], LetterL: [254, 190], LetterP: [190, 254] } as const;
+/** Flächen, wie die App sie füllt: alle Vorgaben, dazu Hochformate, die es dort nicht gibt. */
+const ROOMS = [...PAPERS.map((p) => newPaper(p.id)), newPaper('eigen', 420, 297), newPaper('eigen', 105, 148), newPaper('eigen', 279.4, 215.9)].map((p) => {
+  const b = paperRoom({}, p);
+  return [`${p.w} × ${p.h}`, [b.maxX - b.minX, b.maxY - b.minY]] as const;
+});
 function clashes(r: SheetResult, w: number, h: number): string[] {
   const out: string[] = [];
   const views = r.views.filter((v) => v.name !== 'iso').map((v) => ({ name: v.name, x: v.x - v.half[0], y: v.y - v.half[1], w: 2 * v.half[0], h: 2 * v.half[1] }));
@@ -96,7 +102,7 @@ describe('Maße auf dem Blatt', () => {
     const m = bodies[name]!();
     const found: string[] = [];
     let n = 0;
-    for (const [paper, [w, h]] of Object.entries(PAPERS))
+    for (const [paper, [w, h]] of ROOMS)
       for (const o of [{}, { method: 'third' }, { scale: 0.5 }, { section: 0.4, titleBlock: false }] as Partial<TechnicalSheet>[]) {
         const pen = [0.2, 0.5, 1][n++ % 3]!;
         const r = sheet(m, { w, h, ...o }, pen, pen === 0.5 ? handLettering(poor) : plainLettering);

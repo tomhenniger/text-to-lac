@@ -189,6 +189,15 @@ for (const theme of ['hell', 'dunkel'] as const)
     await expect(dim(page, /^⌀9 Eigenes Maß/)).toBeChecked();
     await page.getByRole('button', { name: 'Fertig' }).click();
     await accessible(page);
+    // An der Linie ziehen: das Maß 80 unter der Vorderansicht.
+    const line = px(at(20, -14.85));
+    const back = page.getByRole('button', { name: 'Lage wieder automatisch' });
+    await idle(page);
+    await page.mouse.move(...line);
+    await page.mouse.down();
+    await page.mouse.move(line[0], line[1] + 20, { steps: 4 });
+    await page.mouse.up();
+    await expect(back).toHaveCount(1);
     await page.getByRole('button', { name: 'Änderung übernehmen' }).click();
     await settled(page);
     await page.getByRole('application').click();
@@ -196,6 +205,7 @@ for (const theme of ['hell', 'dunkel'] as const)
     await settled(page);
     await expect(dim(page, /^⌀34/)).not.toBeChecked();
     await expect(dim(page, /^⌀9 Eigenes Maß/)).toBeChecked();
+    await expect(back).toHaveCount(1);
     // Zurück und widerrufen: wieder alle Maße, kein eigenes.
     await page.goBack();
     await settled(page);
@@ -205,6 +215,19 @@ for (const theme of ['hell', 'dunkel'] as const)
     await settled(page);
     await expect(dim(page, /^⌀34/)).toBeChecked();
     await expect(dim(page, /Eigenes Maß/)).toHaveCount(0);
+    // Wiederholen, sichern und neu laden: alles wieder da.
+    await page.goBack();
+    await settled(page);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await page.waitForTimeout(900);
+    await page.reload();
+    await settled(page);
+    await page.getByRole('application').click();
+    await page.getByRole('button', { name: 'Neu einstellen' }).click();
+    await settled(page);
+    await expect(dim(page, /^⌀9 Eigenes Maß/)).toBeChecked();
+    await expect(dim(page, /^⌀34/)).not.toBeChecked();
+    await expect(back).toHaveCount(1);
   });
 
 test('Pro: eigene und ausgeschaltete Maße überleben anderes Papier und stehen im Export', async ({ page }) => {
@@ -224,7 +247,11 @@ test('Pro: eigene und ausgeschaltete Maße überleben anderes Papier und stehen 
   };
   await start(page, { mode: 'pro' }, { ownDims: 'fd 62 0 30 4.5' });
   await row(page).click();
+  // Mit der ersten Zeichnung wächst der Bereich „Stifte“ und schiebt die Liste.
+  await expect(dim(page, /^⌀34/)).toBeVisible();
+  await idle(page);
   await dim(page, /^⌀34/).click();
+  await expect(dim(page, /^⌀34/)).not.toBeChecked();
   await idle(page);
   const all = await svg();
   await page.keyboard.press('Escape');

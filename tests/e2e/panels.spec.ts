@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { GENERATORS, startValues } from '../../src/engine/generators/index.ts';
 import { TILES } from '../../src/features/simple/catalog.ts';
+import { parseOwn } from '../../src/engine/model3d/own.ts';
 import type { Layer } from '../../src/engine/types.ts';
 import { expect, test } from './fixtures.ts';
 import { open, openFile, settled, still } from './helpers.ts';
@@ -35,7 +36,7 @@ const layers = [
   { ...base('svg', 'Vektorbild'), type: 'svg', source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1L9 9"/></svg>', width: 40, params: {} },
   { ...base('pfad', 'Skizze mit einem sehr langen Namen, der nie in die Zeile passt'), type: 'path', paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
   { ...base('fest', 'Gesperrt'), type: 'path', locked: true, paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
-  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10', ownDims: OWN }), assetId: 'winkel' },
+  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10', ownDims: OWN, dimPlaces: `${parseOwn(OWN)[0]!.id} 0.6 0.7` }), assetId: 'winkel' },
   ...GENERATORS.map((g) => ({ ...base(g.id, g.id), type: 'generator', generator: g.id, params: startValues(g, 'de', g.id === 'model' ? { layout: 'grid', shading: 'hatch', views: '30/20;-120/40' } : {}), assetId: null })),
 ] as unknown as Layer[];
 const ANGLE = readFileSync(fileURLToPath(new URL('../fixtures/winkel.3mf', import.meta.url))).toString('base64');
@@ -87,6 +88,7 @@ const walk = async (page: Page): Promise<string[]> => {
     if (l.id === 'blatt') {
       await expect(props.getByText(/^(10:1 passt nicht auf|10:1 does not fit)/)).toBeVisible();
       await expect(props.getByText(/passt nicht mehr zum Modell|no longer matches the model/)).toBeVisible();
+      await expect(props.getByRole('button', { name: /^(Lage wieder automatisch|Place automatically again)$/ })).toBeVisible();
       await check('Ansichtenblatt, Maße');
       await props.getByRole('button', { name: /^(Maß hinzufügen|Add dimension)$/ }).click();
       await check('Ansichtenblatt, Maß setzen');
