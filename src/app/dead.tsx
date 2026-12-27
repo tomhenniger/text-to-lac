@@ -1,13 +1,13 @@
 import { type CSSProperties, lazy, Suspense, useMemo, useSyncExternalStore } from 'react';
-import { bbox, transformer } from '../engine/geometry.ts';
+import { bbox } from '../engine/geometry.ts';
 import type { Offset } from '../engine/output/guard.ts';
 import { type DeadZone, limits, type Limit, reaches, unreachable } from '../engine/reach.ts';
-import type { Paper, Point, Stroke, StrokeGroup, Transform } from '../engine/types.ts';
+import type { Paper, Point, Stroke } from '../engine/types.ts';
 import { useFormat } from '../i18n/format.ts';
 import { defineTexts, useTexts } from '../i18n/index.ts';
 import { useEditor } from '../store/editor.ts';
 import { activePrinter, printerOffset, usePrinters } from '../store/printers.ts';
-import { compose, type Overlay, type SceneItem, sheetBox, type SheetView, useView } from '../ui/canvas/index.ts';
+import { type Box, compose, type Overlay, overlaps, shapeOf, type SheetView, transformBox, useView } from '../ui/canvas/index.ts';
 import { useDrawings } from './drawings.ts';
 import { inkBox } from './scene.ts';
 import './dead.css';
@@ -79,58 +79,40 @@ function Sign({ zone, paper, full, mm }: { zone: DeadZone; paper: Paper; full: b
 /* --- Rote Tinte --- */
 
 const HAIRLINE = 0.75;
-const NOTHING: Red['parts'] = [];
-type Red = { transform: Transform; limits: readonly Limit[]; parts: { path: Path2D; width: number | null }[] };
-const reds = new WeakMap<readonly StrokeGroup[], Red>();
 let last: { paper: Paper; offset: Offset; draw: Limit[]; cut: Limit[] } | null = null;
 function limitsOf(paper: Paper, cut: boolean): Limit[] {
   const offset = printerOffset();
   if (last?.paper !== paper || last.offset !== offset) last = { paper, offset, draw: limits(paper, offset), cut: limits(paper, offset, 'cut') };
   return cut ? last.cut : last.draw;
 }
-/** Striche, die der Export sperren würde. Dieselben, solange weder Zeichnung noch Lage sich ändern. */
-function redOf(item: SceneItem, transform: Transform, all: readonly Limit[]): Red['parts'] {
-  const old = reds.get(item.groups);
-  if (old?.transform === transform && old.limits === all) return old.parts;
-  const box = sheetBox(item);
-  if (!box || reaches(all, box)) return NOTHING;
-  const at = transformer(transform);
-  const parts = item.groups.flatMap((g) => {
-    const out = g.strokes.filter((s) => s.some((p) => {
-      const [x, y] = at(p);
-      return all.some((l) => l.nx * x + l.ny * y > l.at + 1e-3);
-    }));
-    if (!out.length) return [];
-    const path = new Path2D();
-    for (const s of out) {
-      path.moveTo(s[0]![0], s[0]![1]);
-      if (s.length === 1) path.lineTo(s[0]![0], s[0]![1] + 1e-3);
-      for (const [x, y] of s) path.lineTo(x, y);
-    }
-    return [{ path, width: g.pen?.width ?? null }];
-  });
-  reds.set(item.groups, { transform, limits: all, parts });
-  return parts;
-}
-/** Färbt Tinte, die der Stift nicht erreicht, wie im Export. Sie liegt über der Zeichnung und folgt jeder Bewegung. */
+/**
+ * Färbt Tinte, die der Stift nicht erreicht, wie im Export. Sie liegt über der Zeichnung und folgt jeder Bewegung. Das
+ * geschieht in jedem Bild neu, darum nur mit den Stücken, die zu sehen sind und über die Grenze ragen.
+ */
 export const redInk = (p: Parameters<Overlay>[0]): void => {
   const { ctx, view } = p;
   const { items, paper } = view.props!;
   const { scale } = view.camera;
   const now = performance.now();
   const layers = useEditor.getState().doc.layers;
+  const [[minX, minY], [maxX, maxY]] = [view.toSheet([0, 0]), view.toSheet([view.w, view.h])];
   for (const item of items) {
     const all = limitsOf(paper, layers.find((l) => l.id === item.id)?.process === 'cut');
-    const parts = redOf(item, item.transform, all);
+    const m = compose(view.shown(item.id, now), item.transform);
+    const beyond = (b: Box | null): boolean => {
+      const at = b && transformBox(b, m);
+      return at !== null && overlaps(at, { minX, minY, maxX, maxY }) && !reaches(all, at);
+    };
+    const { box, chunks } = shapeOf(item.groups);
+    const parts = beyond(box) ? chunks.filter((k) => beyond(k.box)) : [];
     if (!parts.length) continue;
     ctx.save();
-    // Nur jenseits der Grenze: die ganze Fläche, aus der der Stiftbereich ausgespart ist.
+    // Nur jenseits der Grenze: die ganze Fläche, aus der der Stiftbereich ausgespart ist. Wer genau auf ihr zeichnet, bleibt erreichbar.
     ctx.beginPath();
     ctx.rect(0, 0, view.w, view.h);
-    quad(all).map(p.px).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    quad(all.map((l) => ({ ...l, at: l.at + item.width / 2 }))).map(p.px).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
     ctx.clip('evenodd');
-    const m = compose(view.shown(item.id, now), item.transform);
     const [x, y] = p.px([m.x, m.y]);
     ctx.translate(x, y);
     ctx.rotate((m.rotation * Math.PI) / 180);
