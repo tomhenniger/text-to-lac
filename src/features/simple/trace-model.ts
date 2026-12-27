@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { newDocument, usualPaper } from '../../app/files.ts';
+import { newDocument } from '../../app/files.ts';
 import { addLayers, margin, newLayer } from '../../app/layers.ts';
 import { errorLabel } from '../../app/notify.ts';
 import { INKS } from '../../app/pens.ts';
@@ -14,7 +14,7 @@ import { TRACE_PARAMS } from '../../engine/trace/auto.ts';
 import { FULL_QUAD, type Quad, quadAspect } from '../../engine/trace/sheet.ts';
 import type { Doc, Label, Layer, LayerBase, Paper, Pen, Point, TraceLayer } from '../../engine/types.ts';
 import { read } from '../../store/db.ts';
-import { edit, editLayer, useEditor } from '../../store/editor.ts';
+import { edit, editLayer, useEditor, usualPaper } from '../../store/editor.ts';
 import { addImage } from '../../store/imports.ts';
 import { tasks } from '../../workers/client.ts';
 import { layPaper, LOW } from './occasion-model.ts';

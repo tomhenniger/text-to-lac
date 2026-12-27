@@ -246,3 +246,39 @@ for (const [name, size] of [['Schreibtisch', [1440, 900]], ['iPad hoch', [820, 1
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Projekt 1').first()).toBeVisible();
   });
+
+test('Schreiben am Telefon und Schreibtisch: Der Probetext passt auch bei breiter Schrift ganz aufs Papier', async ({ page }) => {
+  await open(page, {}, '?ansicht=erfassen&schritt=schriften');
+  const loads = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Aus Datei laden' }).click();
+  await (await loads).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(await font(true))) }]);
+  const more = page.getByRole('button', { name: /^Mehr/ });
+  await expect(more).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => Math.round((await box(more)).y - (await box(page.getByRole('textbox', { name: 'Name' }))).y)).toBeLessThan(20);
+  await page.goto(`${APP}/app/?ansicht=erfassen&schritt=schreiben&font=own-EMSNixish`);
+  const paper = page.locator('.cap-side .cap-proof');
+  await expect(paper.locator('path').first()).toBeAttached();
+  const [ink, w] = await paper.evaluate((e: SVGSVGElement) => [Math.max(...[...e.querySelectorAll('path')].map((p) => p.getBBox().x + p.getBBox().width)), e.viewBox.baseVal.x + e.viewBox.baseVal.width]);
+  expect(ink).toBeLessThan(w!);
+});
+
+test('Das erste Blatt ist in Nordamerika US Letter, sonst A4', async ({ browser }) => {
+  for (const [locale, paper] of [['en-US', 'US Letter'], ['en-GB', 'A4 portrait']] as const) {
+    const context = await browser.newContext({ locale, viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await open(page, { mode: 'pro', lang: 'en' });
+    await expect(page.locator('.ui-pro-status')).toContainText(paper);
+    await context.close();
+  }
+});
+
+test('Ausgeben: Bei mehreren Stiften steht da, dass der Wechsel ungeprüft ist', async ({ page }) => {
+  await openBrief(page);
+  await page.getByRole('button', { name: 'Für Bambu Suite ausgeben' }).click();
+  await settled(page);
+  const hint = page.getByText(/noch an keinem Drucker geprüft/);
+  await expect(hint).toBeVisible();
+  await page.getByRole('switch', { name: 'Für jeden Stift eine eigene Datei' }).click();
+  await expect(hint).toHaveCount(0);
+});

@@ -1,10 +1,10 @@
+import { usualPaper } from '../../store/editor.ts';
 import { useMemo } from 'react';
 import { go, useRoute } from '../../app/route.ts';
 import { newFont } from '../../engine/font/build.ts';
 import type { Extent } from '../../engine/template/charset.ts';
 import type { PaperFormat } from '../../engine/template/sheet.ts';
 import type { HandFont, Lang } from '../../engine/types.ts';
-import { usualPaper } from '../../app/files.ts';
 import { textsOf } from '../../i18n/index.ts';
 import { newId, now } from '../../store/ids.ts';
 import { addFont, useLibrary } from '../../store/library.ts';

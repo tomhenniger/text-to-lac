@@ -366,7 +366,9 @@
 @media (max-width: 640px) {
   .cap-page { width: calc(100% - 40px); padding: 24px 0; }
   .cap-font { flex-wrap: wrap; }
-  .cap-font > :first-child { flex-basis: 100%; }
+  /* „Mehr“ steht neben dem Namen, die beiden Knöpfe darunter. */
+  .cap-font > :first-child { flex-basis: calc(100% - 60px); }
+  .cap-font > button:not(:last-child) { order: 1; }
 }
 
 /* Papier einlesen */

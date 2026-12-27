@@ -18,6 +18,7 @@ export const texts = defineTexts({
   path: { de: 'Stiftweg', en: 'Pen path' },
   pathValue: { de: (length: string, n: string) => `${length} in ${n} Strichen`, en: (length: string, n: string) => `${length} in ${n} strokes` },
   duration: { de: 'Dauer, geschätzt', en: 'Time, estimated' },
+  changeHint: { de: 'Ob die Maschine zum Stiftwechsel anhält, ist noch an keinem Drucker geprüft. Mit einer Datei je Stift wechselst du selbst dazwischen.', en: 'Whether the machine stops for a pen change has not been tested on a printer yet. With a separate file for each pen, you change it yourself in between.' },
   durationHint: { de: 'Gerechnet ist nur die Fahrzeit, ohne Aufwärmen und Stiftwechsel.', en: 'Drawing and travel only. Warm-up and pen changes are not included.' },
   offset: { de: 'Eingemessener Versatz', en: 'Calibrated offset' },
   sheet: { de: 'Blatt', en: 'Sheet' },
