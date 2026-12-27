@@ -41,6 +41,13 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
 - **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
 - Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+- **Handschrift erfassen:** Umfang wählen vom Minimum bis zur Textprobe, am Bildschirm oder auf Papier schreiben, jederzeit aufhören und
+  später weitermachen. Beim Prüfen ist gekennzeichnet, was ergänzt wurde. Eigene Schriften verwalten, sichern und laden.
+- **Textprobe:** Zeile für Zeile abschreiben. Unsichere Wörter zeigt die App mit verschiebbaren, geneigten Buchstabengrenzen.
+- **Prüfblatt:** ausgeben, ausfüllen, fotografieren. Die App sagt in Worten, was anders ist, und passt die Schrift auf Wunsch an.
+  Dazu ein Ratespiel: Welches Wort ist von dir?
+- **Foto der Platte:** Papiere finden, direkt auf dem Foto schreiben, Felder antippen, Lage übernehmen.
+- **Lage einmessen** Schritt für Schritt: Kreuz ausgeben, messen, Versatz übernehmen.
 
 ## UI-Änderungen
 

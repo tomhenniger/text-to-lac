@@ -23,9 +23,14 @@ const give = async (page: Page, shot: PlateShot): Promise<void> => {
   await (await chooser).setFiles({ name: 'platte.png', mimeType: 'image/png', buffer });
 };
 const axe = async (page: Page): Promise<void> => {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  const theme = await page.locator('html').getAttribute('data-theme');
+  // Beide Themen je Ansicht; das Thema hängt nur an diesem Attribut.
+  for (const now of theme === 'dunkel' ? ['hell', 'dunkel'] : ['dunkel', 'hell']) {
+    await page.locator('html').evaluate((el, v) => el.setAttribute('data-theme', v), now);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${now}, ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  }
 };
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 

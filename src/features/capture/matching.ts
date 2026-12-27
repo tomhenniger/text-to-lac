@@ -11,7 +11,9 @@ export const goodLetters = (r: AlignResult): number => r.words.reduce((s, w) => 
 export function lacking(r: AlignResult): string[] {
   const all = new Set(r.words.flatMap((w) => w.letters.map((l) => l.char)));
   for (const w of r.words) for (const l of w.letters) if (good(l)) all.delete(l.char);
-  return [...all].sort((a, b) => a.localeCompare(b, 'de'));
+  // Buchstaben zuerst: Am Satzanfang läse sich ein Doppelpunkt wie ein Satzzeichen.
+  const rank = (c: string): number => (/\p{L}/u.test(c) ? 0 : /\p{N}/u.test(c) ? 1 : 2);
+  return [...all].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'de'));
 }
 
 /**

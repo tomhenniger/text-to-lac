@@ -37,12 +37,12 @@ export const feature = defineFeature({
   Startansicht unter 230 KB gzip bleiben (Skripte und Stile), `pages.spec.ts` misst das in beiden Modi. Falle: Wer aus `engine/plot/document.ts` oder `engine/generators`
   fest importiert und beim Start geladen wird, zieht alle Generatoren mit.
 - **Ansicht**: Adresse `/app/?ansicht=<id>&…`, wechseln mit `go(id, params)`, zurück mit `back()`. Ohne `mode` gilt sie in
-  beiden Modi. `export.tsx`, `capture.tsx`, `plate.tsx` und zwei Ansichten in `simple` zeigen noch `Pending`; ist der letzte
+  beiden Modi. `export.tsx` und zwei Ansichten in `simple` zeigen noch `Pending`; ist der letzte
   Platzhalter ersetzt, `src/app/pending.tsx` löschen.
 - **Befehl**: eine Quelle für Menü, Kürzel, ⌘K und Kürzelliste. Kennung mit Ordner davor. `when` blendet aus, `enabled` graut
   aus, `again` stellt ihn in ein zweites Menü, `words` sind Suchwörter in beiden Sprachen. Knöpfe holen Name, Kürzel und
   Sperre mit `useCommand(id)`. `app.test.ts` meldet doppelte Kennungen und Kürzel.
-- **Noch nicht angelegt**, weil es sie noch nicht gibt: Schriften verwalten, Leerfahrten zeigen, Neu nachzeichnen, In
+- **Noch nicht angelegt**, weil es sie noch nicht gibt: Leerfahrten zeigen, Neu nachzeichnen, In
   Striche umwandeln, Nach Farben aufteilen, Neue Ebene ▸ (`sub: 'new-layer'`), Kurze Einführung, Stifthalter einrichten.
 - **Werkzeug**: `load` liefert ein `CanvasTool`, `options` füllt die Optionsleiste. Plätze (Gruppe/Rang): Text 10/0, Stift 10/10,
   Bézier 10/20, Knoten 10/30, Radierer 10/40, Nachzeichnen 20/0, Formen 20/10. Der aktive Stift unten ist `toolFoot`.
@@ -61,6 +61,31 @@ Es gibt **eine** Zeichenfläche (`sheet`), sie bleibt beim Wechsel der Ansicht s
 dem Papier), `over` (HTML an einer Blattstelle mit `Anchored`), `hide` und `frame`. Für Leisten, die beim Umbau von ihrem Rand
 kommen sollen, reicht `className="ui-edge" data-side="top|right|bottom|left"`. `useStage` braucht feste Bezüge: Listen und
 Knoten mit `useMemo` halten.
+
+`WizardFrame` (`src/app/wizard-frame.tsx`) trägt geführte Abläufe wie Erfassen und Plattenfoto: `start`, `middle` (Schritte), `end`,
+`leave` (Abbrechen oder „Später weiter“), `foot` mit den Knöpfen.
+
+## Fotos
+
+`PhotoDrop` ist die Fläche zum Aufnehmen, Auswählen und Hineinziehen. `photo.ts` öffnet Bilder, begrenzt ihre Größe und gibt die
+Pixel für den Worker. `doc.underlay` legt ein Foto unter das Blatt. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
+der man eines gibt.
+
+## Handschrift erfassen und Platte
+
+`?ansicht=erfassen&schritt=…&font=<id>`: `wahl`, `schreiben`, `papier`, `pruefen`, `textprobe`, `zuordnen` (`quelle=screen|paper`),
+`pruefblatt` (`teil=auswertung|raten`), `schriften`. Den Umfang trägt `umfang=minimum|basic|detailed|sample|text`; ohne ihn schlägt
+die Auswahl die erste Stufe vor, auf der etwas fehlt. Dazu `?ansicht=platte` und `?ansicht=einmessen`.
+
+- **Der Stand steckt in der Schrift**, nicht in der Ansicht: Jeder Strich wird gesichert, aufhören geht jederzeit. Die Textprobe liegt bis zur
+  Übernahme unter `textprobe:screen|paper`, Prüfblätter mit Auswertungen unter `pruefblatt:<Schrift>`.
+- **Schreiben** (`pen.ts`, `pad.tsx`) zeichnet im selben Zeigerereignis, ohne React. Nach dem ersten Stift zählen Finger und Ballen nicht mehr.
+  `capture.spec.ts` misst die Verzögerung; nach Änderungen dort laufen lassen.
+- **Textprobe:** Kurz (rund 200 Zeichen) nur, wenn das Minimum schon erfasst ist, sonst lang (rund 1.000 Zeichen). Warum, steht in
+  `ENGINE-TEXTPROBE.md`. Zum Ansehen kommen höchstens zehn Wörter, und nur solche mit einem Zeichen ohne sichere Form.
+- **Zuordnen:** Maßgeblich ist die Liste der Eingriffe (`match-state.ts`). Der Worker wird nachgeführt und rechnet neu, wenn er den Stand
+  verloren hat.
+- **Prüfblatt:** Übernommene Vorschläge sind gesperrt, sonst wirkten sie doppelt. Widerrufen gibt sie wieder frei.
 
 ## Dokument und Zeichnung
 

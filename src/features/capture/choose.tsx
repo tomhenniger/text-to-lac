@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import { download } from '../../app/files.ts';
 import { report } from '../../app/notify.ts';
-import { back } from '../../app/route.ts';
+import { back, useRoute } from '../../app/route.ts';
 import { WizardFrame } from '../../app/wizard-frame.tsx';
 import { coverage } from '../../engine/font/build.ts';
 import type { Trial } from '../../engine/font/trial.ts';
@@ -33,7 +33,7 @@ type Rung = (typeof LADDER)[number];
 const printed = (choice: Exclude<Choice, 'sample'>): Extent => (choice === 'minimum' ? 'basic' : choice);
 
 /** Wie viel und womit: die Leiter vom Minimum bis zur Textprobe, daneben das Blatt, das dabei herauskommt. */
-export default function Choose({ font, choice, text, lang, format }: Session) {
+export default function Choose({ font, choice: asked, text, lang, format }: Session) {
   const t = useTexts(texts);
   const f = useFormat();
   const ui = useLang();
@@ -67,6 +67,9 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
 
   const all = useMemo(() => ({ minimum: slotsOf('minimum', lang, ''), basic: slotsOf('basic', lang, ''), detailed: slotsOf('detailed', lang, '') }), [lang]);
   const open = useMemo(() => ({ minimum: openOf(font, 'minimum', lang, ''), basic: openOf(font, 'basic', lang, ''), detailed: openOf(font, 'detailed', lang, '') }), [font, lang]);
+  // Ohne eigene Wahl steht die erste Stufe bereit, auf der noch etwas fehlt.
+  const chosen = useRoute((r) => 'umfang' in r.params);
+  const choice: Choice = chosen ? asked : ((['minimum', 'basic', 'detailed'] as const).find((c) => open[c].length) ?? 'sample');
   const needed = useMemo(() => openOf(font, 'text', lang, typed), [font, lang, typed]);
   const unprintable = needed.filter((x) => !isPrintable(x.key)).map((x) => x.key);
 

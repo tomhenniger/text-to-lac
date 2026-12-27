@@ -259,6 +259,7 @@ als `applyStyle(font, [{ text, strokes }], now())` in das Profil, Striche in Fon
 gespeicherte Schrift änderst du mit `changeFont(id, (f) => …)`.
 
 Die Textprobe (bekannter Text, zugeordnete Striche) steht in `ENGINE-TEXTPROBE.md`.
+Eine kurze Schreibprobe mit einer halbfertigen Schrift, samt Kennzeichnung des Ergänzten, liefert der Auftrag `trial` (`font/trial.ts`).
 
 ### Minimum zuerst
 
