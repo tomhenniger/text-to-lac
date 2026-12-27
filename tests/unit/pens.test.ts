@@ -8,7 +8,7 @@ import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
 import { EngineError } from '../../src/engine/errors.ts';
 import { bbox, strokeLength } from '../../src/engine/geometry.ts';
 import { drawLine, field } from '../../src/engine/imaging/raster.ts';
-import { applyOffset, type PlotGroup, sortByPen } from '../../src/engine/output/guard.ts';
+import { applyOffset, clipToMachine, type PlotGroup, sortByPen } from '../../src/engine/output/guard.ts';
 import { buildLac } from '../../src/engine/output/lac.ts';
 import { toSvg } from '../../src/engine/output/picture.ts';
 import { toolSteps } from '../../src/engine/output/tools.ts';
@@ -212,6 +212,15 @@ describe('Ausgabe', () => {
       '{"obj_id":20,"process_type":"KCBasicCut"}',
     ]);
     expect(canvas.making_batch_list[0]!.making_plate_list[0]!.plate_settings).toEqual({ classVersion: 3, drawing_colors: '#000000;#F54336' });
+  });
+
+  it('alte Projekte bekommen im Export nur Vorlage und Farbfolge dazu', () => {
+    const now = clipToMachine(planRoute(place(oldDoc())));
+    const before = now.map((x): PlotGroup => ({ ...x, pen: undefined }));
+    const [a, b] = [buildLac(now), buildLac(before)].map((zip) => new Map(unzip(zip)));
+    const strip = (json: string): string => json.replace(/\s*"toolhead_setting": ?"Fine Point 0.5mm",/g, '').replace(/,?\s*"drawing_colors": ?"[#0-9A-F;]+"/g, '');
+    for (const [name, text] of a!) expect([name, strip(text) === b!.get(name)]).toEqual([name, true]);
+    expect(a!.get('2D/2dmodel.json')).toContain('toolhead_setting');
   });
 
   const projects = join(homedir(), 'Library/Application Support/Bambu Suite/projects/2026_06_10');

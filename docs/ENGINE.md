@@ -160,6 +160,10 @@ Jeder Aufruf ist ein Schritt im Verlauf; seinen Namen gibt die Oberfläche aus d
 bleiben, wie sie sind. `lineWidth`, `dx`, `dy` und `distance` sind mm auf dem Papier, egal wie groß die Ebene ist. „Überall
 ersetzen“ trifft keine einzeln eingefärbten Pfade und keine Foto-Paletten; die tragen nur eine Farbe, keinen Stift.
 
+Braucht eine Strichstärke zu viele Züge, wirft `draw` einen Fehler `too-many-passes` mit fertigem Text.
+Projekte ohne Stiftangaben zeichnen wie bisher; ihr `.lac` trägt jetzt zusätzlich die nächstliegende Vorlage und bei
+mehreren Farben deren Reihenfolge.
+
 **Im Text.** Stellen zählen in Zeichen, nicht in UTF-16; `charIndex(text, input.selectionStart)` rechnet um.
 
 ```ts
