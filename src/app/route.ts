@@ -54,6 +54,8 @@ export function setMode(mode: Mode): void {
 export const OCCASION = 'anlass';
 /** Nachgezogene Zeichnung im einfachen Modus. */
 export const TRACE = 'nachzeichnen';
+/** Generatoren. `art` wählt die Kachel, `form` ihre Spielart, `dazu` und `ebene` sagen, dass es zum offenen Blatt gehört. */
+export const GENERATORS_VIEW = 'werkzeuge';
 export const LINES = { schritt: 'linien' };
 function sheetView(): [view: string, params: Record<string, string>] {
   const { layers } = useEditor.getState().doc;

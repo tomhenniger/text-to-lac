@@ -1,7 +1,7 @@
 # Changelog 27.12.2026
 
 Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Oberfläche; einzelne Bildschirme
-(Export, Erfassen, Plattenfoto, Nachzeichnen, Generatoren) folgen. v1 liegt unter `legacy/`.
+(Erfassen, Plattenfoto) folgen. v1 liegt unter `legacy/`.
 
 ## Neue Features
 
@@ -40,6 +40,10 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Neue Oberfläche:** einfacher Modus mit Startbildschirm und Pro-Modus mit Werkzeugen, Ebenen, Stiften und Verlauf. Umschalten behält Blatt und Arbeit.
 - **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
 - **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
+- **Einfacher Modus fertig:** Text direkt auf dem Blatt schreiben, Stifte im Text, Platz auf dem Blatt; Brief, Umschlag, Karten und Etiketten mit Feldern zum Losschreiben; Zeichnungen in drei Schritten nachzeichnen.
+- **Generatoren mit 3D:** ein Bogen mit allen Mustern, Codes und Zeichnungen, daneben Vorschau und Regler. Modelle am Blatt drehen, Licht setzen, Ansichtenblatt und Drehfolge. Fotos als Punktbild, Aufnahmen als Tonspur. Was auf dem Blatt liegt, lässt sich wieder neu einstellen.
+- **Ausgeben** in beiden Modi: Simulation, Reihenfolge der Stifte, Sperre mit Auswegen bei Überstand, eine Datei je Stift, SVG, PNG und Projektdatei. Die Dauer ist eine Schätzung und heißt auch so.
+- **Startseite** in beiden Sprachen mit einer Bühne, auf der man sofort schreibt. Alte Adressen aus v1 leiten weiter.
 - Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
 
 ## UI-Änderungen
@@ -48,6 +52,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
+- Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.

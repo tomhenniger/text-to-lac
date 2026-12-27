@@ -1,3 +1,4 @@
+import type { Label } from '../engine/types.ts';
 import { isVisible, type Param, type ParamValue, type ParamValues } from '../engine/params.ts';
 import { useLabel } from '../i18n/index.ts';
 import { Field, TextArea } from './field.tsx';
@@ -6,8 +7,8 @@ import { useDensity } from './context.tsx';
 import { Select } from './menu.tsx';
 import { Slider, SliderField } from './slider.tsx';
 
-/** Baut aus der Beschreibung der Engine (`Param[]`) die passenden Regler, im Pro-Modus dicht, im einfachen groß. */
-export function ParamControls({ params, values, onChange }: { params: readonly Param[]; values: ParamValues; onChange: (key: string, value: ParamValue) => void }) {
+/** Baut aus der Beschreibung der Engine (`Param[]`) die passenden Regler, im Pro-Modus dicht, im einfachen groß mit Worten an den Enden (`ends`). */
+export function ParamControls({ params, values, onChange, ends }: { ends?: Readonly<Record<string, readonly [Label, Label]>>; params: readonly Param[]; values: ParamValues; onChange: (key: string, value: ParamValue) => void }) {
   const density = useDensity();
   const label = useLabel();
   return params
@@ -17,8 +18,9 @@ export function ParamControls({ params, values, onChange }: { params: readonly P
       const set = (v: ParamValue): void => onChange(p.key, v);
       switch (p.kind) {
         case 'number': {
+          const words = ends?.[p.key];
           const shared = { label: name, value: values[p.key] as number, onChange: set, min: p.min, max: p.max, step: p.step, unit: p.unit ?? '' };
-          return density === 'pro' ? <SliderField key={p.key} {...shared} /> : <Slider key={p.key} {...shared} />;
+          return density === 'pro' ? <SliderField key={p.key} {...shared} /> : <Slider key={p.key} {...shared} {...(words && { ends: [label(words[0]), label(words[1])] as const })} />;
         }
         case 'bool':
           return (

@@ -36,8 +36,9 @@ import { Empty, Notice } from '../../ui/status.tsx';
 import { Caret } from './caret.tsx';
 import { FontList } from './fonts.tsx';
 import { markWord, PensPage } from './pens.tsx';
+import { PiecePanel } from './piece.tsx';
 import { FloatingBar, PlacePage, setFont, setSize } from './place.tsx';
-import { changeLayer, changePaper, indexAt, isText, liveliness, needFace, onLines, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
+import { changeLayer, changePaper, indexAt, isPiece, isText, liveliness, needFace, onLines, type Piece, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
 import { texts } from './texts.ts';
 
 type Page = 'stifte' | 'platz' | '';
@@ -46,7 +47,7 @@ const PARAM = 'bereich';
 const show = (page: Page): void => go('text', page ? { [PARAM]: page } : {}, true);
 
 /** Worum es gerade geht, für das Werkzeug. Es gibt nur ein Blatt und darauf nur einen Text in Arbeit. */
-let now: { page: Page; layer: Text | undefined; layout: TextLayout | null; marker: Pen | null; field: HTMLTextAreaElement | null } = { page: '', layer: undefined, layout: null, marker: null, field: null };
+let now: { page: Page; piece: boolean; layer: Text | undefined; layout: TextLayout | null; marker: Pen | null; field: HTMLTextAreaElement | null } = { page: '', piece: false, layer: undefined, layout: null, marker: null, field: null };
 
 const focus = (index: number): void => {
   const el = now.field;
@@ -69,7 +70,7 @@ function write(box: Box | null, point: Point, face: FontFace): void {
 }
 /** Klick auf freie Stelle schreibt dort los, Ziehen macht einen Rahmen, Klick in einen Text setzt die Schreibmarke. */
 const tool = createSelectTool({
-  isQuiet: () => now.page !== 'platz',
+  isQuiet: () => now.page !== 'platz' && !now.piece,
   isBlank(id, point) {
     if (now.marker) return false;
     const l = useEditor.getState().doc.layers.find((x) => x.id === id);
@@ -81,6 +82,11 @@ const tool = createSelectTool({
   },
   onBlank(box, point) {
     if (now.marker) return;
+    // Neben etwas Erzeugtes tippen heißt loslassen, nicht losschreiben.
+    if (now.piece) {
+      select([]);
+      return;
+    }
     const id = now.layer?.fontId ?? firstFont();
     const ready = readyFace(id);
     if (ready) write(box, point, ready);
@@ -103,11 +109,21 @@ const tool = createSelectTool({
   },
 });
 
+/** Erzeugtes, um das es geht: das gewählte, ohne Text auf dem Blatt sonst das oberste. */
+function usePiece(hasText: boolean): Piece | undefined {
+  const layers = useEditor((s) => s.doc.layers);
+  const selection = useEditor((s) => s.selection);
+  const pieces = layers.filter(isPiece);
+  return pieces.find((l) => selection.includes(l.id)) ?? (hasText ? undefined : pieces.at(-1));
+}
+
 /** Text schreiben: links das Blatt, auf das man überall tippen kann, rechts Text, Stifte oder Platz. */
 export default function WriteText() {
   const t = useTexts(texts);
   const params = useRoute((s) => s.params);
-  const layer = useText();
+  const text = useText();
+  const piece = usePiece(text !== undefined);
+  const layer = piece ? undefined : text;
   const page = layer ? ((params[PARAM] ?? '') as Page) : '';
   const face = useFace(layer?.fontId ?? firstFont());
   const layout = useLayout(layer, face);
@@ -117,7 +133,7 @@ export default function WriteText() {
   const [marker, setMarker] = useState<Pen | null>(null);
 
   useEffect(() => {
-    now = { page, layer, layout, marker, field: field.current };
+    now = { page, piece: piece !== undefined, layer, layout, marker, field: field.current };
   });
 
   const marks = useMemo(() => (page === 'stifte' && layer && layout ? markOverlay(layer, layout) : null), [page, layer, layout]);
@@ -136,7 +152,9 @@ export default function WriteText() {
       below={<Below layer={layer} page={page} />}
       {...(layer && { lead: page === 'stifte' ? <Heading title={t.pens} /> : page === 'platz' ? <><Heading title={t.placeTitle} />{words}</> : words })}
       side={
-        !layer ? (
+        piece ? (
+          <PiecePanel key={piece.id} layer={piece} />
+        ) : !layer ? (
           <Empty text={t.noText}>
             <Button onClick={() => void addPageText().catch(report)}>{t.addText}</Button>
           </Empty>

@@ -128,7 +128,8 @@ const sizeOf = (id: string): [number, number] => {
   const p = PAPERS.find((x) => x.id === id)!;
   return [Math.min(p.w, p.h), Math.max(p.w, p.h)];
 };
-function sheetFor(id: string, tall: boolean): Paper {
+/** Übliches Blatt in der gewünschten Lage, so auf der Matte, dass der Stift am weitesten reicht. */
+export function sheetFor(id: string, tall: boolean): Paper {
   const [short, long] = sizeOf(id);
   const [w, h] = tall ? [short, long] : [long, short];
   const preset = PAPERS.find((p) => p.w === w && p.h === h)?.id ?? 'custom';

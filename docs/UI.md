@@ -93,7 +93,7 @@ mit `textsOf(texts)`. Eine fehlende Sprache ist ein Typfehler, sichtbarer Text d
 sind Tokens in `ui/theme.css`, nie eigene Werte. Bewegt werden nur `transform` und `opacity`, über CSS-Übergänge (die kehren von
 selbst um) oder `animate`, `glide`, `drawPath`, `Spring` aus `ui/motion.ts`. `prefers-reduced-motion` ist darin schon behandelt.
 
-Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine, `Select` und Menüs liegen in `ui/menu.tsx`,
+Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine (Worte an den Enden über `ends`), `Select` und Menüs liegen in `ui/menu.tsx`,
 `Corners`, `Compare`, `Timeline`, `Steps`, `NineGrid`, `Zoomer` in `ui/parts.tsx`, Handschriftliches in `ui/ink.tsx`.
 
 **Trusted Types** verbieten `innerHTML` im Build, auch in Paketen. Radix-Teile deshalb nur aus `src/ui` nehmen; `Select` von

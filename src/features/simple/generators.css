@@ -1,0 +1,76 @@
+/* Generatoren: Bogen mit Ergebnissen, Vorschau, 3D-Ansicht. */
+.gen-part { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.gen-part > .ui-seg { width: 100%; justify-self: stretch; }
+.gen-small { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.gen-desk { height: 100%; padding: 28px 32px 0; }
+.gen-paper { height: 100%; overflow-y: auto; scrollbar-width: thin; background: var(--color-papier); color: var(--color-tinte-schwarz); box-shadow: var(--shadow-bogen); padding: 22px 28px; display: grid; grid-template-rows: minmax(190px, 1.5fr) repeat(3, minmax(130px, 1fr)); }
+.gen-paper > section { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; min-height: 0; padding: 14px 0 10px; }
+.gen-paper > section + section { border-top: 1px solid var(--color-papier-linie); }
+.gen-paper h2 { font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 500; padding-top: 4px; opacity: 0.75; }
+.gen-paper > section > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; min-height: 0; }
+.gen-paper button { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; gap: 4px; padding: 8px 8px 4px; border-radius: var(--radius-md); transition: background-color var(--dauer-kurz) var(--ease-ruhig), transform var(--dauer-druck) var(--ease-ruhig); }
+.gen-paper button > svg { flex: 1; min-height: 0; width: 100%; transition: transform var(--dauer-mittel) var(--ease-ruhig); }
+.gen-paper button > span { font-size: var(--text-sm); line-height: 20px; white-space: nowrap; }
+.gen-paper button:active { transform: scale(0.975); }
+.gen-paper button[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--gen-wahl); }
+.gen-paper button[aria-checked="true"] > span { font-weight: 600; }
+/* Das Papier bleibt im Dunkeln hell, also auch die Farbe der Wahl. */
+.gen-paper { --gen-wahl: #006b29; }
+.gen-paper button:focus-visible { outline: 2px solid var(--gen-wahl); outline-offset: 1px; }
+@media (hover: hover) { .gen-paper button:hover { background: rgb(20 40 60 / 0.05); } .gen-paper button:hover > svg { transform: scale(1.03); } }
+
+.gen-preview { position: relative; aspect-ratio: 4 / 3; background: var(--color-papier); color: var(--color-tinte-schwarz); box-shadow: var(--shadow-blatt); display: grid; overflow: hidden; }
+.gen-preview > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gen-preview > svg { overflow: visible; position: absolute; inset: 8%; width: 84%; height: 84%; }
+.gen-preview > .ui-empty { align-self: center; justify-self: center; width: 80%; background: var(--color-flaeche); color: var(--color-schrift); border-radius: var(--radius-md); }
+.gen-preview + .ui-quiet + .ui-notice { margin-top: 12px; }
+.gen-line { position: absolute; inset: 0 0 auto; z-index: 1; }
+.gen-line > .ui-bar { border-radius: 0; }
+.gen-file { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.gen-file > .ui-btn { margin-right: -14px; }
+.gen-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.gen-more { border-top: 1px solid var(--color-linie); }
+.gen-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; font-weight: 500; list-style: none; border-radius: var(--radius-md); }
+.gen-more > summary::-webkit-details-marker { display: none; }
+.gen-more > summary > svg { transition: transform var(--dauer-kurz) var(--ease-ruhig); }
+.gen-more[open] > summary > svg { transform: rotate(180deg); }
+.gen-more > div { display: grid; gap: 20px; padding: 8px 0 12px; }
+.gen-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.gen-foot > button { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: var(--radius-md); white-space: nowrap; }
+.gen-foot > :last-child { text-align: right; }
+@media (hover: hover) { .gen-foot > button:hover { background: var(--color-schwebe); } }
+@media (pointer: coarse) { .gen-foot > button { min-height: 44px; } }
+
+.gen-stage { height: 100%; position: relative; }
+.gen-hold { position: absolute; inset: 36px 36px 92px; display: grid; place-items: safe center; }
+.gen-hold[data-zoomed] { overflow: auto; inset: 0 0 76px; padding: 36px; scrollbar-width: thin; }
+.gen-sheet { background: var(--color-papier); color: var(--color-tinte-schwarz); box-shadow: var(--shadow-bogen); position: relative; }
+.gen-sheet > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gen-sheet[data-turn] { cursor: grab; touch-action: none; user-select: none; }
+.gen-sheet[data-turn]:active { cursor: grabbing; }
+.gen-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.gen-wait > .ui-empty { background: var(--color-flaeche); border-radius: var(--radius-lg); padding: 18px 22px; width: 280px; pointer-events: auto; box-shadow: var(--shadow-blatt); }
+.gen-tip { display: flex; align-items: center; gap: 8px; margin-right: auto; padding-left: 8px; }
+.gen-stage .ui-seg { background: var(--color-flaeche); }
+.gen-shades > button { grid-template-columns: 76px 1fr; gap: 14px; padding: 4px 12px 4px 4px; }
+.gen-shades svg { width: 76px; height: 50px; padding: 3px; background: var(--color-papier); border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--color-linie); }
+.gen-shades span > span { display: block; }
+.gen-light { display: grid; grid-template-columns: 104px 1fr; gap: 18px; align-items: center; }
+.gen-light > [role="slider"] { width: 104px; height: 104px; border-radius: 50%; cursor: grab; touch-action: none; }
+.gen-light > [role="slider"]:active { cursor: grabbing; }
+
+@media (max-width: 1240px) { .gen-tip:has(svg) { display: none; } }
+@media (max-width: 1000px) {
+  .gen-desk { padding: 20px 24px 0; }
+}
+@media (max-width: 640px) {
+  .gen-desk { padding: 12px 12px 0; }
+  .gen-paper { padding: 6px 14px 14px; display: block; }
+  .gen-paper > section { display: block; }
+  .gen-paper > section > div { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+  .gen-paper > section[data-big] > div { grid-template-columns: 1fr 1fr; }
+  .gen-paper button > svg { flex: none; height: 74px; }
+  .gen-paper > section[data-big] button > svg { height: 92px; }
+  .gen-hold { inset: 14px 14px 66px; }
+  .gen-hold[data-zoomed] { inset: 0 0 60px; padding: 14px; }
+}

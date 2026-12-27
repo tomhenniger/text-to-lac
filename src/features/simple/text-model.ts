@@ -9,7 +9,7 @@ import { layoutLayer } from '../../engine/plot/document.ts';
 import { newTextLayer, variationFrom } from '../../engine/text/defaults.ts';
 import type { TextLayout } from '../../engine/text/layout.ts';
 import { textChars } from '../../engine/text/marks.ts';
-import type { Doc, Layer, LayerBase, Paper, Pen, Point, TextLayer, Variation } from '../../engine/types.ts';
+import type { Doc, GeneratorLayer, ImageStyleLayer, Layer, LayerBase, Paper, Pen, Point, TextLayer, Variation } from '../../engine/types.ts';
 import { edit, editLayer, useEditor } from '../../store/editor.ts';
 import { loadFont } from '../../store/fonts.ts';
 import { useLibrary } from '../../store/library.ts';
@@ -18,6 +18,9 @@ import type { Box } from '../../ui/canvas/index.ts';
 import type { Place } from '../../ui/texts.ts';
 
 export type Text = LayerBase & TextLayer;
+/** Erzeugtes: aus einem Generator oder einem Foto. */
+export type Piece = LayerBase & (GeneratorLayer | ImageStyleLayer);
+export const isPiece = (l: Layer): l is Piece => l.type === 'generator' || l.type === 'image';
 export const isText = (l: Layer): l is Text => l.type === 'text';
 
 
@@ -102,7 +105,7 @@ const V = { top: 'start', middle: 'center', bottom: 'end' } as const;
 const COLS = ['Left', 'Center', 'Right'] as const;
 const ROWS = ['top', 'middle', 'bottom'] as const;
 const SIDES = ['start', 'center', 'end'] as const;
-const cellOf = (p: Place): Cell => ({ h: SIDES[COLS.findIndex((c) => p.endsWith(c))]!, v: SIDES[ROWS.findIndex((r) => p.startsWith(r))]! });
+export const cellOf = (p: Place): Cell => ({ h: SIDES[COLS.findIndex((c) => p.endsWith(c))]!, v: SIDES[ROWS.findIndex((r) => p.startsWith(r))]! });
 const placeOf = ({ h, v }: Cell): Place => `${ROWS[SIDES.indexOf(v)]!}${COLS[SIDES.indexOf(h)]!}`;
 const key = <T extends string>(map: Record<T, string>, value: string): T => (Object.keys(map) as T[]).find((k) => map[k] === value)!;
 
@@ -117,14 +120,19 @@ export function moveTo(l: Text, box: Box | null, paper: Paper, margin: number, p
 /** In welchem der neun Felder der Text liegt; null, wenn in keinem genau. */
 export function placeNow(l: Text, box: Box | null, paper: Paper, margin: number): Place | null {
   if (fillsPage(l, paper)) return placeOf({ h: H[l.align], v: V[l.frame!.align] });
-  if (!box) return null;
-  const area = roomFor(paper, margin);
-  for (const v of SIDES)
-    for (const h of SIDES) {
-      const [dx, dy] = alignShift(box, area, { h, v });
-      // Auf Linien sitzt die Zeile nur ungefähr am Rand.
-      if (Math.abs(dx) < 0.6 && Math.abs(dy) < (l.onRuling ? paper.rulingSpacing / 2 : 0.6)) return placeOf({ h, v });
-    }
+  // Auf Linien sitzt die Zeile nur ungefähr am Rand.
+  return box && placeIn(box, roomFor(paper, margin), l.onRuling ? paper.rulingSpacing / 2 : 0.6);
+}
+/** An welcher der neun Stellen etwas liegt; null, wenn es frei steht. Passt `wanted`, bleibt es dabei. */
+export function placeIn(box: Box, area: Box, slack = 0.6, wanted: Place | null = null): Place | null {
+  const at = (cell: Cell): boolean => {
+    const [dx, dy] = alignShift(box, area, cell);
+    return Math.abs(dx) < 0.6 && Math.abs(dy) < slack;
+  };
+  if (wanted && at(cellOf(wanted))) return wanted;
+  // Was die ganze Breite füllt, liegt überall richtig; dann gilt es als mittig.
+  for (const v of ['center', 'start', 'end'] as const)
+    for (const h of ['center', 'start', 'end'] as const) if (at({ h, v })) return placeOf({ h, v });
   return null;
 }
 

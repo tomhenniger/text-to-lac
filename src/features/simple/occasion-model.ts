@@ -120,8 +120,8 @@ export function flip(o: Occasion): void {
   edit({ de: 'Karte gewendet', en: 'Turned the card over' }, (d) => ({ ...d, layers: d.layers.map((l) => (parse(l.id) ? { ...l, visible: parse(l.id)!.o === to.id } : l)) }));
   go(OCCASION, { art: to.id }, true);
 }
-export async function startOccasion(): Promise<void> {
-  switchTo(formats('letter')[0]!, { face: await needFace(firstFont()), pen: DEFAULT_PEN });
+export async function startOccasion(kind: Kind = 'letter'): Promise<void> {
+  switchTo(formats(kind)[0]!, { face: await needFace(firstFont()), pen: DEFAULT_PEN });
   useEditor.setState({ past: [] });
 }
 
