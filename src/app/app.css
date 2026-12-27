@@ -100,7 +100,7 @@
 @media (max-width: 999px) { .ui-pro { --breite: var(--mass-werkzeugleiste) !important; } }
 .ui-pro-docks[data-narrow] { align-items: center; padding-top: 6px; gap: 2px; background: var(--color-flaeche) !important; }
 @media (max-width: 1240px) { .ui-pro-menu > .ui-mid, .ui-pro-options .ui-wide { display: none; } }
-@media (max-width: 900px) { .ui-pro-menu .ui-find { width: 44px; } .ui-pro-menu .ui-find > :not(svg) { display: none; } .ui-pro-status > .ui-spare { display: none; } }
+@media (max-width: 900px) { .ui-pro-menu .ui-find { width: 44px; } .ui-pro-menu .ui-find > kbd { display: none; } .ui-pro-menu .ui-find > span { position: absolute; clip-path: inset(50%); } .ui-pro-status > .ui-spare { display: none; } }
 @media (pointer: coarse) {
   .ui-pro-options { gap: 8px; }
   .ui-pro-options > .ui-opts { gap: 8px; }

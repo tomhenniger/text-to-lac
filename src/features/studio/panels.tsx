@@ -74,8 +74,11 @@ function UnderlayRow() {
       <button type="button" className="ui-row-btn" aria-label={visible ? t.hideTemplate : t.showTemplate} aria-pressed={!visible} onClick={() => edit(visible ? { de: 'Vorlage ausgeblendet', en: 'Hid template' } : { de: 'Vorlage eingeblendet', en: 'Showed template' }, (d) => ({ ...d, underlay: d.underlay && { ...d.underlay, visible: !visible } }))}>
         <Icon name={visible ? 'auge' : 'augeZu'} />
       </button>
-      <Icon name="bild" size={16} />
-      <span className="ui-truncate flex-1">{t.template(name)}</span>
+      <span className="ui-thumb">
+        <Icon name="bild" size={14} />
+      </span>
+      <span className="ui-truncate flex-1">{name}</span>
+      <span className="text-xs">{t.template}</span>
       <button type="button" className="ui-row-btn" aria-label={t.removeTemplate} onClick={() => edit({ de: 'Vorlage entfernt', en: 'Removed template' }, (d) => ({ ...d, underlay: null }))}>
         <Icon name="x" size={13} />
       </button>

@@ -54,7 +54,7 @@ export default function Picker({ pen, onPick, transfer, close }: { pen: Pen; onP
               <span>{k.name}</span>
               <div>
                 {k.widths.map((width) => {
-                  const on = shown.kind === k.kind && shown.width === width && !shown.name;
+                  const on = (shown.kind ?? 'fine') === k.kind && shown.width === width && !shown.name;
                   return (
                     <button key={width} type="button" role="radio" aria-checked={on} aria-label={`${k.name} ${f.mm(width)}`} onClick={() => pick({ ...plain(shown), width, kind: k.kind })}>
                       <i style={{ height: Math.max(1, width * 3.2) }} />

@@ -13,16 +13,17 @@ const Picker = lazy(() => import('./pen-choice.tsx'));
 /** Stiftwahl nach §6b: Sorte, Breite, Farbe, Tempo, und wohin der Stift noch soll. */
 
 /** Feld, das den Stift zeigt und die Wahl daneben öffnet. */
-export function PenField({ pen, onPick, transfer = false, disabled }: { pen: Pen; onPick: (pen: Pen) => void; transfer?: boolean; disabled?: boolean }) {
+export function PenField({ pen, onPick, transfer = false, disabled, mixed = false }: { pen: Pen; onPick: (pen: Pen) => void; transfer?: boolean; disabled?: boolean; mixed?: boolean }) {
   const t = useTexts(penTexts);
   const f = useFormat();
   const label = useLabel();
-  const name = pen.name ?? label(inkLabel(pen.color));
+  const name = mixed ? t.mixed : (pen.name ?? label(inkLabel(pen.color)));
+  const width = mixed ? '' : penWidth(pen, f);
   return (
     <PenPopover pen={pen} onPick={onPick} transfer={transfer}>
-      <button type="button" className="ui-field" data-size="sm" disabled={disabled} aria-label={`${t.pen}: ${name} ${penWidth(pen, f)}`}>
-        <InkChip color={pen.color} />
-        <span className="ui-truncate">{name}</span> <span className="ui-quiet ui-num">{penWidth(pen, f)}</span>
+      <button type="button" className="ui-field" data-size="sm" disabled={disabled} aria-label={`${t.pen}: ${name} ${width}`.trim()}>
+        {!mixed && <InkChip color={pen.color} />}
+        <span className="ui-truncate">{name}</span> <span className="ui-quiet ui-num">{width}</span>
         <Icon name="runter" size={14} className="ui-chevron" />
       </button>
     </PenPopover>

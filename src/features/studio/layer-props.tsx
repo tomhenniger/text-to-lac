@@ -211,7 +211,8 @@ function PlaceButton({ full }: { full?: boolean }) {
 function PenRow() {
   const pen = useShownPen();
   const free = useEditor((s) => s.doc.layers.some((l) => s.selection.includes(l.id) && !l.locked));
-  return <PenField pen={pen} onPick={takePen} transfer disabled={!free} />;
+  const mixed = useEditor((s) => new Set(s.doc.layers.filter((l) => s.selection.includes(l.id)).map((l) => `${l.pen.color} ${l.pen.width} ${l.pen.kind ?? ''}`)).size > 1);
+  return <PenField pen={pen} onPick={takePen} transfer disabled={!free} mixed={mixed} />;
 }
 
 function Kind({ layer }: { layer: Layer }) {
@@ -292,6 +293,14 @@ function TextProps({ layer }: { layer: Of<'text'> }) {
       </div>
       {ruled && <Switch checked={layer.onRuling} onChange={(onRuling) => change(layer, { onRuling }, 'Auf Linien gesetzt', 'Snapped to ruling')}>{t.onRuling}</Switch>}
       <Switch checked={fit} disabled={layer.width === null || layer.arrange !== 'lines'} onChange={(on) => change(layer, { frame: { height: layer.frame?.height ?? Math.max(20, layer.size * layer.lineHeight * 3), maxSize: 40, align: 'top', ...layer.frame, fit: on } }, on ? 'Text eingepasst' : 'Feste Größe', on ? 'Fitted text' : 'Fixed size')}>{t.fit}</Switch>
+      <Segmented full label={t.arrange} value={layer.arrange} onChange={(arrange) => change(layer, { arrange }, arrange === 'circle' ? 'Text im Kreis' : 'Text in Zeilen', arrange === 'circle' ? 'Text on a circle' : 'Text in lines')} options={[{ value: 'lines', label: t.inLines }, { value: 'circle', label: t.inCircle }]} />
+      {layer.arrange === 'circle' && (
+        <>
+          <NumberField label={t.radius} value={layer.circle.radius} unit="mm" min={5} max={150} step={0.5} onChange={(radius) => change(layer, { circle: { ...layer.circle, radius } }, 'Radius geändert', 'Changed radius', 'radius')} />
+          <Switch checked={layer.circle.inside} onChange={(inside) => change(layer, { circle: { ...layer.circle, inside } }, 'Seite gewechselt', 'Changed side')}>{t.inside}</Switch>
+          <Switch checked={layer.circle.repeat} onChange={(repeat) => change(layer, { circle: { ...layer.circle, repeat } }, 'Text wiederholt', 'Repeated text')}>{t.repeat}</Switch>
+        </>
+      )}
       <PensInText layer={layer} f={f} />
     </>
   );

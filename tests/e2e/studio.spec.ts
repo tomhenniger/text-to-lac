@@ -117,6 +117,46 @@ test('Text: Rahmen aufziehen, schreiben, Wort mit eigenem Stift, Zeichen und Zei
   await expect(page.getByRole('button', { name: 'Alles zurücksetzen' })).toBeDisabled();
 });
 
+test('Text im Kreis, danach wieder in Zeilen', async ({ page }) => {
+  await pro(page);
+  await tool(page, 't', 'Text');
+  await page.mouse.click(500, 300);
+  await expect(page.getByRole('textbox', { name: /^Text in/ })).toBeFocused();
+  await page.keyboard.type('Alles Gute');
+  await page.keyboard.press('Escape');
+  const w = await field(page, 'Breite').inputValue();
+  await page.getByRole('radio', { name: 'Im Kreis' }).click();
+  await expect(field(page, 'Radius')).toBeVisible();
+  await expect(field(page, 'Breite')).not.toHaveValue(w);
+  await page.getByRole('radio', { name: 'In Zeilen' }).click();
+  await expect(field(page, 'Breite')).toHaveValue(w);
+});
+
+test('Tablet hochkant: Bereiche klappen auf, Stiftwahl und Text sind gestaltet', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, locale: 'de-DE' })).newPage();
+  await pro(page);
+  await page.getByRole('button', { name: /^Aktiver Stift/ }).click();
+  await expect(page.locator('.pen-kind').first()).toHaveCSS('display', 'grid');
+  await axe(page);
+  await page.keyboard.press('Escape');
+  await tool(page, 't', 'Text');
+  await page.mouse.click(300, 400);
+  const area = page.getByRole('textbox', { name: /^Text in/ });
+  await expect(area).toBeFocused();
+  await expect(area).toHaveCSS('opacity', '0');
+  await page.keyboard.type('Hallo');
+  await page.getByRole('button', { name: 'Eigenschaften' }).click();
+  await expect(page.getByText('1 Zeile')).toBeVisible();
+  await axe(page);
+  await page.context().close();
+});
+
+test('Telefonbreite: Aus Pro wird Einfach', async ({ page }) => {
+  await pro(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'simple');
+});
+
 test('Text: Klick aufs Blatt, nichts geschrieben hinterlässt nichts', async ({ page }) => {
   await pro(page);
   await tool(page, 't', 'Text');
@@ -243,7 +283,7 @@ test('Nachzeichnen: Blatt erkennen, vergleichen, Ecken ziehen, Foto darunter', a
   await expect(page.getByRole('region', { name: /^Foto und Zeichnung/ })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Foto darunter zeigen' }).click();
   await expect(page.locator('.underlay')).toBeVisible();
-  await expect(page.getByText('Vorlage: haus.png')).toBeVisible();
+  await expect(page.getByText('Vorlage', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Vorlage entfernen' }).click();
   await expect(page.locator('.underlay')).toHaveCount(0);
 });

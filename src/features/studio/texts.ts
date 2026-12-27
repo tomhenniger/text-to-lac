@@ -41,7 +41,7 @@ export const texts = defineTexts({
   size: { de: 'Größe', en: 'Size' },
   noPens: { de: 'Hier stehen die Stifte, sobald etwas auf dem Blatt ist.', en: 'Pens appear here once something is on the sheet.' },
   pen: { de: 'Stift', en: 'Pen' },
-  template: { de: (name: string) => (name ? `Vorlage: ${name}` : 'Vorlage'), en: (name: string) => (name ? `Template: ${name}` : 'Template') },
+  template: { de: 'Vorlage', en: 'Template' },
   showTemplate: { de: 'Vorlage einblenden', en: 'Show template' },
   hideTemplate: { de: 'Vorlage ausblenden', en: 'Hide template' },
   removeTemplate: { de: 'Vorlage entfernen', en: 'Remove template' },
@@ -64,6 +64,7 @@ export const inkTexts = defineTexts({
 export const penTexts = defineTexts({
   pen: { de: 'Stift', en: 'Pen' },
   active: { de: (pen: string) => `Aktiver Stift: ${pen}`, en: (pen: string) => `Active pen: ${pen}` },
+  mixed: { de: 'Verschiedene Stifte', en: 'Different pens' },
   choose: { de: 'Stift wählen', en: 'Choose pen' },
   replacing: { de: 'Jede Wahl ersetzt diesen Stift im ganzen Projekt. Gesperrte Ebenen bleiben.', en: 'Anything you pick replaces this pen throughout the project, except on locked layers.' },
   done: { de: 'Fertig', en: 'Done' },

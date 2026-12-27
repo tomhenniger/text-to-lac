@@ -9,6 +9,8 @@ import { useTexts } from '../../i18n/index.ts';
 import { Button } from '../../ui/button.tsx';
 import type { CanvasTool } from '../../ui/canvas/index.ts';
 import { DensityProvider } from '../../ui/context.tsx';
+// Auch hier: Unter 1000 px Breite sind die Bereiche zu, Stiftwahl und Schreibmarke brauchen die Regeln trotzdem.
+import './panels.css';
 import ToolPen from './pen-picker.tsx';
 import { usePenUp } from './pen-up.ts';
 import { setStudio, useDraft, useNodes, useStrokes, useStudio, useTextEdit } from './state.ts';

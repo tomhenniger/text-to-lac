@@ -248,8 +248,8 @@ function drawEditing(p: Paint, l: Parameters<typeof layoutOf>[0]): void {
   ctx.save();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = p.color(over ? 'fehler' : 'akzent');
-  // Ohne Rahmen reicht die Umrandung so weit wie die Marke, sonst schnitte sie die Großbuchstaben an.
-  const [top, bottom] = l.frame || !t ? [0, h] : [Math.min(0, t.stops[0]!.top), Math.max(h, t.stops.at(-1)!.bottom)];
+  // Ohne Rahmen reicht die Umrandung über Marke und Buchstaben, sonst schnitte sie die Großbuchstaben an.
+  const [top, bottom] = l.frame || !t ? [0, h] : [Math.min(0, t.stops[0]!.top, ...t.layout.glyphs.map((q) => q.box.minY - 0.5)), Math.max(h, t.stops.at(-1)!.bottom)];
   shape(0, top, l.width ?? (t?.layout.w || l.size * 4), bottom);
   ctx.stroke();
   if (t) {
