@@ -20,11 +20,15 @@ export const MAT_FRAME: Frame = { x: 0, y: 0, w: MAT.w, h: MAT.h };
 
 /** SVG in mm, eine Gruppe je Ebene und Stift. `frame` ist der Ausschnitt auf der Matte, etwa das Blatt. */
 export function toSvg(groups: readonly PlotGroup[], frame: Frame = MAT_FRAME): string {
+  const seen = new Map<string, number>();
   const body = groups
     .map((g) => {
+      // Eine Ebene mit mehreren Stiften ergibt mehrere Gruppen; eine Kennung darf nur einmal vorkommen.
+      const n = (seen.get(g.layerId) ?? 0) + 1;
+      seen.set(g.layerId, n);
       const d = g.strokes.map((s) => `M${s.map(([x, y]) => `${formatNumber(x - frame.x)} ${formatNumber(y - frame.y)}`).join('L')}`).join('');
       const color = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#000000';
-      return `  <g id="${escapeXml(g.layerId)}" stroke="${color}" stroke-width="${formatNumber(g.penWidth)}"><title>${escapeXml(g.name)}</title><path d="${d}"/></g>`;
+      return `  <g id="${escapeXml(n > 1 ? `${g.layerId}-${n}` : g.layerId)}" stroke="${color}" stroke-width="${formatNumber(g.penWidth)}"><title>${escapeXml(g.name)}</title><path d="${d}"/></g>`;
     })
     .join('\n');
   const { w, h } = frame;

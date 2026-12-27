@@ -1,6 +1,6 @@
 import { dist } from '../geometry.ts';
 import { MOTION } from '../machine/a2l.ts';
-import type { PlotGroup } from '../output/guard.ts';
+import { type PlotGroup, toolOf } from '../output/guard.ts';
 import type { Point, Stroke } from '../types.ts';
 
 export interface PlotState {
@@ -82,10 +82,10 @@ export function timeline(groups: readonly PlotGroup[], home: Point = [0, 0]): Ti
   let pen: string | null = null;
   const groupEnds: number[] = [];
   groups.forEach((g, gi) => {
-    const key = `${g.color}/${g.penWidth}`;
+    const key = toolOf(g);
     if (pen !== null && pen !== key) penChanges++;
     pen = key;
-    const vmax = MOTION.speed[g.process];
+    const vmax = (g.process !== 'cut' && g.pen?.speed) || MOTION.speed[g.process];
     g.strokes.forEach((s, si) => {
       const first = s[0]!;
       const way = dist(at, first);

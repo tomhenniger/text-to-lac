@@ -3,6 +3,7 @@ import { getMeta, ids, setMeta } from './db.ts';
 import { flush, openDoc, useEditor } from './editor.ts';
 import { loadFont } from './fonts.ts';
 import { loadDoc, refresh, store, useLibrary } from './library.ts';
+import { loadPrinters } from './printers.ts';
 import { isRecord } from './schema.ts';
 import { docFromV1, fontFromV1 } from './v1.ts';
 
@@ -70,7 +71,7 @@ export function start(): Promise<Taken | null> {
       if (document.visibilityState === 'hidden') void flush();
     });
     const taken = await takeOverV1(localStorage);
-    await refresh();
+    await Promise.all([refresh(), loadPrinters()]);
     const last = useLibrary.getState().docs[0];
     const doc = last && (await loadDoc(last.id));
     if (doc && useEditor.getState().past.length === 0) await openDoc(doc);
