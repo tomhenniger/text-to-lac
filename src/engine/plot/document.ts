@@ -7,11 +7,14 @@ import { outlineOf, outsideOf, thickenStrokes } from '../bold.ts';
 import { penTitle } from '../pens.ts';
 import { itemStroke } from '../edit.ts';
 import { svgStrokes } from '../svg/index.ts';
-import { layoutText, type RulingContext, type TextLayout } from '../text/layout.ts';
+import { layoutText, type TextLayout } from '../text/layout.ts';
 import { traceImage } from '../trace/auto.ts';
 import { photoStrokes } from '../trace/styles.ts';
 import type { Doc, Drawing, Layer, LayerBase, Paper, Pen, Point, StrokeGroup, TextLayer } from '../types.ts';
 import { chain, orderStrokes } from './order.ts';
+import { rulingFor } from './signature.ts';
+
+export { layerSignature, rulingFor } from './signature.ts';
 
 /** Was Ebenen außer sich selbst brauchen. Fehlt etwas, bleibt die Ebene leer. */
 export interface Sources {
@@ -44,12 +47,6 @@ export function inkWidth(l: LayerBase & TextLayer): number {
 }
 /** Satz einer Textebene, wie er gezeichnet wird, zum Antippen und Markieren. */
 export const layoutLayer = (l: LayerBase & TextLayer, face: FontFace, paper: Paper): TextLayout => layoutText(l, face, rulingFor(l, paper), l.frame ? inkWidth(l) : 0);
-
-/** Linien des Papiers in den Koordinaten einer Ebene; nur sinnvoll, solange sie nicht gedreht ist. */
-export function rulingFor(layer: LayerBase, paper: Paper): RulingContext | null {
-  if (paper.ruling === 'none' || layer.transform.rotation % 360 !== 0) return null;
-  return { spacing: paper.rulingSpacing / layer.transform.scale, offset: (paper.rulingTop - layer.transform.y) / layer.transform.scale };
-}
 
 /** Zeichnet eine Ebene in ihren eigenen Koordinaten (mm, ohne Lage, Drehung und Größe). */
 export const drawLayer = (layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing => withInk(drawContent(layer, paper, src, onProgress), layer);
@@ -119,15 +116,6 @@ function withInk(d: LayerDrawing, layer: Layer): LayerDrawing {
       : // Unter dem Hauptstrich bleibt der Schatten weg, sonst mischen sich die Tinten.
         outsideOf(thickenStrokes(mapStrokes(all, ([x, y]) => [x + dx, y + dy]), widest, own), all, widest + own * 0.6, own);
   return { ...d, groups: strokes.length ? [{ name: '', color: null, pen: second.pen, strokes }, ...groups] : groups };
-}
-
-/** Alles, wovon die Zeichnung einer Ebene abhängt. Lage und Name gehören nicht dazu: Verschieben zeichnet nicht neu. */
-export function layerSignature(layer: Layer, paper: Paper): string {
-  const { scale, rotation } = layer.transform;
-  const content = { ...layer, id: '', name: '', visible: true, locked: false, transform: null, process: null, pen: null };
-  const inked = layer.lineWidth || layer.second ? [layer.process === 'draw', layer.pen.width, scale, layer.second?.kind === 'shadow' ? rotation : 0] : null;
-  const sized = (layer.type === 'text' && layer.frame) || ('params' in layer && layer.params.matchPen) ? [layer.pen.width, scale] : null;
-  return JSON.stringify([content, inked, sized, layer.type === 'generator' ? layer.pen.width : 0, layer.type === 'text' && layer.onRuling ? rulingFor(layer, paper) : null]);
 }
 
 /** Größte Abweichung in mm je Auflösungsstufe (1 = grob, 5 = jeder Punkt), wie in v1. */

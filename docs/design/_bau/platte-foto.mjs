@@ -1,0 +1,25 @@
+// Foto einer Platte mit drei Papieren: schräg (wie aufgenommen) und entzerrt. node platte-foto.mjs → foto-platte.jpg, foto-platte-flach.jpg
+import os from 'node:os'; import { createRequire } from 'node:module';
+import { abbild } from './vorlagen.mjs'; import { rauschen, zufall } from './striche.mjs';
+export const PW = 335, PH = 346.5; // Platte in mm, Ursprung hier oben links
+const lage = (x, y, w, h, grad) => { const c = Math.cos(grad * Math.PI / 180), s = Math.sin(grad * Math.PI / 180); return { x, y, w, h, grad, p: (u, v) => [x + u * c - v * s, y + u * s + v * c] }; };
+export const BLAETTER = { block: lage(28, 32, 148, 210, -3.2), karte: lage(196, 58, 105, 148, 2.4), kraft: lage(190, 236, 118, 82, -1.6) };
+export const LINIEN = Array.from({ length: 18 }, (_, i) => 30 + i * 9.5);
+export const KAESTEN = [[12, 34, 81, 13, 'Name'], [12, 56, 36, 13, 'Datum'], [57, 56, 36, 13, 'Uhrzeit'], [12, 78, 81, 50, 'Nachricht']];
+export const ECKEN = [[132, 96], [812, 62], [902, 690], [44, 652]];
+const bild = (m, k, B, HH, flach) => {
+  const f = n => n.toFixed(1), P = l => 'M' + l.map(q => m(q).map(f).join(' ')).join('L'), eck = (o) => P([[0, 0], [o.w, 0], [o.w, o.h], [0, o.h]].map(q => o.p(...q))) + 'z', L = (o, l) => P(l.map(q => o.p(...q)));
+  let g = '', g2 = ''; for (let i = 0; i <= 30; i++) { const d = P([[17.5 + i * 10, 23], [17.5 + i * 10, 323]]) + P([[17.5, 23 + i * 10], [317.5, 23 + i * 10]]); if (i % 5) g += d; else g2 += d; }
+  const { block, karte, kraft } = BLAETTER, r = zufall(4); let holz = `<rect width="${B}" height="${HH}" fill="#7a6a58"/>`; for (let i = 0; i < 70; i++) { const y = r() * HH, n = rauschen(40 + i); let d = `M0 ${f(y)}`; for (let x = 0; x <= B; x += 40) d += `L${x} ${f(y + n(x / 170) * 8)}`; holz += `<path d="${d}" stroke="${r() < .5 ? '#69594a' : '#877766'}" stroke-width="${f(r() * 3 + .5)}" fill="none" opacity=".55"/>`; }
+  const sch = d => `<path d="${d}" transform="translate(${3 * k} ${4 * k})" fill="#000" opacity=".5" filter="url(#s)"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${B}" height="${HH}" viewBox="0 0 ${B} ${HH}"><defs><filter id="s"><feGaussianBlur stdDeviation="${3 * k}"/></filter><filter id="u"><feGaussianBlur stdDeviation=".5"/></filter><radialGradient id="l" cx=".3" cy=".15" r="1.05"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".5" stop-color="#000" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient><filter id="k" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="6"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 -.12"/></filter></defs>
+${flach ? '' : holz}${flach ? '' : sch(P([[0, 0], [PW, 0], [PW, PH], [0, PH]]) + 'z')}<path d="${P([[0, 0], [PW, 0], [PW, PH], [0, PH]])}z" fill="#454d4b"/><g filter="url(#u)"><path d="${g}" stroke="#76807d" stroke-width="${.5 * k}" fill="none"/><path d="${g2}" stroke="#a3adaa" stroke-width="${.8 * k}" fill="none"/>
+${sch(eck(block))}<path d="${eck(block)}" fill="#ece9df"/><path d="${LINIEN.map(y => L(block, [[0, y], [148, y]])).join('')}" stroke="#9db4c4" stroke-width="${.7 * k}" fill="none"/><path d="${L(block, [[20, 0], [20, 210]])}" stroke="#d3a29a" stroke-width="${.7 * k}"/>${Array.from({ length: 19 }, (_, i) => { const [x, y] = m(block.p(6 + i * 7.6, 4)); return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(1.7 * k)}" ry="${f(1.5 * k)}" fill="#59605e"/>`; }).join('')}
+${sch(eck(karte))}<path d="${eck(karte)}" fill="#f1efe8"/><path d="${KAESTEN.map(([x, y, w, h]) => L(karte, [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]])).join('')}" stroke="#565b5c" stroke-width="${.8 * k}" fill="none"/><path d="${L(karte, [[12, 16], [62, 16]])}" stroke="#565b5c" stroke-width="${4.5 * k}"/><path d="${KAESTEN.map(([x, y, w]) => L(karte, [[x, y - 3.4], [x + Math.min(16, w * .3), y - 3.4]])).join('')}" stroke="#8b9090" stroke-width="${1.7 * k}"/>
+${sch(eck(kraft))}<path d="${eck(kraft)}" fill="#5f6562"/><path d="${L(kraft, [[0, 0], [59, 42], [118, 0]])}" stroke="#474d4a" stroke-width="${.9 * k}" fill="none"/></g><rect width="${B}" height="${HH}" fill="url(#l)" opacity="${flach ? .75 : 1}"/><rect width="${B}" height="${HH}" filter="url(#k)" opacity=".26" style="mix-blend-mode:overlay"/></svg>`;
+};
+if (process.argv[1]?.endsWith('platte-foto.mjs')) {
+  const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || os.homedir() + '/node_modules/playwright-core'), b = await chromium.launch(), p = await b.newPage(), F = 3.2;
+  for (const [n, w, h, svg] of [['platte', 960, 760, bild(abbild(PW, PH, ECKEN), 2.2, 960, 760)], ['platte-flach', Math.round(PW * F), Math.round(PH * F), bild(([x, y]) => [x * F, y * F], F, Math.round(PW * F), Math.round(PH * F), true)]]) { await p.setViewportSize({ width: w, height: h }); await p.setContent(`<body style="margin:0">${svg}`); await p.screenshot({ path: new URL(`./foto-${n}.jpg`, import.meta.url).pathname, type: 'jpeg', quality: 74 }); }
+  await b.close();
+}

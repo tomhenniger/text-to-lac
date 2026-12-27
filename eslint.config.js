@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import texte from './tools/eslint-texte.js';
 
 const forbiddenSinks = [
   { selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]", message: 'Kein HTML aus Zeichenketten.' },
@@ -9,7 +10,7 @@ const forbiddenSinks = [
 ];
 
 export default tseslint.config(
-  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', '.harness', 'test-results', 'playwright-report'] },
+  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', '.harness', 'test-results', 'playwright-report', 'docs/design'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -31,6 +32,12 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/engine/**', 'src/dev/**', '**/*.test.ts'],
+    plugins: { texte: { rules: { fest: texte } } },
+    rules: { 'texte/fest': 'error' },
   },
   {
     files: ['src/engine/**/*.ts'],

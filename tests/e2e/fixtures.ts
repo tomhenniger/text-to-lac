@@ -7,7 +7,8 @@ declare global {
   }
 }
 export const APP = 'http://127.0.0.1:4310';
-export const HARNESS = 'http://127.0.0.1:4311';
+export const HARNESS = 'http://127.0.0.1:4311/tests/harness/';
+export const BAUSTEINE = 'http://127.0.0.1:4311/bausteine.html';
 
 /** Jeder Test scheitert an Konsolenfehlern, CSP-Verstößen, unbehandelten Fehlern und fehlenden Dateien. */
 export const test = base.extend<{ page: Page; allow: RegExp[] }>({

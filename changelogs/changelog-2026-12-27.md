@@ -1,6 +1,7 @@
 # Changelog 27.12.2026
 
-Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1 liegt unter `legacy/`.
+Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Oberfläche; einzelne Bildschirme
+(Export, Erfassen, Plattenfoto, Nachzeichnen, Generatoren) folgen. v1 liegt unter `legacy/`.
 
 ## Neue Features
 
@@ -36,6 +37,14 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - Gleiche Buchstaben werden weich verformt und sind auch bei nur einer Form keine Kopien.
 - **Platte fotografieren** (Engine): Lage auf der Matte, gedrehte und mehrere Blätter, Linien, Kästchen und Liniatur aus
   einem Handyfoto. Ist die Lage unsicher, fragt die App nach. Blätter dürfen gedreht auf der Matte liegen.
+- **Neue Oberfläche:** einfacher Modus mit Startbildschirm und Pro-Modus mit Werkzeugen, Ebenen, Stiften und Verlauf. Umschalten behält Blatt und Arbeit.
+- **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
+- **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
+- Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+
+## UI-Änderungen
+
+- Alle Bausteine nach den neuen Entwürfen, mit Tastatur, Screenreader, Touch-Größen und Rücksicht auf „weniger Bewegung“.
 
 ## Bugfixes
 
@@ -53,3 +62,4 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - Automatische Prüfung und Ausrollen über GitHub Actions, Dependabot, CodeQL, `SECURITY.md`, `THIRD_PARTY.md`.
 - Alte 3D-Projekte behalten ihre Drehung.
 - Schnittstellen und Messwerte: `docs/ENGINE-GENERATOREN.md`, `docs/PRUEFSTAND-PLATTE.md`; Plattenfoto neu messen mit `pnpm platte`.
+- Bausteine und Aufbau der Oberfläche: `docs/UI.md`.

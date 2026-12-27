@@ -1,0 +1,36 @@
+import { useMemo } from 'react';
+import type { Layer } from '../engine/types.ts';
+import { useEditor } from '../store/editor.ts';
+import { type Box, type SceneItem, sheetBox } from '../ui/canvas/index.ts';
+import { type Drawn, useDrawings } from './drawings.ts';
+
+const NONE: SceneItem['groups'] = [];
+const memo = new WeakMap<Layer, { drawing: Drawn['drawing']; item: SceneItem }>();
+
+/** Ebene, wie sie auf dem Blatt liegt. Dasselbe Objekt, solange sich nichts geändert hat. */
+export function sceneItem(layer: Layer, drawn: Drawn | undefined): SceneItem {
+  const drawing = drawn?.drawing ?? null;
+  const old = memo.get(layer);
+  if (old?.drawing === drawing) return old.item;
+  const box = layer.type === 'text' && layer.width !== null && layer.arrange === 'lines';
+  const item: SceneItem = {
+    id: layer.id,
+    groups: drawing?.groups ?? NONE,
+    transform: layer.transform,
+    color: layer.pen.color,
+    width: layer.pen.width,
+    locked: layer.locked,
+    ...(box && { frame: { minX: 0, minY: 0, maxX: layer.width!, maxY: Math.max(drawing?.h ?? 0, layer.size) }, resizable: true }),
+  };
+  memo.set(layer, { drawing, item });
+  return item;
+}
+
+/** Sichtbare Ebenen, von unten nach oben. */
+export function useScene(): SceneItem[] {
+  const layers = useEditor((s) => s.doc.layers);
+  const drawn = useDrawings((s) => s.byLayer);
+  return useMemo(() => layers.filter((l) => l.visible).map((l) => sceneItem(l, drawn.get(l.id))), [layers, drawn]);
+}
+/** Rahmen einer Ebene auf dem Blatt in mm; null, solange nichts gezeichnet ist. */
+export const layerBox = (layer: Layer): Box | null => sheetBox(sceneItem(layer, useDrawings.getState().byLayer.get(layer.id)));

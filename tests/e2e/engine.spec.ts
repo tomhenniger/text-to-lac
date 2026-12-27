@@ -22,7 +22,7 @@ test('Text schreiben, exportieren, neu laden', async ({ page }) => {
     await hs.start.start();
     const face = (await hs.fonts.loadFont('EMSReadability'))!;
     const layer = { id: 'l1', name: 'Text', visible: true, locked: false, transform: { x: 30, y: 60, scale: 1, rotation: 0 }, pen: { color: '#1a1a1a', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer('Schöne Grüße!', face) };
-    hs.editor.edit('Text', (d) => ({ ...d, name: 'Karte', layers: [layer] }));
+    hs.editor.edit({ de: 'Text', en: 'Text' }, (d) => ({ ...d, name: 'Karte', layers: [layer] }));
     const { doc } = hs.editor.useEditor.getState();
     const drawn = await hs.client.drawing.run('draw', { layer, paper: doc.paper });
     const groups = await hs.client.tasks.run('route', { groups: hs.document.placeLayers(doc, new Map([[layer.id, drawn]])) });
@@ -55,8 +55,8 @@ test('Umschlag mit zwei Stiften, eingemessenem Drucker und einer Datei je Stift'
     const paper = hs.occasions.occasionPaper(o);
     const black = { color: '#000000', width: 0.5, kind: 'fine' as const };
     const layers = hs.occasions.fillOccasion(o, { from: 'Max Muster', to: 'Jörg Groß\n12345 Köln' }, face, paper).map((p) => ({ id: p.field.id, name: p.field.id, visible: true, locked: false, transform: p.transform, pen: black, process: 'draw' as const, ...p.content }));
-    hs.editor.edit('Umschlag', (d) => ({ ...d, paper, layers }));
-    hs.pens.setPen(['to'], { color: '#F54336', width: 1, kind: 'marker', speed: 80 }, 'Stift');
+    hs.editor.edit({ de: 'Umschlag', en: 'Envelope' }, (d) => ({ ...d, paper, layers }));
+    hs.pens.setPen(['to'], { color: '#F54336', width: 1, kind: 'marker', speed: 80 }, { de: 'Stift', en: 'Pen' });
     await hs.printers.putPrinter({ ...hs.printers.activePrinter(), offset: { dx: 1.5, dy: -1 } });
     const { doc } = hs.editor.useEditor.getState();
     const drawn = new Map(await Promise.all(doc.layers.map(async (layer) => [layer.id, await hs.client.tasks.run('draw', { layer, paper })] as const)));
@@ -110,7 +110,7 @@ test('Am Bildschirm erfassen, damit schreiben, als Projekt hinaus und wieder her
     const face = (await hs.fonts.loadFont('eigene'))!;
     const layer = { id: 'l', name: 'Text', visible: true, locked: false, transform: { x: 20, y: 60, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer(`${keys.join('')}Ω`, face) };
     const drawn = await hs.client.drawing.run('draw', { layer, paper: hs.papers.newPaper() });
-    hs.editor.edit('Text', (d) => ({ ...d, name: 'Eigene', layers: [layer] }));
+    hs.editor.edit({ de: 'Text', en: 'Text' }, (d) => ({ ...d, name: 'Eigene', layers: [layer] }));
     await hs.editor.flush();
     const file = await hs.library.exportProject(hs.editor.useEditor.getState().doc);
     const back = await hs.library.importFile(file);
@@ -239,7 +239,7 @@ test('Platte fotografieren: Lage, Blatt drehen, Unterlage, nur das Blatt', async
     const under = await hs.imports.addImage(new File([await tasks.run('plateImage', { imageId, lens })], 'unterlage.png'));
     const paper = hs.plate.paperFrom(sheet, hs.papers.newPaper());
     const loose = await tasks.run('looseSheet', { imageId, corners, paper });
-    hs.editor.edit('Foto', (d) => ({ ...d, paper, underlay: hs.plate.plateUnderlay(under, paper) }));
+    hs.editor.edit({ de: 'Foto', en: 'Photo' }, (d) => ({ ...d, paper, underlay: hs.plate.plateUnderlay(under, paper) }));
     await hs.editor.flush();
     const saved = await hs.library.loadDoc(hs.editor.useEditor.getState().doc.id);
     return { ask: r.ask, steps: steps.length, places: [sheet, again, loose!.sheet].map((x) => x.places.length), side: side.pose.w, rotation: saved?.paper.rotation, under: saved?.underlay?.width };

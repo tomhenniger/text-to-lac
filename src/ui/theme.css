@@ -1,0 +1,198 @@
+@import "tailwindcss" source("..");
+@import "./components.css" layer(components);
+@import "./canvas/canvas.css" layer(components);
+@custom-variant dark (&:where([data-theme=dunkel], [data-theme=dunkel] *));
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("./fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@theme static {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+
+  --color-tisch-pro: #b4bab7;
+
+  --color-tisch: var(--color-tisch-pro);
+  --color-rahmen: #a3aaa6;
+  --color-flaeche-pro: #eceeed;
+  --color-flaeche: var(--color-flaeche-pro);
+  --color-flaeche-hoch: #f8f9f8;
+  --color-feld: #fbfcfb;
+  --color-fuellung: #d5dad7;
+  --color-linie: #d0d5d2;
+  --color-linie-stark: #7d8681;
+  --color-schwebe: #dfe3e1;
+  --color-gedrueckt: #cdd3d0;
+  --color-schrift: #1a1f1c;
+  --color-leise: #505955;
+  --color-aus: #8b938f;
+  --color-akzent: #00ae42;
+  --color-akzent-hoch: #00a03c;
+  --color-akzent-tief: #009638;
+  --color-auf-akzent: #04150a;
+  --color-akzent-text: #006b29;
+  --color-akzent-sanft: #cbe6d4;
+  --color-warnung: #7a5000;
+  --color-fehler: #a8261a;
+  --color-fehler-sanft: #f3d9d5;
+  --color-papier: #fcfcfa;
+  --color-papier-linie: #d4e0e8;
+  --color-tinte-blau: #23408f;
+  --color-tinte-schwarz: #24272b;
+  --color-tinte-rot: #a63a26;
+  --color-tinte-gruen: #2c6a4a;
+  --color-tinte-tuerkis: #1a6d7f;
+  --color-tinte-ocker: #93600f;
+  --color-tinte-rosa: #b03d66;
+  --color-ergaenzt: #8b959c;
+  --color-tisch-einfach: #d6d9d7;
+  --color-flaeche-einfach: #f5f6f5;
+  --shadow-menue: 0 0 0 1px #a3aaa6, 0 10px 28px rgb(20 30 25 / .20);
+  --shadow-dialog: 0 0 0 1px #a3aaa6, 0 24px 64px rgb(20 30 25 / .28);
+  --shadow-blatt: 0 1px 2px rgb(20 30 25 / .25), 0 8px 24px rgb(20 30 25 / .18);
+  --shadow-bogen: 0 0 1px rgb(20 25 22 / .3), 0 1px 1px rgb(20 25 22 / .12), 0 5px 10px -3px rgb(20 25 22 / .14), 0 26px 40px -18px rgb(20 25 22 / .34);
+
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 2.25rem;
+  --text-2xl--line-height: 2.625rem;
+
+  --spacing: 0.25rem;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+
+  --ease-ruhig: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-hin: cubic-bezier(0.5, 0, 0.15, 1);
+  --ease-weg: cubic-bezier(0.4, 0, 1, 1);
+  --ease-feder: linear(0, 0.043, 0.148, 0.287, 0.435, 0.579, 0.707, 0.816, 0.902, 0.967, 1.012, 1.041, 1.057, 1.063, 1.062, 1.056, 1.048, 1.038, 1.029, 1.021, 1.013, 1.008, 1.003, 1, 0.998, 0.997, 0.996, 0.996, 1);
+  --ease-feder-fest: linear(0, 0.041, 0.136, 0.253, 0.375, 0.489, 0.592, 0.68, 0.753, 0.812, 0.86, 0.897, 0.925, 0.947, 0.963, 0.974, 0.983, 0.989, 0.993, 0.996, 0.998, 0.999, 1, 1, 1.001, 1.001, 1.001, 1.001, 1);
+}
+
+/* feste Bereiche: h-(--mass-menueleiste), w-(--mass-bereiche) … */
+:root {
+  color-scheme: light;
+  --mass-menueleiste: 36px;
+  --mass-optionsleiste: 40px;
+  --mass-werkzeugleiste: 44px;
+  --mass-bereiche: 288px;
+  --mass-lineal: 18px;
+  --mass-statusleiste: 26px;
+  --mass-kopf-einfach: 60px;
+  --mass-spalte-einfach: 392px;
+  --dauer-druck: 80ms;
+  --dauer-kurz: 120ms;
+  --dauer-mittel: 200ms;
+  --dauer-lang: 240ms;
+  --dauer-feder: 420ms;
+  --dauer-buchstabe: 520ms;
+  --dauer-bild: 1600ms;
+}
+
+[data-theme="dunkel"] {
+  color-scheme: dark;
+  --color-tisch-pro: #191b1a;
+  --color-tisch: var(--color-tisch-pro);
+  --color-rahmen: #111312;
+  --color-flaeche-pro: #2a2d2b;
+  --color-flaeche: var(--color-flaeche-pro);
+  --color-flaeche-hoch: #343836;
+  --color-feld: #1f2120;
+  --color-fuellung: #3f4441;
+  --color-linie: #3d413f;
+  --color-linie-stark: #6f7773;
+  --color-schwebe: #393d3b;
+  --color-gedrueckt: #454a47;
+  --color-schrift: #e6e9e7;
+  --color-leise: #acb3af;
+  --color-aus: #747c78;
+  --color-akzent: #00ae42;
+  --color-akzent-hoch: #1cc05a;
+  --color-akzent-tief: #009638;
+  --color-auf-akzent: #04150a;
+  --color-akzent-text: #3fcf74;
+  --color-akzent-sanft: #1f3a29;
+  --color-warnung: #e6b04a;
+  --color-fehler: #ff8a7a;
+  --color-fehler-sanft: #43292a;
+  --color-papier: #fcfcfa;
+  --color-papier-linie: #d4e0e8;
+  --color-tinte-blau: #23408f;
+  --color-tinte-schwarz: #24272b;
+  --color-tinte-rot: #a63a26;
+  --color-tinte-gruen: #2c6a4a;
+  --color-tinte-tuerkis: #1a6d7f;
+  --color-tinte-ocker: #93600f;
+  --color-tinte-rosa: #b03d66;
+  --color-ergaenzt: #8b959c;
+  --color-tisch-einfach: #191b1a;
+  --color-flaeche-einfach: #272a28;
+  --shadow-menue: 0 0 0 1px #111312, 0 10px 28px rgb(0 0 0 / .45);
+  --shadow-dialog: 0 0 0 1px #111312, 0 24px 64px rgb(0 0 0 / .55);
+  --shadow-blatt: 0 1px 2px rgb(0 0 0 / .5), 0 8px 24px rgb(0 0 0 / .38);
+  --shadow-bogen: 0 1px 1px rgb(0 0 0 / .5), 0 5px 10px -3px rgb(0 0 0 / .4), 0 26px 40px -18px rgb(0 0 0 / .6);
+}
+
+/* Einfacher Modus: gleiche Bausteine, andere Tonstufen. Steht an <html>, damit auch Menüs und Dialoge es erben,
+   und an jedem Bildschirm: Beim Umbau sind kurz beide zu sehen und behalten ihre Farben. */
+[data-mode="pro"] { --color-flaeche: var(--color-flaeche-pro); --color-tisch: var(--color-tisch-pro); }
+.ui-screen { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.ui-screen[data-mode="simple"] { font-size: var(--text-base); line-height: var(--text-base--line-height); }
+[data-mode="simple"] {
+  --color-flaeche: var(--color-flaeche-einfach);
+  --color-tisch: var(--color-tisch-einfach);
+  --shadow-blatt: var(--shadow-bogen);
+  --korn: url("./korn.png");
+}
+
+@media (pointer: coarse) {
+  :root {
+    --mass-menueleiste: 52px;
+    --mass-optionsleiste: 48px;
+    --mass-werkzeugleiste: 52px;
+    --mass-statusleiste: 44px;
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--color-flaeche);
+    color: var(--color-schrift);
+    font: 400 var(--text-sm) / var(--text-sm--line-height) var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  [data-mode="simple"] body { font-size: var(--text-base); line-height: var(--text-base--line-height); }
+  button { cursor: pointer; text-align: inherit; }
+  button:disabled { cursor: default; }
+  a { color: var(--color-akzent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible, [data-force~="focus"] { outline: 2px solid var(--color-akzent-text); outline-offset: 1px; }
+}
+
+/* Weniger Bewegung: Wege werden Überblendungen. Was der Hand folgt, setzt keine Übergänge und bleibt. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-property: opacity, background-color, color, box-shadow !important;
+    transition-duration: var(--dauer-kurz) !important;
+  }
+}
