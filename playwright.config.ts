@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const APP = 4310;
-const HARNESS = 4311;
+// Mehrere Arbeitskopien testen gleichzeitig: jede mit eigenem E2E_PORT.
+const APP = Number(process.env.E2E_PORT ?? 4310);
+const HARNESS = APP + 1;
 
 export default defineConfig({
   testDir: 'tests/e2e',

@@ -6,9 +6,10 @@ declare global {
     hs: Harness;
   }
 }
-export const APP = 'http://127.0.0.1:4310';
-export const HARNESS = 'http://127.0.0.1:4311/tests/harness/';
-export const BAUSTEINE = 'http://127.0.0.1:4311/bausteine.html';
+const PORT = Number(process.env.E2E_PORT ?? 4310);
+export const APP = `http://127.0.0.1:${PORT}`;
+export const HARNESS = `http://127.0.0.1:${PORT + 1}/tests/harness/`;
+export const BAUSTEINE = `http://127.0.0.1:${PORT + 1}/bausteine.html`;
 
 /** Jeder Test scheitert an Konsolenfehlern, CSP-Verstößen, unbehandelten Fehlern und fehlenden Dateien. */
 export const test = base.extend<{ page: Page; allow: RegExp[] }>({
