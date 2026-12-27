@@ -140,9 +140,14 @@ const handlers: Handlers = {
   },
   async readFile({ file }) {
     const b = await readFile(file, loadFont);
-    // Die Oberfläche lädt Schriften später selbst. Eine, an der das Lesen hängt, soll hier an der Zeitgrenze scheitern.
-    for (const a of b.assets) if (a.kind === 'font') await loadOutlineFont(a.data, 'probe', a.name).catch(() => undefined);
-    return b;
+    // Die Oberfläche lädt Schriften später selbst, ohne Zeitgrenze. Unlesbare und bremsende bleiben deshalb hier zurück.
+    const usable = async (a: (typeof b.assets)[number]): Promise<boolean> => {
+      const start = performance.now();
+      return a.kind !== 'font' || (await loadOutlineFont(a.data, 'probe', a.name).then(() => performance.now() - start < 5000, () => false));
+    };
+    const assets: typeof b.assets = [];
+    for (const a of b.assets) if (await usable(a)) assets.push(a);
+    return { ...b, assets };
   },
   checkSvg({ source }) {
     readSvg(source);

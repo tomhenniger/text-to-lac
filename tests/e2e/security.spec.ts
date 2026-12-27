@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { APP, expect, test } from './fixtures.ts';
 import { BRIEF, open, openFile, recipeFile } from './helpers.ts';
 
@@ -217,6 +218,16 @@ test.describe('nach dem Ausrollen', () => {
     await page.goto(`${APP}/app/`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
+  test('beim Verlassen abgebrochenes Laden löst kein Neuladen aus', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      Object.assign(window, { noch: 1 });
+      dispatchEvent(new Event('beforeunload'));
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/assets/gibt-es-nicht.css' }));
+    });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => 'noch' in window)).toBe(true);
+  });
   test('fehlt ein Teil, weil eine neue Fassung da ist, wird gesichert und neu geladen', async ({ page }) => {
     await open(page);
     await openFile(page, BRIEF, 'Brief an Oma');
@@ -239,6 +250,34 @@ test.describe('nach dem Ausrollen', () => {
     await page.getByRole('link', { name: 'Zur Anwendung' }).click();
     await expect(page).toHaveURL(`${APP}/app/`);
   });
+});
+
+test('gesperrter localStorage: Die App startet trotzdem', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('gesperrt', 'SecurityError'); } }));
+  await page.goto(`${APP}/app/`);
+  await expect(page.locator('.ui-screen[data-state="in"]')).toBeVisible();
+  await openFile(page, BRIEF, 'Brief an Oma');
+});
+
+const LYCIAN = '/System/Library/Fonts/Supplemental/NotoSansLycian-Regular.ttf';
+test('eine Projektdatei mit bremsenden Schriften hält die Oberfläche nicht an', async ({ page }) => {
+  test.skip(!existsSync(LYCIAN), 'Die Schrift gibt es nur auf dem Mac.');
+  await open(page);
+  const fonts = [[481, 127, 633, 128, 1169, 128], [648, 127, 633, 127, 1442, 128], [633, 255, 965, 128]].map((at) => {
+    const b = readFileSync(LYCIAN);
+    for (let i = 0; i < at.length; i += 2) b[at[i]!] = at[i + 1]!;
+    return { id: createHash('sha256').update(b).digest('hex'), kind: 'font', name: 'x.ttf', mime: 'font/ttf', data: b.toString('base64') };
+  });
+  const file = project((p) => {
+    const text = p.docs[0]!.layers.find((l) => l.type === 'text')!;
+    p.docs[0]!.layers = fonts.map((f, i) => ({ ...text, id: `t${i}`, fontId: `ttf:${f.id}` })) as typeof p.docs[0]['layers'];
+    p.assets = fonts;
+  });
+  const pause = await longestPause(page, async () => {
+    await choose(page, file);
+    await page.waitForTimeout(25_000);
+  });
+  expect(pause).toBeLessThan(1500);
 });
 
 test('ein defekter Rest vom letzten Schließen hält den Start nicht auf', async ({ page }) => {

@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_FILE_BYTES } from '../../src/store/files.ts';
 import { newFont } from '../../src/engine/font/build.ts';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
+import { loadOutlineFont } from '../../src/engine/font/outline.ts';
 import { buildLac } from '../../src/engine/output/lac.ts';
 import type { PlotGroup } from '../../src/engine/output/guard.ts';
 import { newDoc } from '../../src/engine/papers.ts';
 import type { Doc, Layer, Pen } from '../../src/engine/types.ts';
 import * as db from '../../src/store/db.ts';
-import { catchUp, edit, flush, markCopied, openDoc, undo, useEditor } from '../../src/store/editor.ts';
+import { bringBack, catchUp, edit, flush, leave, markCopied, openDoc, undo, useEditor } from '../../src/store/editor.ts';
 import { fileName, readFile } from '../../src/store/files.ts';
 import { loadFont } from '../../src/store/fonts.ts';
 import { exportProject, importFile, saveDoc } from '../../src/store/library.ts';
@@ -109,4 +110,62 @@ describe('Datenverlust', () => {
     await catchUp();
     expect(useEditor.getState().doc.name).toBe('Neuer');
   });
+});
+
+describe('Rest vom Schließen der Seite', () => {
+  const box = (entries: Record<string, string>): Record<string, string> => {
+    const store = Object.assign(Object.create({ getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void Reflect.deleteProperty(store, k) }) as Record<string, string>, entries);
+    vi.stubGlobal('localStorage', store);
+    return store;
+  };
+  const same = async (id: string): Promise<string[]> => (await db.readAll('docs')).filter((d) => d.doc.name.startsWith(id)).map((d) => d.doc.name);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('kam das Speichern doch noch durch, entsteht keine Kopie', async () => {
+    const doc = newDoc('durch', 'durch');
+    await saveDoc(doc);
+    const store = box({ 'handschrift-rest:a': JSON.stringify({ doc, base: null }) });
+    await bringBack();
+    expect(await same('durch')).toEqual(['durch']);
+    expect(Object.keys(store)).toEqual([]);
+  });
+  it('kam nur der Stand davor durch, gewinnt der Rest ohne Kopie', async () => {
+    const store = box({});
+    await openDoc(newDoc('davor', 'davor'));
+    edit(L, (d) => ({ ...d, name: 'davor 1' }));
+    const saving = flush();
+    await Promise.resolve();
+    edit(L, (d) => ({ ...d, name: 'davor 2' }));
+    leave();
+    const rest = { ...store };
+    await saving;
+    const { sent } = JSON.parse(Object.values(rest)[0]!) as { sent: Doc };
+    await db.write({ docs: [{ id: 'davor', updatedAt: 'spaeter', doc: sent }] });
+    box(rest);
+    await bringBack();
+    expect(await same('davor')).toEqual(['davor 2']);
+  });
+  it('hat ein anderes Fenster geschrieben, bleibt beides', async () => {
+    const doc = newDoc('beide', 'beide');
+    await saveDoc({ ...doc, name: 'beide fremd' });
+    box({ 'handschrift-rest:a': JSON.stringify({ doc, base: 'alt' }) });
+    await bringBack();
+    expect((await same('beide')).sort()).toEqual(['beide (2)', 'beide fremd']);
+  });
+  it('ein unlesbarer Rest wird weggeräumt', async () => {
+    const store = box({ 'handschrift-rest:a': '{kaputt', 'handschrift-rest:b': '{}', anderes: 'x' });
+    await bringBack();
+    expect(Object.keys(store)).toEqual(['anderes']);
+  });
+});
+
+it('eine Schrift mit erfundenen Zeichenbereichen belegt keinen Speicher', async () => {
+  const d = new DataView(new ArrayBuffer(200));
+  const put = (at: number, ...v: number[]): void => v.forEach((x, i) => d.setUint32(at + 4 * i, x));
+  put(0, 0x00010000, 0x00010000, 0, 0x636d6170, 0, 28, 100);
+  put(28, 1, 0x0003000a, 12);
+  put(40, 0x000c0000, 28, 0, 1, 0, 0xffffffff, 0);
+  const start = performance.now();
+  await expect(loadOutlineFont(d.buffer, 'x', 'x.ttf')).rejects.toMatchObject({ code: 'font-unreadable' });
+  expect(performance.now() - start).toBeLessThan(500);
 });

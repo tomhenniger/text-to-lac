@@ -1,7 +1,10 @@
 // Nach dem Ausrollen kann eine zwischengespeicherte Seite nach Dateien fragen, die es nicht mehr gibt: einmal frisch laden.
+var leaving = false;
+// Wer die Seite verlässt, bricht laufendes Laden ab. Das ist kein fehlender Teil, ein Neuladen käme dem Wechsel in die Quere.
+addEventListener('beforeunload', function () { leaving = true; });
 addEventListener('error', function (e) {
   var tag = e.target && e.target.tagName;
-  if (tag !== 'SCRIPT' && tag !== 'LINK') return;
+  if (leaving || (tag !== 'SCRIPT' && tag !== 'LINK')) return;
   try {
     if (Date.now() - Number(sessionStorage.getItem('handschrift-frisch')) < 60000) return;
     sessionStorage.setItem('handschrift-frisch', String(Date.now()));

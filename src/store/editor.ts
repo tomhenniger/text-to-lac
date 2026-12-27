@@ -156,6 +156,7 @@ async function persist(): Promise<void> {
   if (saving === 'saved') return;
   let kept = doc;
   try {
+    sending = doc;
     base = await saveDoc(doc, base);
   } catch (e) {
     if (!(e instanceof ChangedElsewhere)) throw e;
@@ -176,6 +177,8 @@ const copyOf = (doc: Doc): Doc => ({ ...doc, id: newId(), name: `${doc.name} (2)
 const REST = 'handschrift-rest:';
 const rest = REST + newId();
 let left = false;
+/** Zuletzt an die Ablage übergebener Stand. Ob er beim Schließen noch ankam, zeigt sich erst beim nächsten Start. */
+let sending: Doc | null = null;
 /**
  * Die Seite geht zu, und IndexedDB wird nicht mehr fertig (in Chromium und WebKit nachgemessen). `localStorage` schreibt sofort;
  * `bringBack` trägt den Rest beim nächsten Start ein. Sehr große Blätter passen nicht hinein, dort bleibt der Stand von eben.
@@ -184,24 +187,46 @@ export function leave(): void {
   const { doc, saving } = useEditor.getState();
   if (saving === 'saved') return;
   try {
-    localStorage.setItem(rest, JSON.stringify({ doc, base }));
+    localStorage.setItem(rest, JSON.stringify({ doc, base, sent: sending?.id === doc.id && sending !== doc ? sending : null } satisfies Rest));
     left = true;
   } catch {
     // Voll oder gesperrt
   }
 }
+interface Rest {
+  doc: Doc;
+  base: string | null;
+  sent: Doc | null;
+}
 export async function bringBack(): Promise<void> {
-  for (const key of Object.keys(localStorage).filter((k) => k.startsWith(REST))) {
+  let keys: string[] = [];
+  try {
+    keys = Object.keys(localStorage).filter((k) => k.startsWith(REST));
+  } catch {
+    // Gesperrt
+  }
+  for (const key of keys) {
+    let left: Rest;
     try {
-      const { doc, base: from } = JSON.parse(localStorage.getItem(key)!) as { doc: Doc; base: string | null };
-      if (JSON.stringify(await loadDoc(doc.id)) !== JSON.stringify(doc))
+      left = JSON.parse(localStorage.getItem(key)!) as Rest;
+      if (typeof left.doc.id !== 'string') throw new Error();
+    } catch {
+      localStorage.removeItem(key);
+      continue;
+    }
+    const { doc, sent } = left;
+    try {
+      const there = JSON.stringify(await loadDoc(doc.id));
+      // Kam der Stand davor noch an, beruht der Rest auf ihm und nicht auf einem fremden Fenster.
+      const from = sent && there === JSON.stringify(sent) ? await docStamp(doc.id) : left.base;
+      if (there !== JSON.stringify(doc))
         await saveDoc(doc, from).catch((e: unknown) => {
           if (e instanceof ChangedElsewhere) return saveDoc(copyOf(doc), null);
           throw e;
         });
       localStorage.removeItem(key);
     } catch {
-      // Defekt oder Speicher voll: Der Start geht trotzdem weiter, der Rest bleibt für das nächste Mal liegen.
+      // Speicher voll: Der Start geht trotzdem weiter, der Rest bleibt für das nächste Mal liegen.
     }
   }
 }

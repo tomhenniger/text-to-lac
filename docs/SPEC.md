@@ -371,7 +371,7 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 2. **Kein Drittskript.** GoatCounter nur als eigener kleiner Zählaufruf ohne Datei- oder Schriftnamen, aus bei
    DNT/GPC. opentype.js gebündelt. Spotify-Abruf nur auf Klick mit Hinweis.
 3. **Eingaben prüfen**: jede importierte Datei gegen ein Schema, mit Grenzen für Größe, Tiefe, Anzahl und
-   Zahlenbereich; endliche Zahlen; Bilder höchstens 50 Megapixel; STL-Dreieckszahl gegen Dateilänge. SVG nur
+   Zahlenbereich; endliche Zahlen; Schriften nur als TTF und OTF, Zeichenbereiche vor opentype.js geprüft; Bilder höchstens 50 Megapixel; STL-Dreieckszahl gegen Dateilänge. SVG nur
    lesen, nie in die Seite einhängen, nur erlaubte Elemente. Kein `innerHTML`, kein `eval`.
 4. **Hänger**: schwere Arbeit im Worker mit Zeitgrenze und Abbruch, auch das Lesen fremder Dateien. Ein Blatt mit mehr als
    3 Millionen Punkten wird nicht gezeichnet, sondern gemeldet.

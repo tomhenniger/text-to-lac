@@ -106,7 +106,7 @@ export function start(): Promise<Started> {
       if (document.visibilityState === 'hidden') void flush();
       else void Promise.all([catchUp(), refresh()]).catch(() => undefined);
     });
-    const taken = await takeOverV1(localStorage);
+    const taken = await takeOverV1({ getItem: (key) => localStorage.getItem(key) });
     await bringBack();
     await Promise.all([refresh(), loadPrinters()]);
     const last = useLibrary.getState().docs[0];
