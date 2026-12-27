@@ -258,7 +258,8 @@ await addFont(merged.font);
 als `applyStyle(font, [{ text, strokes }], now())` in das Profil, Striche in Font-Einheiten. Eine schon
 gespeicherte Schrift änderst du mit `changeFont(id, (f) => …)`.
 
-Die Textprobe (bekannter Text, zugeordnete Striche) steht in `ENGINE-TEXTPROBE.md`.
+Die Textprobe (bekannter Text, zugeordnete Striche) steht in `ENGINE-TEXTPROBE.md`, das Prüfblatt samt Auswertung in
+`ENGINE-PRUEFBLATT.md`.
 
 ### Minimum zuerst
 

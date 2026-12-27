@@ -270,10 +270,12 @@ export function reviewLines(plan: ProofPlan, face: FontFace, written: readonly (
     const sure = off > least && off > margin;
     review.changes.push({ kind, from, to, low: to - margin, high: to + margin, sure, suggested: sure && kind !== 'rise', label: describe(kind, from, to) });
   };
-  add('slant', leanNow, leanOf(shape), interval(leanOf, 0.6), 1.5);
-  add('size', cap * unit, cap * unit * shape.tall, interval((s) => cap * unit * s.tall, 0.01 * size), 0.04 * size);
-  add('width', 1, wr, interval((s) => s.wide / s.tall, 0.012), 0.03);
-  if (pitches.length > 10) add('spacing', style.letterSpacing, spacing, 2 * Math.hypot((1.25 * spreadOf(pitches)) / Math.sqrt(pitches.length), 7), 15);
+  add('slant', leanNow, leanOf(shape), interval(leanOf, 0.9), 1.5);
+  add('size', cap * unit, cap * unit * shape.tall, interval((s) => cap * unit * s.tall, 0.025 * size), 0.04 * size);
+  add('width', 1, wr, interval((s) => s.wide / s.tall, 0.015), 0.03);
+  // Weite und Abstand teilen sich denselben Platz: Was die Weite unsicher macht, macht auch den Abstand unsicher.
+  const pitch = median(read.map((_, i) => form(i).advance));
+  if (pitches.length > 10) add('spacing', style.letterSpacing, spacing, Math.hypot(2 * (1.25 * spreadOf(pitches)) / Math.sqrt(pitches.length), pitch * interval((s) => s.wide / s.tall, 0.015)), 0.035 * metrics.cap);
   if (spaces.length > 4) add('words', style.wordSpacing, median(spaces), 2 * Math.hypot((1.25 * spreadOf(spaces)) / Math.sqrt(spaces.length), 0.03), 0.12);
   const rise = median(rises);
   // Der Textsatz lässt Zeilen zufällig steigen oder fallen, im Mittel um die Hälfte des Höchstwerts.

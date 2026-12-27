@@ -19,6 +19,12 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
   Vorlage; die Striche werden den Buchstaben zugeordnet und nur sichere Treffer kommen in die Schrift. Im Prüfstand
   stimmen davon 99 % bei Druckschrift und 98 % bei verbundener Schrift. Unsicheres lässt sich prüfen und verschieben. Doku:
   `docs/ENGINE-TEXTPROBE.md`.
+- **Kurze Textprobe:** ein Kurztext von drei bis vier Zeilen je Sprache. Mit erfasstem Minimum bekommen in Druckschrift neun von zehn
+  Buchstaben eine sichere eigene Form. Die App kann sagen, ab welcher Länge es sich lohnt.
+- **Prüfblatt (Engine):** ein Blatt in der eigenen Schrift, deutsch oder englisch, A4 oder US Letter. Unter drei Sätze schreibt man
+  denselben Satz selbst; aus dem Foto kommen Unterschiede in Neigung, Größe, Weite und Abständen mit Fehlerbereich, dazu Vorschläge für
+  einzelne Buchstaben. Dazu Wortpaare für das Ratespiel. Doku: `docs/ENGINE-PRUEFBLATT.md`.
+- **Abstände je Buchstabenpaar** gehören zur Schrift und wirken im Textsatz.
 - **3D-Modelle neu:** STL, OBJ und 3MF, mit Schraffur, Kreuzschraffur, Linien entlang der Oberfläche, Punkten und Schlagschatten. Dazu technische Zeichnungen mit Maßen und Schriftfeld, Schnitte und Drehfolgen.
 - **Neue Generatoren:** Höhenlinien, Strömungsfeld, Gebirgslinien, Truchet-Kacheln, Voronoi-Zellen, Mandala, Harmonograph, Pflanzen, Umschläge und Karten.
 - **QR-Codes** in vier Füllarten. Ist der Code für den Stift zu klein, nennt die App die Mindestgröße.
@@ -48,6 +54,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- Punkt, Komma, Doppelpunkt und Semikolon saßen in Hershey Sans, Hershey Serif und der Beschriftung zu hoch.
+- Seitenkennung wird auch auf gewölbtem Papier gelesen (bis 4 mm statt 1,2 mm).
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.

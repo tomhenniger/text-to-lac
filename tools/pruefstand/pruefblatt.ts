@@ -1,47 +1,56 @@
-/** Auswertung des Prüfblatts mit bekannter Wahrheit: node tools/pruefstand/pruefblatt.ts [abstimmen|prüfen] [Teil/Teile] */
-import { START_FONTS } from '../../src/engine/align/types.ts';
-import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
-import { applyReview, type ChangeKind, reviewLines } from '../../src/engine/proof/review.ts';
-import { createProofSheet } from '../../src/engine/proof/sheet.ts';
-import { complete, handLines, hasUji, ownFont, SAME, type Truth, ujiMinimum, varied } from '../../tests/support/proof.ts';
+/** Prüfstand des Prüfblatts: node tools/pruefstand/pruefblatt.ts [abstimmen] [werte|foto|zeilen] */
+import type { ChangeKind, LineStatus } from '../../src/engine/proof/review.ts';
+import { head, line, n, one, pool } from './pool.ts';
+import { CAMS, KINDS, LINE_CASES, PHOTO_CASES, type ProofOutcome, type Value, VALUE_CASES } from './pruefblatt-one.ts';
 
-const set = process.argv[2] ?? 'abstimmen';
-const [part, parts] = (process.argv[3] ?? '1/1').split('/').map(Number) as [number, number];
-const FONTS = set === 'prüfen' ? ['EMSNixish', 'EMSOsmotron', 'HersheySans1', 'uji:tst_UJI_W12-01', 'uji:tst_UPV_W33-01'] : ['EMSReadability', 'EMSTech', 'EMSElfin', 'EMSFelix', 'uji:trn_UJI_W01-01', 'uji:trn_UPV_W12-01'];
-const TRUTHS: [string, Partial<Truth>][] = [
-  ['gleich', {}],
-  ['geneigt', { slantDeg: 7 }],
-  ['steiler, eng', { slantDeg: -5, wide: 0.92, spacing: -20 }],
-  ['groß, breit', { tall: 1.15, wide: 1.1, spacing: 25, words: 1.3 }],
-  ['alles', { tall: 0.88, wide: 1.08, slantDeg: 5, spacing: -15, words: 0.8, rise: 8 }],
-];
-const starts = await Promise.all(START_FONTS.map((id) => loadBuiltinFont(id)!));
-const n = (v: number, d = 1): string => v.toFixed(d).padStart(7);
-let at = 0;
-for (const id of FONTS)
-  for (const [name, truth] of TRUTHS)
-    for (const hand of ['dieselbe', 'andere'] as const) {
-      if (at++ % parts !== part - 1 || (id.startsWith('uji:') && !hasUji)) continue;
-      const lang = at % 2 ? 'de' : 'en';
-      const font = id.startsWith('uji:') ? ujiMinimum(id.slice(4)) : await ownFont(id);
-      const face = await complete(font, id);
-      const { plan } = createProofSheet({ face, lang, format: at % 3 ? 'A4' : 'Letter', seed: at, pen: { color: '#000000', width: 0.3, kind: 'fine' }, date: '2026-12-27' });
-      const written = handLines(plan, hand === 'andere' ? varied(face, 0.6, 1, at) : face, truth, at);
-      const start = starts.filter((f) => f.id !== id);
-      const t0 = performance.now();
-      const first = reviewLines(plan, face, written, start);
-      const ms = performance.now() - t0;
-      const pick = { changes: first.changes.filter((c) => c.suggested).map((c) => c.kind), glyphs: first.glyphs.filter((g) => g.sure).map((g) => g.char) };
-      const applied = await complete(applyReview(font, first, pick, '2026-12-27T00:00:00.000Z'), id);
-      const second = reviewLines(plan, applied, written, start);
-      const t = { ...SAME, ...truth };
-      const want: Partial<Record<ChangeKind, number>> = { size: first.changes[1] && first.changes[1].from * t.tall, width: t.wide, spacing: face.style.letterSpacing + t.spacing, words: face.style.wordSpacing * t.words, rise: t.rise };
-      console.log(`\n${id} ${lang} ${name}, ${hand} Hand: ${first.lines.map((l) => l.status).join(' ')} ${first.letters} Buchstaben ${ms.toFixed(0)} ms`);
-      for (const c of first.changes) {
-        const after = second.changes.find((x) => x.kind === c.kind)!;
-        const d = ['width', 'size', 'words'].includes(c.kind) ? 3 : 1;
-        console.log(`  ${c.kind.padEnd(8)} heute${n(c.from, d)} wahr${c.kind === 'slant' ? ` ${n(c.from + t.slantDeg)}~` : want[c.kind] === undefined ? '       -' : n(want[c.kind]!, d)} gemessen${n(c.to, d)} ±${n((c.high - c.low) / 2, d)} ${c.suggested ? 'VORSCHLAG' : c.sure ? 'sicher' : '         '} | danach${n(after.from, d)} →${n(after.to, d)} ${after.suggested ? 'NOCH' : ''}`);
-      }
-      const list = (r: typeof first): string => r.glyphs.map((g) => `${g.char}${g.kind === 'add' ? '+' : ''}${g.sure ? '!' : ''}${g.difference}`).join(' ');
-      console.log(`  Zeichen: ${list(first)} | danach: ${list(second)}`);
-    }
+const tune = process.argv.includes('abstimmen');
+const parts: Record<string, [number, number]> = { werte: [0, VALUE_CASES], foto: [VALUE_CASES, PHOTO_CASES], zeilen: [VALUE_CASES + PHOTO_CASES, LINE_CASES] };
+const wanted = Object.keys(parts).filter((p) => process.argv.includes(p));
+const cases = (wanted.length ? wanted : Object.keys(parts)).flatMap((p) => Array.from({ length: parts[p]![1] }, (_, i) => parts[p]![0] + i));
+const done = (await pool(cases.map((i) => () => one<ProofOutcome | null>('pruefblatt-one.ts', tune ? -1 - i : i)), 9)).filter((x) => x !== null);
+
+const NAMES: Record<ChangeKind, [string, number]> = { slant: ['Neigung (Grad)', 1], size: ['Größe (mm)', 2], width: ['Weite (Faktor)', 3], spacing: ['Buchstabenabstand (Einheiten)', 0], words: ['Wortabstand (Faktor)', 2], rise: ['Zeilen steigen (mm auf 1 m)', 1] };
+const pick = (v: number[], q: number): number => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))] ?? NaN;
+const share = (v: boolean[]): string => (v.length ? `${v.filter(Boolean).length} von ${v.length}` : '–');
+function table(values: Value[]): void {
+  console.log(head(['Wert', 'Fehler, Mitte', '90 %', 'Wahrheit im Bereich', 'echter Unterschied vorgeschlagen', 'falsch vorgeschlagen', 'Unterschied nach Übernehmen', 'danach noch ein Vorschlag']).join('\n'));
+  for (const kind of Object.keys(NAMES) as ChangeKind[]) {
+    const v = values.filter((x) => x.kind === kind);
+    const [name, d] = NAMES[kind];
+    const off = v.map((x) => Math.abs(x.got - x.truth));
+    const differs = (x: Value): boolean => Math.abs(x.truth - x.now) > 0.01 * Math.max(1, Math.abs(x.now));
+    const taken = v.filter((x) => x.suggested && differs(x));
+    const before = taken.reduce((s, x) => s + Math.abs(x.got - x.now), 0);
+    console.log(line([name, n(pick(off, 0.5), d), n(pick(off, 0.9), d), share(v.map((x) => Math.abs(x.got - x.truth) <= x.margin)), kind === 'rise' ? 'nie, Vorgabe aus' : share(v.filter(differs).map((x) => x.suggested)), share(v.filter((x) => !differs(x)).map((x) => x.suggested)), taken.length ? `${n((100 * taken.reduce((s, x) => s + x.after, 0)) / before, 0)} %` : '–', share(taken.map((x) => x.again))]));
+  }
+}
+
+const values = done.filter((x) => x.mode === 'werte');
+for (const hand of ['dieselbe', 'andere']) {
+  const mine = values.filter((x) => x.hand === hand);
+  if (!mine.length) continue;
+  console.log(`\n### ${hand} Hand, ${mine.length} Blätter; falsche Vorschläge für andere Formen: ${mine.reduce((s, x) => s + x.replace, 0)}, nach dem Übernehmen ${mine.reduce((s, x) => s + x.replaceAgain, 0)}\n`);
+  table(mine.flatMap((x) => x.values));
+}
+const photos = done.filter((x) => x.mode === 'foto');
+if (photos.length) {
+  console.log(`\n### Foto, ${photos.length} Blätter\n`);
+  console.log(head(['Aufnahme', 'Tinte gelesen', 'davon echte Handschrift', 'Lagefehler', 'Zeilen erkannt', 'Zeit']).join('\n'));
+  for (const [cam] of CAMS) {
+    const p = photos.filter((x) => x.cam === cam);
+    const mean = (f: (x: (typeof p)[number]) => number): number => p.reduce((s, x) => s + f(x), 0) / p.length;
+    console.log(line([cam, `${n(100 * mean((x) => x.seen), 1)} %`, `${n(100 * mean((x) => x.real), 1)} %`, `${n(mean((x) => x.offMm), 2)} mm`, share(p.flatMap((x) => x.status.map((s) => s === 'scored'))), `${n(mean((x) => x.ms) / 1000, 1)} s`]));
+  }
+  console.log('');
+  table(photos.flatMap((x) => x.values));
+}
+const lines = done.filter((x) => x.mode === 'zeilen');
+if (lines.length) {
+  const states: LineStatus[] = ['scored', 'partial', 'foreign', 'empty'];
+  console.log(`\n### Zeilen, ${lines.length} Blätter\n`);
+  console.log(head(['geschrieben', 'gewertet', 'angefangen', 'fremd', 'leer']).join('\n'));
+  for (const kind of KINDS) {
+    const all = lines.flatMap((x) => x.status[kind]);
+    console.log(line([kind, ...states.map((s) => String(all.filter((x) => x === s).length))]));
+  }
+}
