@@ -130,8 +130,16 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
    Größe so, dass er den Rahmen füllt, ohne überzulaufen, in lesbaren Grenzen.
 3. **Anlässe** mit fertigen Feldern: Brief (Absender, Empfänger, Datum, Betreff, Text, Gruß), Umschlag, Postkarte,
    Klappkarte, Etikett. Man füllt Felder aus, die Plätze stimmen (Fensterumschlag nach DIN 5008).
-4. **Eigenes Blatt fotografieren**: Formular, Karte, liniertes Papier. Das Foto wird entzerrt und liegt maßstäblich
-   unter dem Blatt; erkannte Linien und Kästchen werden zu Plätzen, auf die man tippt. Das Foto wird nie mitgezeichnet.
+4. **Platte fotografieren** (Hauptweg, sobald das Papier schon etwas trägt oder nicht in der Ecke liegt). Papier auf die
+   Matte legen, ein Handyfoto von oben mit allen vier Plattenecken, Bild hineinziehen. Die Ecken geben Maßstab und Lage in
+   Maschinenkoordinaten (A2L laut Suite-Preset: Platte x −2,7 bis 332,3 und y −19,3 bis 327,2 mm), das aufgedruckte Raster
+   der Matte gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
+   zugleich. Das Foto liegt maßstäblich unter dem Entwurf; erkannte Linien und Kästchen werden zu Plätzen, auf die man
+   tippt. Es wird nie mitgezeichnet und verlässt den Browser nicht. Ecken und Blattrand lassen sich von Hand nachziehen,
+   die geschätzte Abweichung in mm steht dabei. Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
+   Anlegeecke).
+   Grund: Der A2L hat keine Kamera von oben (`support_birdseye: false`), und eine Website kommt nicht an die
+   Druckerkamera. Das Foto über Bambu Handy landet erst in der Suite, also nach dem Entwurf, und bleibt die Gegenprobe.
 5. **Schnell ausrichten**: Neun-Felder-Raster (oben links bis unten rechts) mit Randabstand, Einrasten an Rand, Mitte,
    Linien und anderen Ebenen, Pfeiltasten für feine Schritte.
 
