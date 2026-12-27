@@ -29,6 +29,7 @@
 .ui-rule { width: 1px; height: 24px; background: var(--color-linie); flex: none; }
 .ui-simple > .ui-free { grid-area: v; position: relative; min-width: 0; min-height: 0; }
 .ui-simple > .ui-page { grid-area: v / v / s / s; overflow-y: auto; background: var(--color-tisch); }
+.ui-simple[data-side] > .ui-page { grid-area: v; overflow: hidden; }
 .ui-side { grid-area: s; width: 368px; border-left: 1px solid var(--color-linie); display: flex; flex-direction: column; min-height: 0; background: var(--color-flaeche); }
 .ui-side > .ui-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 20px; }
 .ui-side > footer { border-top: 1px solid var(--color-linie); padding: 16px 24px 20px; display: grid; gap: 10px; }
