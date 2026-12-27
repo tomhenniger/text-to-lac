@@ -1,56 +1,66 @@
-# PRODUCT.md — Handschrift
+# PRODUCT.md: Handschrift 2.0
+
+Der Vertrag für Verhalten und Technik ist `docs/SPEC.md`, der für das Aussehen `DESIGN.md`. Hier steht, für wen das
+Ganze ist und woran man eine Entscheidung misst.
+
+## Zweck
+
+Mit dem Stifthalter eines Bambu-Lab-Druckers (A2L) echte Striche aufs Papier bringen. Drei Wege führen dorthin:
+
+1. **Text schreiben**, in einer eingebauten Ein-Linien-Schrift oder in der eigenen Handschrift
+2. **Zeichnung nachzeichnen**, aus Foto oder Scan oder von Hand auf einer blassen Vorlage
+3. **Handschrift erfassen**, einfach in rund 5 Minuten oder detailliert in 20 bis 30
+
+Alles landet auf einem Blatt und geht als `.lac` in die Bambu Suite, dazu SVG und PNG. Weitere Werkzeuge (QR, Spirograph,
+3D, Foto-Stile) sind Zugabe und liegen nie im Weg dieser drei.
+
+Alles läuft im Browser: kein Server, kein Konto, Deutsch und Englisch.
 
 ## Register
-product (Layer-Studio: app/studio.html, zentrale Oberfläche) · product (Tool-Seiten:
-app/*.html — eigenständig UND als eingebettete Ebenen-Engines im Studio) · brand
-(Landing: index.html, führt direkt ins Studio)
 
-## Product Purpose
-"Handschrift" ist eine kostenlose Browser-Suite, die mit dem Stift-Halter von
-Bambu-Lab-Maschinen echte Handschrift plottet. Zentrale Oberfläche ist das
-**Layer-Studio** (app/studio.html): eine Photoshop-artige Ebenen-Werkstatt, in der
-sich alle Werkzeuge — Text (mit eigener erfasster Handschrift), Bild-Plotter, 3D,
-QR-Codes und mehr — als frei platzierbare Ebenen kombinieren, ausrichten und
-gemeinsam als eine .lac exportieren lassen. Die einzelnen Tool-Seiten (app/index.html,
-bild.html, misc.html, handschrift.html) laufen weiterhin eigenständig und dienen dem
-Studio zugleich als eingebettete Ebenen-Engines (`?embed=1`). Eigene Handschrift wird
-per Browser-Zeichnung oder Papier-Vorlage + Scan erfasst. Export als .lac für die
-Bambu Suite. Kein Server, kein Build — alles läuft im Browser. Das Layer-Studio
-trägt dabei bewusst das Chrome eines professionellen Kreativ-Programms
-(beschriftete Werkzeuge, Artboard mit physischer Präsenz, Ebenen-Thumbnails).
+- Startseite `/`: Marke. Sie zeigt das Ergebnis, statt es zu beschreiben: ein Blatt, auf dem der eigene Text geschrieben wird.
+- Anwendung `/app/`: Werkzeug, in zwei Modi auf demselben Dokument.
 
-## Users
-Maker mit Bambu-Lab-Geräten (A2L/H2D mit Pen Holder). Technikaffin, aber keine
-Designer; viele kommen über MakerWorld/Reddit/YouTube. Nutzung am Desktop
-(Browser neben der Bambu Suite), Sessions von 5–30 Minuten. Deutsch- und
-englischsprachig (UI ist zweisprachig, Marke bleibt deutsch).
+## Wer es benutzt
 
-## Brand & Tone
-Ruhig, präzise, handwerklich. Die Marke ist der Ein-Linien-Schriftzug
-"Handschrift" (Hershey-Schreibschrift): ein einziger Stiftstrich, nichts
-Aufgesetztes. Grün (#00ae42) als einziger Akzent, angelehnt an Bambu Lab.
-Werkzeug-Charakter: die Vorschau (Matte mit Strichen) ist der Held, die
-Sidebar dient ihr. Humor sparsam und trocken (z.B. Hinweistexte), nie albern.
+- **Gelegentlich:** will heute Abend eine Karte in der eigenen Handschrift. Kennt keine Ebenen und muss keine kennenlernen.
+  Landet im einfachen Modus, das ist die Vorgabe beim ersten Besuch.
+- **Regelmäßig:** hat den Drucker in der Werkstatt, baut Blätter aus Text, Zeichnung und Mustern, kennt Photoshop oder
+  Figma und erwartet deren Kürzel. Arbeitet im Pro-Modus, oft abends und dunkel.
 
-## Anti-References
-- Generische SaaS-Landingpages (Hero-Metriken, Gradient-Text, Glassmorphism)
-- Überladene Maker-Tool-UIs mit Dutzenden gleichzeitig sichtbaren Reglern
-- Emoji-als-Icon-Ästhetik; AI-Purple-Gradients
-- Alles, was nach "Demo" statt nach Werkzeug aussieht
+Beide sind technikaffin, aber keine Gestalter. Geräte: Rechner neben der Bambu Suite; iPad mit Stift zum Erfassen und
+Nachziehen; Telefon zum Fotografieren und für kurze Texte.
 
-## Strategic Principles
-1. Die Zeichenfläche/Vorschau dominiert; Bedienelemente treten zurück.
-2. Ein Akzent, getönte Neutraltöne; Dark Mode ist gleichberechtigt (Werkstatt
-   abends), nicht Deko.
-3. Jede Interaktion gibt unmittelbares visuelles Feedback (Live-Vorschau).
-4. Zweisprachigkeit und Theme dürfen nie halb umgesetzt wirken — jeder neue
-   String und jede neue Farbe geht durch dict bzw. Token.
-5. Onboarding erklärt, UI bleibt trotzdem selbsterklärend (Beschriftung vor
-   Symbolik bei zentralen Aktionen).
-6. Das Studio sieht aus wie ein professionelles Kreativ-Programm: gruppierte,
-   beschriftete Werkzeuge, ein Artboard mit physischer Präsenz (Schatten,
-   abgedunkelter Arbeits-Desk), geschichtetes Chrome und Ebenen-Thumbnails.
-   „Fläche dominiert" heißt im Studio: Kontrast statt Unsichtbarkeit. Die
-   Anti-Referenzen (Punkt „Anti-References") gelten unverändert — „wie
-   Photoshop" meint Werkzeug-Gruppierung, Tiefe und Artboard-Präsenz, nicht
-   generischen SaaS-Look.
+## Zwei Modi, ein Dokument
+
+| | Einfach | Pro |
+|---|---|---|
+| Einstieg | „Was möchtest du aufs Papier bringen?“ | letztes Dokument |
+| Aufbau | ein Schritt nach dem anderen, große Vorschau | Menü, Werkzeuge, Blatt, Bereiche |
+| Einstellungen | wenige, in Alltagsworten | alle, mit Einheit und Zahl |
+| Ebenen, Kürzel | unsichtbar, nicht nötig | ja |
+| Ausgabe | derselbe Bildschirm mit Simulation und Sperre | derselbe |
+
+Umschalten geht jederzeit und verliert nichts. Zeigt ein Dokument mehr, als der einfache Modus bearbeiten kann, bleibt
+es sichtbar und wird mit ausgegeben. Ein Satz sagt, dass sich der Rest im Pro-Modus ändern lässt.
+
+## Ton
+
+Ruhig, genau, handwerklich. Du-Anrede, kurze Sätze, keine Werbung. Humor höchstens im Beispieltext. Die Marke ist der
+Ein-Linien-Schriftzug „Handschrift“, Grün `#00ae42` der einzige Akzent.
+
+## Woran wir Entscheidungen messen
+
+1. **Das Blatt ist die Hauptsache.** Bedienung tritt zurück, was auf dem Papier landet, sieht man immer.
+2. **Was man sieht, wird gezeichnet.** Jede Handschrift auf dem Bildschirm sind echte Striche. Zahlen kommen aus dem Dokument.
+3. **Nichts geht still schief.** Fehlende Zeichen, schlechte Scans und Striche außerhalb werden gezeigt, mit einem Ausweg.
+4. **Auffälliges zuerst.** Beim Einlesen und Prüfen steht oben, was einen Menschen braucht.
+5. **Jederzeit aufhören können.** Erfassen, Nachzeichnen und Dokumente sichern sich selbst.
+6. **Ein Weg, zwei Tiefen.** Einfach und Pro teilen Dokument, Bausteine und Sprache. Es gibt keine Funktion doppelt.
+7. **Nie halb fertig.** Jede Fläche hat Leer-, Lade- und Fehlerzustand, beide Themen und beide Sprachen.
+
+## Was es nicht sein soll
+
+- eine Landingpage mit Kennzahlen, Verläufen und Glas
+- ein Bastelprogramm, das alle Regler gleichzeitig zeigt
+- eine Demo: Jeder Entwurf muss danach aussehen, dass jemand ihn morgen wieder öffnet

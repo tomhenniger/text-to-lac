@@ -28,7 +28,7 @@ ${[0, .5, 1].flatMap(a => [0, .5, 1].map(b => a === .5 && b === .5 ? '' : `<rect
 const daumen = e => { const h = e.h, s = Math.min(34 / h.w, 24 / h.h), k = .62; return `<svg class="daumen" width="36" height="25" viewBox="${h.x + h.w / 2 - 19 / s} ${h.y + h.h / 2 - 14 / s} ${38 / s} ${28 / s}"><use href="#e-${e.id}" style="stroke-width:${(k / s).toFixed(2)}"/></svg>`; };
 for (const [k, e] of Object.entries(E)) e.id = k;
 const pf = n => `var(--color-tinte-${STIFTE[n][1]})`;
-const ebene = (e, { an, aus, zu, name } = {}) => `<li class="ebene${an ? ' an' : ''}${aus ? ' versteckt' : ''}" role="option" aria-selected="${!!an}" tabindex="${an ? 0 : -1}">
+const ebene = (e, { an, aus, zu, name } = {}) => `<li class="ebene${an ? ' an' : ''}${aus ? ' versteckt' : ''}"${an ? ' aria-current="true"' : ''}>
   <button class="auge" aria-label="${aus ? 'Einblenden' : 'Ausblenden'}">${ic(aus ? 'augeZu' : 'auge', 15)}</button>
   ${e.st ? daumen(e) : `<span class="daumen foto">${ic('bild', 16)}</span>`}
   <span class="kurz">${name || e.name}</span>
@@ -153,7 +153,7 @@ ${wahl('Schwarz <span class="leise">0,4 mm</span>', `<span class="tusche" style=
 <h3>Nachzeichnung</h3>${regler('Empfindlichkeit', '62 %', .62)}${regler('Entstören', '1,2 mm', .3)}${regler('Glätten', '35 %', .35)}${regler('Lücken schließen', '0,8 mm', .27)}
 ${schalter('An Kreuzungen durchlaufen', true)}${schalter('Foto darunter zeigen', false)}</div></section>
 <section class="eb"><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Ebenen</button><span class="leise neben" style="margin-left:auto;padding-right:8px">6</span></div>
-<ul class="ebenen" role="listbox" aria-label="Ebenen" aria-multiselectable="true">${ebene(E.gruss)}${ebene(E.dach)}${ebene(E.haus, { an: true })}${ebene(E.brief)}${ebene(E.datum, { zu: true })}${ebene({ name: 'haus.jpg' }, { aus: true, zu: true })}</ul>
+<ul class="ebenen" aria-label="Ebenen">${ebene(E.gruss)}${ebene(E.dach)}${ebene(E.haus, { an: true })}${ebene(E.brief)}${ebene(E.datum, { zu: true })}${ebene({ name: 'haus.jpg' }, { aus: true, zu: true })}</ul>
 <div class="fuss">${nurSym('plus', 'Neue Ebene')}${nurSym('ordner', 'Gruppieren')}${nurSym('kopie', 'Duplizieren')}<span style="margin-left:auto">${nurSym('papierkorb', 'Löschen')}</span></div></section>
 <section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-tab="stifte">Stifte</button><button class="tab" role="tab" aria-selected="false" data-tab="verlauf">Verlauf</button></div>
 <ul class="stifte" style="min-height:98px">${[1, 2, 3].map(n => `<li><span class="tusche" style="--f:${pf(n)}"></span><span>${STIFTE[n][0]} <span class="leise zahl">${zahl(STIFTE[n][2], 1)} mm</span></span><span class="leise zahl">${zahl(alle[n - 1].laenge / 1000, 1)} m</span><span class="leise zahl">${zeit(alle[n - 1].dauer)}</span></li>`).join('')}</ul>

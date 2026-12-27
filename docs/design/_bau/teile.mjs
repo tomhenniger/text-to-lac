@@ -48,3 +48,8 @@ ${skript}
 </body></html>`;
 }
 export { setze, pfad, huelle, verschiebe, zahlen, masse, FONTS };
+/** Kopfzeile im einfachen Modus */
+export const kopf = ({ mitte = '', rechts = '', zurueck } = {}) => `<header class="kopf">${zurueck ? `<button class="k mittel ohne" style="margin-left:-10px">${ic('pfeilL', 18)}${zurueck}</button><span style="width:1px;height:24px;background:var(--color-linie)"></span>` : ''}<span>${marke(26, 1.7)}</span><div style="flex:1;display:flex;justify-content:center">${mitte}</div>${rechts}</header>`;
+export const modus = `<div class="u gross" role="group" aria-label="Modus" style="padding:2px"><button aria-pressed="true" style="height:32px">Einfach</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
+export const schritte = (l, akt) => `<ol class="schritte" aria-label="Schritte">${l.map((t, i) => `<li ${i === akt ? 'aria-current="step"' : i < akt ? 'class="fertig"' : ''}>${i < akt ? ic('haken', 16) : `<span class="nr">${i + 1}</span>`}${t}</li>`).join('')}</ol>`;
+export const bildDaten = n => 'data:image/jpeg;base64,' + lies(`foto-${n}.jpg`).toString('base64');

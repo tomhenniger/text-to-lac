@@ -1,5 +1,5 @@
 // Das gefüllte Dokument „Brief an Oma“: A4 quer, alle Zahlen aus der Geometrie.
-import { setze, verschiebe, huelle, zahlen, ordne } from './striche.mjs';
+import { setze, verschiebe, huelle, zahlen, ordne, laenge } from './striche.mjs';
 import { H, BRIEF, schriftart } from './teile.mjs';
 export const blatt = { w: 297, h: 210 };
 const hx = 149, hy = 76, hs = .97;
@@ -14,4 +14,11 @@ for (const e of Object.values(E)) { e.h = huelle(e.st); e.z = zahlen(ordne(e.st)
 export const STIFTE = { 1: ['Tintenblau', 'blau', .5], 2: ['Schwarz', 'schwarz', .4], 3: ['Ziegelrot', 'rot', .5] };
 export const jeStift = n => { const st = ordne(Object.values(E).filter(e => e.stift === n).flatMap(e => e.st)); return { st, ...zahlen(st) }; };
 export const alle = [1, 2, 3].map(jeStift);
-export const summe = alle.reduce((a, b) => ({ striche: a.striche + b.striche, laenge: a.laenge + b.laenge, dauer: a.dauer + b.dauer }), { striche: 0, laenge: 0, dauer: 40 }); // 2 Stiftwechsel zu je 20 s
+// Ablauf: jeder Strich mit Anfangs- und Endzeit, 20 s je Stiftwechsel
+let t = 0;
+export const plan = [], abschnitte = []; let p = [0, blatt.h];
+alle.forEach((a, n) => { if (n) t += 20; const von = t; for (const s of a.st) { const leer = Math.hypot(s[0][0] - p[0], s[0][1] - p[1]) / 100 + .175; const l = laenge([s]); plan.push([+(t + leer).toFixed(2), +(t + leer + l / 50).toFixed(2), s]); t += leer + l / 50 + .175; p = s.at(-1); } abschnitte.push([von, t, n + 1]); });
+
+
+export const GES = t;
+export const summe = { striche: plan.length, laenge: alle.reduce((a, b) => a + b.laenge, 0), dauer: GES };

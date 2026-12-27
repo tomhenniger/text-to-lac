@@ -11,7 +11,7 @@ export const LISTE = [
   ['nachzeichnen-ecken', 'nachzeichnen-ecken', 'dunkel', D], ['nachzeichnen-ergebnis', 'nachzeichnen-ergebnis', 'dunkel', D], ['nachzeichnen-ergebnis-hell', 'nachzeichnen-ergebnis', 'hell', D],
   ['export-simulation', 'export', 'dunkel', D], ['export-simulation-hell', 'export', 'hell', D], ['export-gesperrt', 'export', 'dunkel+gesperrt', D], ['export-gesperrt-hell', 'export', 'hell+gesperrt', D],
   ['startseite-1', 'startseite', 'hell+halt35', D], ['startseite-2', 'startseite', 'hell+halt100', D], ['startseite-dunkel', 'startseite', 'dunkel+halt70', D], ['startseite-ganz', 'startseite', 'hell+halt100', D, { ganz: true }], ['startseite-ruhig', 'startseite', 'hell', D, { ruhig: true }],
-  ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 1180]], ['bausteine-hell', 'bausteine', 'hell', [1440, 1180]],
+  ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
 const filter = process.argv[2], roh = process.argv.includes('--roh');
 const b = await chromium.launch(); let schlecht = 0;
