@@ -3,12 +3,12 @@ import { report } from '../../app/notify.ts';
 import { inverseTransformer, transformer } from '../../engine/geometry.ts';
 import { frameText, pointText } from '../../engine/place.ts';
 import { wordAt } from '../../engine/text/marks.ts';
-import type { Point, TextLayer } from '../../engine/types.ts';
+import type { Layer, Point, TextLayer } from '../../engine/types.ts';
 import { textsOf } from '../../i18n/index.ts';
 import { dropStep, edit, editLayer, select, useEditor } from '../../store/editor.ts';
 import { printerOffset } from '../../store/printers.ts';
-import { type CanvasTool, drawLabel, itemAt, type Paint, type SheetView } from '../../ui/canvas/index.ts';
-import { chooseTool, SELECT } from '../../app/tool.ts';
+import { type Box, type CanvasTool, createSelectTool, drawLabel, itemAt, localBox, type Paint, type SheetView, type ToolEvent } from '../../ui/canvas/index.ts';
+import { chooseTool, SELECT, useTool } from '../../app/tool.ts';
 import { dragStep, inLayer, layerOf } from './edit.ts';
 import { markedRange, setStudio, stopText, useStudio, useTextEdit } from './state.ts';
 import { isText, layoutOf, type LayerText, newFace, stopAt } from './text-layout.ts';
@@ -94,7 +94,67 @@ const nudge = (l: LayerText, by: Point, phase: 'move' | 'end', base: LayerText =
   dragStep(MOVED[grab], phase, inLayer(l.id, (x) => (isText(x) ? { ...x, ...moved } : x)));
 };
 
-let g: { kind: 'mark'; id: string } | { kind: 'move'; from: Point; base: LayerText; moved: boolean } | { kind: 'frame'; from: Point; to: Point } | null = null;
+let g: { kind: 'mark'; id: string } | { kind: 'move'; from: Point; base: LayerText; moved: boolean } | { kind: 'frame'; from: Point; to: Point } | { kind: 'layer'; id: string | null; mod: boolean } | null = null;
+
+/** Verschiebt ganze Ebenen, genau wie die Auswahl. Das Werkzeug wechselt erst nach dem Zug, mittendrin bräche er ab. */
+const mover = createSelectTool({
+  // Der offene Text behält beim Verschieben seinen eigenen Rahmen.
+  isQuiet: () => g?.kind !== 'layer' || g.id === editing()?.id,
+  grab: () => (g?.kind === 'layer' ? g.id : null),
+  onClick(id, point) {
+    const l = layerOf(id);
+    if (g?.kind === 'layer' && g.id && isText(l)) put(l, point);
+  },
+});
+/** `id`: diese Ebene, sonst, was unter dem Zeiger liegt. */
+function lift(id: string | null, e: ToolEvent, view: SheetView): boolean {
+  g = { kind: 'layer', id, mod: e.mod };
+  if (mover.down!(e, view) !== false) return true;
+  // Ein Finger auf freier Stelle schiebt das Blatt.
+  g = null;
+  chooseTool(SELECT);
+  return false;
+}
+/** ⌘ hat den Zug begonnen und schaltet darin nicht auch noch das Einrasten ab. */
+const plain = (e: ToolEvent): ToolEvent => (g?.kind === 'layer' && g.id && g.mod ? { ...e, mod: false } : e);
+/** Schreibt niemand mehr, ist die Auswahl dran. */
+function dropped(): void {
+  if (editing()) field.current?.focus({ preventScroll: true });
+  else if (useTool.getState().id === 'text') chooseTool(SELECT);
+}
+
+/** Klick in einen Text: Schreibmarke, oder das Zeichen oder die Zeile dort. */
+function put(l: LayerText & Layer, point: Point, anchor?: number): void {
+  if (useStudio.getState().grab !== 'write') {
+    useTextEdit.setState({ id: l.id, anchor: 0, head: 0, held: partAt(l, point) });
+    return;
+  }
+  const t = layoutOf(l);
+  const at = t ? stopAt(t.stops, inside(l, point, t.layout.w)) : 0;
+  caret(l.id, at, anchor);
+}
+
+/** Rahmen um den offenen Text in Ebenen-mm. */
+function editBox(l: LayerText & Layer): Box {
+  const t = layoutOf(l);
+  const h = l.frame?.height ?? Math.max(t?.layout.h ?? 0, l.size * 1.4);
+  // Ohne Rahmen reicht die Umrandung über Marke und Buchstaben, sonst schnitte sie die Großbuchstaben an.
+  const [minY, maxY] = l.frame || !t ? [0, h] : [Math.min(0, t.stops[0]!.top, ...t.layout.glyphs.map((q) => q.box.minY - 0.5)), Math.max(h, t.stops.at(-1)!.bottom)];
+  return { minX: 0, minY, maxX: l.width ?? (t?.layout.w || l.size * 4), maxY };
+}
+/** Greift der Zeiger den offenen Text als Ganzes? Am Rand des Rahmens, mit ⌘ überall darin. */
+function holds(l: LayerText & Layer, e: ToolEvent, view: SheetView): boolean {
+  const item = view.props!.items.find((i) => i.id === l.id);
+  if (!item || !localBox(item) || (!e.mod && (e.shift || e.double))) return false;
+  const b = editBox(l);
+  const [x, y] = inside(l, e.point, layoutOf(l)?.layout.w ?? 0);
+  const px = l.transform.scale * view.camera.scale;
+  const [within, beyond] = e.pointer === 'touch' ? [10, 22] : [6, 10];
+  const [dx, dy] = [Math.min(x - b.minX, b.maxX - x), Math.min(y - b.minY, b.maxY - y)];
+  if (dx < 0 || dy < 0) return Math.hypot(Math.min(0, dx), Math.min(0, dy)) * px <= beyond;
+  // In kleinen Texten bleibt die Mitte dem Schreiben.
+  return e.mod || dx * px <= Math.min(within, ((b.maxX - b.minX) * px) / 4) || dy * px <= Math.min(within, ((b.maxY - b.minY) * px) / 4);
+}
 
 /** Zeichen oder Zeile unter dem Punkt. */
 function partAt(l: Parameters<typeof layoutOf>[0], p: Point): number | null {
@@ -114,58 +174,52 @@ function textAt(p: Point, view: SheetView) {
   const reach = 4 / view.camera.scale;
   const items = view.props!.items;
   const own = now && itemAt(items.filter((i) => i.id === now.id), p, reach);
-  const hit = own ?? itemAt(items.filter((i) => isText(layerOf(i.id))), p, reach);
+  // Beim Schreiben zählt daneben, was wirklich dort liegt; sonst sucht das Werkzeug nur Text.
+  const hit = own ?? itemAt(now ? items : items.filter((i) => isText(layerOf(i.id))), p, reach);
   const l = layerOf(hit?.id);
   return isText(l) ? l : null;
 }
 
 export const textTool: CanvasTool = {
   id: 'text',
-  cursor(e) {
-    const { grab } = useStudio.getState();
-    if (!e) return 'text';
-    return grab !== 'write' && editing() && partAt(editing()!, e.point) !== null ? 'move' : 'text';
+  cursor(e, view) {
+    const l = editing();
+    if (g?.kind === 'layer') return g.id ? 'move' : 'default';
+    if (!e || !l || g) return 'text';
+    return holds(l, e, view) || (useStudio.getState().grab !== 'write' && partAt(l, e.point) !== null) ? 'move' : 'text';
   },
   down(e, view) {
+    const now = editing();
+    if (now && holds(now, e, view)) return lift(now.id, e, view);
+    const writes = useStudio.getState().grab === 'write';
     const hit = textAt(e.point, view);
     if (!hit) {
-      const was = editing();
-      if (was) {
+      if (now) {
         leaveText();
+        if (writes) return lift(null, e, view);
         select([]);
         return true;
       }
       g = { kind: 'frame', from: e.point, to: e.point };
       return true;
     }
-    const now = editing();
     if (hit.id !== now?.id) {
       leaveText();
+      if (writes || e.mod) return lift(hit.id, e, view);
       select([hit.id]);
     }
-    const t = layoutOf(hit);
-    if (useStudio.getState().grab !== 'write') {
-      const held = partAt(hit, e.point);
-      useTextEdit.setState({ id: hit.id, anchor: 0, head: 0, held });
-      if (held !== null) g = { kind: 'move', from: e.point, base: hit, moved: false };
-      return true;
-    }
-    if (!t) {
-      caret(hit.id, 0);
-      return true;
-    }
-    const at = stopAt(t.stops, inside(hit, e.point, t.layout.w));
-    if (e.double) {
-      const { from, to } = wordAt(hit.text, at);
+    put(hit, e.point, e.shift && now?.id === hit.id ? useTextEdit.getState().anchor : undefined);
+    if (!writes) {
+      if (useTextEdit.getState().held !== null) g = { kind: 'move', from: e.point, base: hit, moved: false };
+    } else if (e.double) {
+      const { from, to } = wordAt(hit.text, useTextEdit.getState().head);
       caret(hit.id, to, from);
-    } else {
-      caret(hit.id, at, e.shift && now?.id === hit.id ? useTextEdit.getState().anchor : at);
-      g = { kind: 'mark', id: hit.id };
-    }
+    } else g = { kind: 'mark', id: hit.id };
     return true;
   },
   move(e, view) {
-    if (g?.kind === 'frame') g.to = e.point;
+    if (g?.kind === 'layer') mover.move!(plain(e), view);
+    else if (g?.kind === 'frame') g.to = e.point;
     else if (g?.kind === 'mark') {
       const l = editing();
       const t = l && layoutOf(l);
@@ -178,6 +232,12 @@ export const textTool: CanvasTool = {
     }
   },
   up(e, view) {
+    if (g?.kind === 'layer') {
+      mover.up!(plain(e), view);
+      g = null;
+      dropped();
+      return;
+    }
     const was = g;
     g = null;
     if (was?.kind === 'frame') {
@@ -186,7 +246,14 @@ export const textTool: CanvasTool = {
     } else if (was?.kind === 'move' && was.moved) nudge(was.base, delta(was.base, was.from, e.point), 'end', was.base);
     field.current?.focus({ preventScroll: true });
   },
-  cancel() {
+  cancel(view) {
+    if (g?.kind === 'layer') {
+      mover.cancel!(view);
+      const left = g.id === null;
+      g = null;
+      if (left || editing()) dropped();
+      return;
+    }
     if (g?.kind === 'move' && g.moved) dragStep({ de: '', en: '' }, 'cancel', (d) => d);
     g = null;
   },
@@ -227,6 +294,7 @@ export const textTool: CanvasTool = {
     }
     const l = editing();
     if (l) drawEditing(p, l);
+    mover.draw!(p);
   },
 };
 const delta = (l: LayerText, from: Point, to: Point): Point => {
@@ -243,14 +311,12 @@ function drawEditing(p: Paint, l: Parameters<typeof layoutOf>[0]): void {
     ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as Point[]).forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...p.px(place(q))));
     ctx.closePath();
   };
-  const h = l.frame?.height ?? Math.max(t?.layout.h ?? 0, l.size * 1.4);
+  const b = editBox(l);
   const over = t !== null && l.frame !== undefined && (t.layout.overflow || t.layout.cut > 0);
   ctx.save();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = p.color(over ? 'fehler' : 'akzent');
-  // Ohne Rahmen reicht die Umrandung über Marke und Buchstaben, sonst schnitte sie die Großbuchstaben an.
-  const [top, bottom] = l.frame || !t ? [0, h] : [Math.min(0, t.stops[0]!.top, ...t.layout.glyphs.map((q) => q.box.minY - 0.5)), Math.max(h, t.stops.at(-1)!.bottom)];
-  shape(0, top, l.width ?? (t?.layout.w || l.size * 4), bottom);
+  shape(b.minX, b.minY, b.maxX, b.maxY);
   ctx.stroke();
   if (t) {
     ctx.fillStyle = p.color('akzent');
@@ -286,7 +352,7 @@ function drawEditing(p: Paint, l: Parameters<typeof layoutOf>[0]): void {
   }
   ctx.restore();
   if (over) {
-    const [x, y] = p.px(place([0, h]));
+    const [x, y] = p.px(place([0, b.maxY]));
     drawLabel(p, textsOf(editorTexts).overflow, [x, y + 8]);
   }
 }

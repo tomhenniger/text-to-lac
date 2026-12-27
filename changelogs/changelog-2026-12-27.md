@@ -68,6 +68,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## UI-Änderungen
 
+- **Pro-Modus: Ebenen sofort ziehen.** Ein geschriebener Text lässt sich am Rand seines Rahmens oder mit ⌘/Strg verschieben, ein anderer Text gleich beim Ziehen. Ein Klick daneben führt zur Auswahl. „Strich“ greift auch Text, Generatoren und Nachzeichnungen, und V, Escape oder „Zum Blatt“ führen vom Vergleichen zurück aufs Blatt.
 - Eigenschaften, Suche auf dem iPad, Prüfansicht, Plattenfoto und Telefonleiste passen ohne Scrollen und ohne abgeschnittene Wörter. Der Pro-Modus zeigt dieselben Kacheln wie der einfache.
 - Vor dem Ausgeben mit mehreren Stiften steht, dass das Anhalten zum Stiftwechsel ungeprüft ist. „Über“ und die Startseite nennen die Zählung der Seitenaufrufe.
 
@@ -76,6 +77,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- **Bereiche im Pro-Modus** lassen sich nicht mehr seitlich rollen, und bei schmaler Spalte wird nichts mehr abgeschnitten.
 - **Handschrift erfassen:** Beschreibung, Schriftbeispiel und Beispieltext folgen der gewählten Sprache der Texte, nicht mehr der Sprache der Oberfläche.
 - Ein präparierter Text aus der Zwischenablage kann den Tab nicht mehr einfrieren.
 - Punkt, Komma, Doppelpunkt und Semikolon saßen in Hershey Sans, Hershey Serif und der Beschriftung zu hoch.

@@ -110,7 +110,7 @@ function Head({ layer }: { layer: Layer }) {
     <div className="flex min-h-5 items-center gap-2">
       <Icon name={SIGNS.get(layer.type)!} size={16} />
       <h2 className="ui-truncate font-semibold">{layer.name}</h2>
-      <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] text-xs">{detail}</span>
+      <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] flex-none text-xs">{detail}</span>
     </div>
   );
 }
@@ -291,11 +291,10 @@ function TextProps({ layer }: { layer: Of<'text'> }) {
         <NumberField label={t.spacing} value={layer.size * layer.lineHeight} unit="mm" min={layer.size * 0.8} max={layer.size * 6} step={0.1} disabled={layer.onRuling && ruled} onChange={(v) => change(layer, { lineHeight: v / layer.size }, 'Zeilenabstand geändert', 'Changed line spacing', 'line')} />
       </div>
       <SliderField label={t.variation} value={lively} min={0} max={150} step={5} unit="%" onChange={(v) => { if (lively > 0) setLast(layer.variation); change(layer, { variation: lively === 0 && v > 0 ? varied({ ...layer, variation: last }, v) : varied(layer, v) }, 'Lebendigkeit geändert', 'Changed variation', 'variation'); }} />
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Segmented label={t.align} value={layer.align} onChange={(align) => change(layer, { align }, 'Text ausgerichtet', 'Aligned text')} options={[{ value: 'left', label: t.left, icon: 'alLinksT', iconOnly: true }, { value: 'center', label: t.center, icon: 'alMitteT', iconOnly: true }, { value: 'right', label: t.right, icon: 'alRechtsT', iconOnly: true }]} />
-        <span className="ml-auto" />
         <IconButton icon="wuerfel" label={t.reroll} onClick={() => change(layer, { seed: 1 + Math.floor(Math.random() * 9998) }, 'Neu gewürfelt', 'Rerolled')} />
-        <Button icon="cursor" onClick={() => runId('studio.edit')}>{t.write}</Button>
+        <Button className="flex-1" onClick={() => runId('studio.edit')}>{t.write}</Button>
       </div>
       {ruled && <Switch checked={layer.onRuling} onChange={(onRuling) => change(layer, { onRuling }, 'Auf Linien gesetzt', 'Snapped to ruling')}>{t.onRuling}</Switch>}
       <Switch checked={fit} disabled={layer.width === null || layer.arrange !== 'lines'} onChange={(on) => change(layer, { frame: { height: layer.frame?.height ?? Math.max(20, layer.size * layer.lineHeight * 3), maxSize: 40, align: 'top', ...layer.frame, fit: on } }, on ? 'Text eingepasst' : 'Feste Größe', on ? 'Fitted text' : 'Fixed size')}>{t.fit}</Switch>
@@ -339,7 +338,7 @@ function PensInText({ layer, f }: { layer: Of<'text'>; f: ReturnType<typeof useF
         options={[{ value: 'marks', label: t.marked }, { value: 'line', label: t.byLine }, { value: 'word', label: t.byWord }, { value: 'letter', label: t.byLetter }, { value: 'random', label: t.random }]}
       />
       {auto ? (
-        <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5">
           {auto.pens.map((pen, i) => (
             <div key={i} className="flex items-center gap-1">
               <div className="min-w-0 flex-1"><PenField pen={pen} onPick={(next) => set({ ...auto, pens: auto.pens.with(i, next) }, 'auto')} /></div>
@@ -378,10 +377,8 @@ function Stroke({ layer }: { layer: Layer }) {
       <Switch checked={second !== undefined} onChange={(on) => set({ second: on ? { kind: 'shadow', pen: { color: '#24272b', width: pen.width }, dx: 0.8, dy: 0.8, distance: 0.5 } : undefined }, on ? 'Zweiter Strich' : 'Ohne zweiten Strich', on ? 'Added second stroke' : 'Removed second stroke')}>{second?.kind === 'outline' ? t.outline : t.shadow}</Switch>
       {second && (
         <>
-          <div className="flex items-center gap-1.5">
-            <Segmented label={t.secondKind} value={second.kind} onChange={(kind) => paint({ kind })} options={[{ value: 'shadow', label: t.shadowShort }, { value: 'outline', label: t.outlineShort }]} />
-            <div className="min-w-0 flex-1"><PenField pen={second.pen} onPick={(p) => paint({ pen: p })} /></div>
-          </div>
+          <Segmented full label={t.secondKind} value={second.kind} onChange={(kind) => paint({ kind })} options={[{ value: 'shadow', label: t.shadowShort }, { value: 'outline', label: t.outlineShort }]} />
+          <PenField pen={second.pen} onPick={(p) => paint({ pen: p })} />
           {second.kind === 'shadow' ? (
             <div className="grid grid-cols-2 gap-1.5">
               <NumberField label={t.rightward} value={second.dx} unit="mm" min={-20} max={20} step={0.1} onChange={(dx) => paint({ dx }, 'dx')} />
@@ -447,7 +444,7 @@ function Palette({ layer }: { layer: Of<'image'> }) {
     <>
       <Select label={t.pens} value={String(n)} disabled={busy} onChange={(v) => void take(Number(v)).catch(report)} options={[1, 2, 3, 4, 5, 6].map((k) => ({ value: String(k), label: t.penCount(k) }))} />
       {layer.palette.length > 1 && (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {layer.palette.map((color, i) => (
             <label key={i} className="palette-ink">
               <InkChip color={color} />

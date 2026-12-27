@@ -27,7 +27,6 @@ export default function TraceStage() {
   const { traceView } = useStudio();
   if (!insets || (layer?.type !== 'trace' && layer?.type !== 'image')) return null;
   const view = layer.type === 'trace' ? traceView : 'compare';
-  const back = (): void => setStudio({ traceView: 'sheet' });
   return (
     <section
       className="trace-stage"
@@ -35,17 +34,12 @@ export default function TraceStage() {
       aria-label={t.compareTitle(layer.name)}
       tabIndex={-1}
       ref={(el) => el?.focus({ preventScroll: true })}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || e.defaultPrevented) return;
-        e.stopPropagation();
-        back();
-      }}
     >
       <header>
         {layer.type === 'trace' && <Segmented label={t.view} value={view} onChange={(v) => setStudio({ traceView: v })} options={[{ value: 'compare', label: t.compare }, { value: 'corners', label: t.corners }]} />}
         {view === 'corners' && layer.type === 'trace' && <CornerTools layer={layer} />}
         <span className="ml-auto">
-          <Button onClick={back}>{t.toSheet}</Button>
+          <Button variant="primary" onClick={() => setStudio({ traceView: 'sheet' })}>{t.toSheet}</Button>
         </span>
       </header>
       <div className="trace-room">{view === 'corners' && layer.type === 'trace' ? <CornerView layer={layer} /> : <CompareView layer={layer} />}</div>

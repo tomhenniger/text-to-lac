@@ -13,7 +13,11 @@ export const useTool = create<{ id: string; canvas: CanvasTool; before: string }
 
 export function chooseTool(id: string): void {
   const now = useTool.getState();
-  if (now.id === id) return;
+  if (now.id === id) {
+    // Auch wer das aktive Werkzeug noch einmal nimmt, will zurück aufs Blatt: Wer zuhört, erfährt davon.
+    useTool.setState({});
+    return;
+  }
   const canvas = loaded.get(id);
   useTool.setState({ id, before: now.id, ...(canvas && { canvas }) });
   if (canvas) return;

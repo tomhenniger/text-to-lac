@@ -112,8 +112,8 @@
 .ui-seg[data-size="md"] > button { height: 32px; padding: 0 14px; font-size: var(--text-base); line-height: var(--text-base--line-height); }
 .ui-seg[data-size="lg"] { padding: 3px; }
 .ui-seg[data-size="lg"] > button { height: 38px; padding: 0 14px; font-size: var(--text-base); line-height: var(--text-base--line-height); }
-.ui-seg[data-full] { display: flex; }
-.ui-seg[data-full] > button { flex: 1; }
+.ui-seg[data-full] { display: flex; justify-self: stretch; }
+.ui-seg[data-full] > button { flex: 1; padding: 0 2px; }
 .ui-mark { position: absolute; left: 0; top: 0; border-radius: 3px; background: var(--color-gedrueckt); pointer-events: none; }
 
 /* Schalter, Auswahlpunkt, Häkchen */
@@ -212,8 +212,9 @@
 @media (hover: hover) { .ui-tab:hover { color: var(--color-schrift); } }
 .ui-panel-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .ui-panel-foot { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 6px; border-top: 1px solid var(--color-linie); flex: none; }
-.ui-props { padding: 8px 12px 10px; display: grid; gap: 6px; }
-.ui-pair { display: grid; grid-template-columns: 1fr 1fr 26px; gap: 6px; align-items: start; }
+.ui-props { padding: 8px 12px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ui-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 26px; gap: 6px 4px; align-items: start; }
+.ui-props .ui-field[data-align="right"] { padding: 0 6px; gap: 4px; }
 
 /* Umordnen per Ziehen oder Tastatur */
 .ui-reorder { position: relative; }
@@ -332,9 +333,11 @@
   .ui-tools { padding: 4px 0; }
   .ui-tools > hr { margin: 3px 0; }
   .ui-seg { padding: 0 !important; }
+  /* Die 44 px ersetzen die Mindestbreite aus dem Inhalt, darum beginnt hier jeder Knopf mit der seinen. */
+  .ui-seg[data-full] > button { flex: 1 0 auto; }
   .ui-slider > .ui-track { height: 44px; margin: -8px 0; }
   .ui-row { gap: 6px; padding: 0; }
-  .ui-pair { grid-template-columns: 1fr 1fr 44px; }
+  .ui-pair { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; }
 }
 @media (max-width: 1000px) {
   .ui-column { height: auto; min-height: 100%; }

@@ -69,7 +69,7 @@ Im Pro-Modus bestellt der Rahmen die Zeichenfläche. Ein Ordner legt mit `useSta
 | Datei | Inhalt |
 |---|---|
 | `stage.tsx` | was auf dem Blatt liegt: Schreibmarke, Vorlage, Pipette, Vergleich; lädt Werkzeuge bei der ersten Bewegung vor |
-| `text-tool.ts`, `text-editor.tsx`, `text-layout.ts`, `text-pens.ts` | Schreiben auf dem Blatt; ein unsichtbares Textfeld nimmt Tasten und Diktat an |
+| `text-tool.ts`, `text-editor.tsx`, `text-layout.ts`, `text-pens.ts` | Schreiben auf dem Blatt; ein unsichtbares Textfeld nimmt Tasten und Diktat an. Am Rand des Rahmens, mit ⌘ und an anderem Text verschiebt das Ziehen |
 | `pen-tool.ts`, `bezier-tool.ts`, `node-tool.ts`, `stroke-tool.ts`, `nodes.ts` | Pfade von Hand |
 | `place-tool.ts`, `gallery.tsx`, `previews.ts` | Generatoren wählen und platzieren |
 | `trace-stage.tsx` | Foto und Zeichnung nebeneinander, Blattecken |
@@ -80,6 +80,9 @@ Im Pro-Modus bestellt der Rahmen die Zeichenfläche. Ein Ordner legt mit `useSta
   `import()`; Texte dafür in `layer-texts.ts`, Stile in `layers.css`, nicht in `texts.ts` und `panels.css`.
 - **Vorschauen** der Generatoren liegen nur in `previews.ts`, nie bei den Zeichnungen (`app/drawings.ts`).
 - **Umwandeln** und alles andere, was eine fertige Zeichnung braucht, wartet mit `drawnOut(ids)`.
+- **Ebenen ziehen** auch andere Werkzeuge nur über `createSelectTool`: `down`, `move`, `up`, `cancel` und `draw` durchreichen, mit `grab` gilt der Zug genau
+  einer Ebene. Muster: `text-tool.ts`, `stroke-tool.ts`. Erst in `up` das Werkzeug wechseln, mittendrin bricht die Geste ab.
+- **Bereiche** dürfen nie seitlich rollen: Spalten mit `minmax(0, 1fr)`, Zeilen umbrechen lassen. `panels.spec.ts` misst jeden Ebenentyp ab 256 px.
 - `data-tool` an der Zeichenfläche nennt das geladene Werkzeug; Browsertests warten darauf, bevor sie aufs Blatt klicken.
 
 `WizardFrame` (`src/app/wizard-frame.tsx`) trägt geführte Abläufe wie Erfassen und Plattenfoto: `start`, `middle` (Schritte), `end`,

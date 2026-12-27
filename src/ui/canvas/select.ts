@@ -41,10 +41,12 @@ export interface SelectHooks {
   isBlank?: (id: string, point: Point) => boolean;
   /** Rahmen und Griffe erst zeigen, wenn etwas gezogen wird. */
   isQuiet?: () => boolean;
+  /** Der Druck gilt dieser Ebene, wo er auch trifft und welche Taste gehalten ist: keine Griffe, kein Umschalten der Auswahl. */
+  grab?: () => string | null;
 }
 
 /** Auswählen, Verschieben, Skalieren, Drehen, Aufziehen. */
-export function createSelectTool({ onClick, onBlank, isBlank, isQuiet }: SelectHooks = {}): CanvasTool {
+export function createSelectTool({ onClick, onBlank, isBlank, isQuiet, grab }: SelectHooks = {}): CanvasTool {
   let g: Gesture | null = null;
   /** Auswahl vor der Geste: Kommt ein zweiter Finger dazu, war es keine. */
   let before: readonly string[] = [];
@@ -55,7 +57,7 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet }: SelectH
     return itemAt(isBlank ? items.filter((i) => !isBlank(i.id, point)) : items, point, reach) ?? undefined;
   };
   const frameOf = (view: SheetView, live = false): Frame | null => {
-    if (isQuiet?.() && !(g?.kind === 'move' && g.moved)) return null;
+    if (isQuiet?.() && (grab?.() || !(g?.kind === 'move' && g.moved))) return null;
     const items = selectedItems(view);
     const now = performance.now();
     if (items.length === 1) {
@@ -204,7 +206,8 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet }: SelectH
       const p = view.props!;
       if (p.readOnly) return false;
       before = p.selection;
-      const h = handleAt(view, e);
+      const own = grab?.();
+      const h = own ? null : handleAt(view, e);
       const frame = frameOf(view);
       if (h && frame) {
         const start = starts(view);
@@ -219,10 +222,10 @@ export function createSelectTool({ onClick, onBlank, isBlank, isQuiet }: SelectH
         }
         return true;
       }
-      const hit = pick(view, e.point, (e.pointer === 'touch' ? 12 : 4) / view.camera.scale);
+      const hit = own ? p.items.find((i) => i.id === own) : pick(view, e.point, (e.pointer === 'touch' ? 12 : 4) / view.camera.scale);
       if (hit) {
         const was = p.selection;
-        if (e.shift || e.mod) {
+        if (!own && (e.shift || e.mod)) {
           p.onSelect?.(was.includes(hit.id) ? was.filter((id) => id !== hit.id) : [...was, hit.id]);
           return true;
         }

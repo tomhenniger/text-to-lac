@@ -78,8 +78,8 @@ function PaperProps() {
       </Group>
       <Group title={t.onMat}>
         <div className="flex gap-3">
-          <div className="w-36 flex-none"><NineGrid value={null} ratio={1.1} onChange={(cell) => setPaper((p) => placePaper(p, PLACE_CELLS[cell]))} /></div>
-          <div className="grid flex-1 content-start gap-1.5">
+          <div className="w-[44%] max-w-36 flex-none"><NineGrid value={null} ratio={1.1} onChange={(cell) => setPaper((p) => placePaper(p, PLACE_CELLS[cell]))} /></div>
+          <div className="grid flex-1 grid-cols-1 content-start gap-1.5">
             <NumberField label={t.fromLeft} value={paper.matX} unit="mm" step={0.5} onChange={(matX) => setPaper({ matX }, 'mat-x')} />
             <NumberField label={t.fromTop} value={paper.matY} unit="mm" step={0.5} onChange={(matY) => setPaper({ matY }, 'mat-y')} />
             <Select label={t.rotation} value={String(quarter)} onChange={(v) => setPaper((p) => placePaper({ ...p, rotation: Number(v) * 90 }, { h: 'center', v: 'center' }))} options={ROTATIONS.map((r) => ({ value: String(r / 90), label: t.degrees(r) }))} />

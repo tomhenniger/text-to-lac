@@ -1,8 +1,9 @@
 import { hitStroke, itemStroke, joinStrokes, smoothStroke, strokesIn } from '../../engine/edit.ts';
 import { inverseTransformer, transformer } from '../../engine/geometry.ts';
-import type { PathItem, Point } from '../../engine/types.ts';
+import type { Layer, PathItem, Point } from '../../engine/types.ts';
+import { layerBox } from '../../app/scene.ts';
 import { select } from '../../store/editor.ts';
-import { type CanvasTool, type Paint, sheetBox, type SheetView } from '../../ui/canvas/index.ts';
+import { type CanvasTool, createSelectTool, inside, itemAt, type Paint, sheetBox, type SheetView, type ToolEvent } from '../../ui/canvas/index.ts';
 import { dragStep, inLayer, isPath, type LayerPath, layerOf, onlySelected, shiftItem } from './edit.ts';
 import { useStrokes, useStudio } from './state.ts';
 
@@ -44,7 +45,7 @@ export const joinPicked = (): void =>
     return { paths: [...rest, ...joined], picked: joined.map((_, i) => rest.length + i) };
   });
 
-type Gesture = { kind: 'move'; from: Point; items: PathItem[]; moved: boolean; id: string; picked: readonly number[] } | { kind: 'box'; from: Point; to: Point; keep: readonly number[]; id: string };
+type Gesture = { kind: 'move'; from: Point; items: PathItem[]; moved: boolean; id: string; picked: readonly number[] } | { kind: 'box'; from: Point; to: Point; keep: readonly number[]; id: string } | { kind: 'layer' };
 let g: Gesture | null = null;
 
 const shift = (l: { transform: LayerPath['transform'] }, [dx, dy]: Point): Point => {
@@ -53,12 +54,23 @@ const shift = (l: { transform: LayerPath['transform'] }, [dx, dy]: Point): Point
 };
 const moved = (items: readonly PathItem[], picked: readonly number[], [dx, dy]: Point): PathItem[] => items.map((p, i) => (picked.includes(i) ? shiftItem(p, dx, dy) : p));
 
+/** Ebenen ohne einzelne Striche greift „Strich“ wie „Ebene“, samt Griffen und Pfeiltasten. */
+const whole = createSelectTool({ isBlank: (id) => isPath(layerOf(id)), isQuiet: () => isPath(onlySelected()) });
+const wholeCursor = (e: ToolEvent | null, view: SheetView): string => (typeof whole.cursor === 'function' ? whole.cursor(e, view) : 'default');
+/** Neben den Strichen der gewählten Pfad-Ebene beginnt ein Aufziehen, außer dort liegt eine andere Ebene. */
+const boxes = (l: Layer | undefined, e: ToolEvent, view: SheetView): l is LayerPath => {
+  if (!isPath(l) || l.locked || e.pointer === 'touch') return false;
+  const b = layerBox(l);
+  return (b !== null && inside(b, e.point)) || !itemAt(view.props!.items.filter((i) => !isPath(layerOf(i.id))), e.point, reachOf(view, false));
+};
+
 /** Das Auswahlwerkzeug im Modus „Strich“. */
 export const strokeTool: CanvasTool = {
   id: 'stroke',
   cursor(e, view) {
     const l = onlySelected();
-    return e && isPath(l) && strokeAt(l, e.point, reachOf(view, false)) !== null ? 'move' : 'default';
+    if (g?.kind === 'layer' || !e || !isPath(l)) return wholeCursor(e, view);
+    return strokeAt(l, e.point, reachOf(view, false)) !== null ? 'move' : boxes(l, e, view) ? 'default' : wholeCursor(e, view);
   },
   down(e, view) {
     const reach = reachOf(view, e.pointer === 'touch');
@@ -67,14 +79,21 @@ export const strokeTool: CanvasTool = {
     const candidates = [now, ...[...view.props!.items].reverse().map((i) => layerOf(i.id))].filter((l) => isPath(l) && !l.locked) as LayerPath[];
     const l = candidates.find((c) => strokeAt(c, e.point, reach) !== null);
     if (!l) {
-      if (isPath(now) && !now.locked && e.pointer !== 'touch') {
+      if (boxes(now, e, view)) {
         g = { kind: 'box', from: e.point, to: e.point, keep: e.shift ? pickedOf(now) : [], id: now.id };
         return true;
       }
-      const other = view.props!.items.findLast((i) => !i.locked && ((b) => b && e.point[0] >= b.minX && e.point[0] <= b.maxX && e.point[1] >= b.minY && e.point[1] <= b.maxY)(sheetBox(i)));
-      select(other ? [other.id] : []);
       pickStrokes(null, []);
-      return true;
+      // Neben die Striche einer anderen Pfad-Ebene geklickt: Erst einmal ist sie ausgewählt.
+      const frame = itemAt(view.props!.items, e.point, reach);
+      if (frame && isPath(layerOf(frame.id))) {
+        select([frame.id]);
+        return true;
+      }
+      g = { kind: 'layer' };
+      if (whole.down!(e, view) !== false) return true;
+      g = null;
+      return false;
     }
     if (l.id !== now?.id) select([l.id]);
     const hit = strokeAt(l, e.point, reach)!;
@@ -85,7 +104,8 @@ export const strokeTool: CanvasTool = {
     return true;
   },
   move(e, view) {
-    if (g?.kind === 'box') {
+    if (g?.kind === 'layer') whole.move!(e, view);
+    else if (g?.kind === 'box') {
       g.to = e.point;
       const l = layerOf(g.id);
       if (!isPath(l)) return;
@@ -103,20 +123,23 @@ export const strokeTool: CanvasTool = {
       dragStep({ de: 'Striche verschoben', en: 'Moved strokes' }, 'move', inLayer(id, (l) => ({ ...l, paths: moved(items, picked, shift(l, by)) }) as LayerPath));
     }
   },
-  up(e) {
-    if (g?.kind === 'move' && g.moved) {
+  up(e, view) {
+    if (g?.kind === 'layer') whole.up!(e, view);
+    else if (g?.kind === 'move' && g.moved) {
       const { items, picked, id, from } = g;
       dragStep({ de: 'Striche verschoben', en: 'Moved strokes' }, 'end', inLayer(id, (l) => ({ ...l, paths: moved(items, picked, shift(l, [e.point[0] - from[0], e.point[1] - from[1]])) }) as LayerPath));
     } else if (g?.kind === 'box' && Math.hypot(g.to[0] - g.from[0], g.to[1] - g.from[1]) < 0.5 && !g.keep.length) pickStrokes(null, []);
     g = null;
   },
-  cancel() {
-    if (g?.kind === 'move' && g.moved) dragStep({ de: '', en: '' }, 'cancel', (d) => d);
+  cancel(view) {
+    if (g?.kind === 'layer') whole.cancel!(view);
+    else if (g?.kind === 'move' && g.moved) dragStep({ de: '', en: '' }, 'cancel', (d) => d);
     g = null;
   },
-  key(e) {
+  tap: (e, view) => whole.tap!(e, view),
+  key(e, view) {
     const l = onlySelected();
-    if (!isPath(l)) return false;
+    if (!isPath(l)) return whole.key!(e, view);
     const picked = pickedOf(l);
     if (e.key === 'Escape') {
       if (picked.length) pickStrokes(null, []);
@@ -141,6 +164,7 @@ export const strokeTool: CanvasTool = {
   draw(p) {
     const l = onlySelected();
     if (isPath(l)) drawStrokes(p, l, pickedOf(l));
+    whole.draw!(p);
     if (g?.kind === 'box') {
       const [[ax, ay], [bx, by]] = [p.px(g.from), p.px(g.to)];
       p.ctx.strokeStyle = p.ctx.fillStyle = p.color('akzent');

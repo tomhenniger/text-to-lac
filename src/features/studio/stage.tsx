@@ -26,6 +26,10 @@ const finishDraft = (): void => void (useDraft.getState().count && import('./bez
 /** Die Werkzeuge laden mit der ersten Bewegung, damit der erste Klick schon dem neuen gehört. */
 const warmUp = (): void => void Promise.allSettled([import('./text-tool.ts'), import('./pen-tool.ts'), import('./bezier-tool.ts'), import('./node-tool.ts'), import('./tool-options.tsx'), import('./stroke-tool.ts'), import('./pipette.ts'), import('./layer-props.tsx'), import('./pen-choice.tsx')]);
 
+const toSheet = (): void => setStudio({ traceView: 'sheet' });
+/** Gilt, solange das Foto das Blatt verdeckt: Escape führt zurück, die Ebene bleibt ausgewählt. */
+const coveredTool: CanvasTool = { id: 'compare', key: (e) => e.key === 'Escape' && (toSheet(), true) };
+
 /** Steht unten in der Werkzeugleiste und bestellt nebenbei, was der Pro-Modus über der Tinte braucht. */
 export default function StudioFoot() {
   const toolId = useTool((s) => s.id);
@@ -36,18 +40,19 @@ export default function StudioFoot() {
   const photo = only?.type === 'trace' || only?.type === 'image';
   const penUp = usePenUp(useSettings((s) => s.penUpMoves));
 
+  const covered = photo && traceView !== 'sheet';
   const over = useMemo(
     () =>
-      editing || (photo && traceView !== 'sheet') ? (
+      editing || covered ? (
         <DensityProvider value="pro">
           <Suspense fallback={null}>{editing ? <TextEditor /> : <TraceStage />}</Suspense>
         </DensityProvider>
       ) : undefined,
-    [editing, photo, traceView],
+    [editing, covered],
   );
   const special = pipette ? 'pipette' : pick === 'stroke' && toolId === SELECT ? 'stroke' : null;
   const [tools, setTools] = useState<{ pipette?: CanvasTool; stroke?: CanvasTool }>({});
-  const tool = special ? tools[special] : undefined;
+  const tool = covered && !editing ? coveredTool : special ? tools[special] : undefined;
   useEffect(() => {
     if (special === 'pipette') void import('./pipette.ts').then((m) => setTools((t) => ({ ...t, pipette: m.pipetteTool })), report);
     if (special === 'stroke') void import('./stroke-tool.ts').then((m) => setTools((t) => ({ ...t, stroke: m.strokeTool })), report);
@@ -75,8 +80,9 @@ export default function StudioFoot() {
     if (toolId !== SELECT && toolId !== 'text') setStudio({ target: null, pipette: false });
   }, [toolId]);
   useEffect(() => {
-    if (!photo) setStudio({ traceView: 'sheet' });
+    if (!photo) toSheet();
   }, [photo]);
+  useEffect(() => useTool.subscribe(toSheet), []);
   useEffect(() => {
     const stop = new AbortController();
     const go = (): void => {

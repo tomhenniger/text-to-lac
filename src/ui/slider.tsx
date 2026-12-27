@@ -159,7 +159,8 @@ export function SliderField(p: SliderBase) {
           {show(p.value)}
         </span>
       )}
-      <span className="ui-bubble" style={{ transform: `translateX(-50%)`, left: `${share * 100}%` }} aria-hidden="true">
+      {/* Bleibt zwischen den Enden des Reglers: Überstehend machte sie den Bereich breiter, auch unsichtbar. */}
+      <span className="ui-bubble" style={{ transform: `translateX(${share * -100}%)`, left: `${share * 100}%` }} aria-hidden="true">
         {dragging || share > 0 ? show(p.value) : ''}
       </span>
     </div>
