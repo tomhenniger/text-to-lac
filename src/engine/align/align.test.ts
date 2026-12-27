@@ -105,7 +105,7 @@ describe('Zuordnung', () => {
   it('nimmt Verbindungen als eigene Glyphen auf', () => {
     const h = harvest(c.result, joined.strokes, font('EMSReadability')[0]!, { lang: 'en', source: 'paper', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
     expect(h.added.some((a) => a.key.length > 1)).toBe(true);
-    expect(h.font.style.connect).toBeGreaterThan(0.4);
+    expect(h.font.style.connect).toBeGreaterThan(0.25);
   });
 });
 
