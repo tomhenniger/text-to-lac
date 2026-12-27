@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import vm from 'node:vm';
 import type { Rgba } from '../../src/engine/imaging/raster.ts';
 
-const root = resolve(import.meta.dirname, '../../legacy');
+const root = resolve(import.meta.dirname, '../fixtures/v1');
 type Strokes = [number, number][][];
 
 export interface LegacyFont {
@@ -110,13 +110,13 @@ export function loadLegacy(...files: string[]): LegacyWindow {
       },
     },
   });
-  for (const f of files) vm.runInContext(readFileSync(resolve(root, 'app', f), 'utf8'), context, { filename: f });
+  for (const f of files) vm.runInContext(readFileSync(resolve(root, f), 'utf8'), context, { filename: f });
   return window as unknown as LegacyWindow;
 }
 
 /** „Strichzeichnung (Mittellinie)“ aus v1 `bild.html` mit den Vorgaben der Oberfläche; Ergebnis in mm. */
 export function legacyLineart(img: Rgba, W: number, H: number): Strokes {
-  const html = readFileSync(resolve(root, 'app/bild.html'), 'utf8');
+  const html = readFileSync(resolve(root, 'bild.html'), 'utf8');
   const from = html.indexOf('function lum(xMM');
   const to = html.indexOf('/* ============================== Berechnung');
   const values: Record<string, { value: string; checked?: boolean }> = { inpContrast: { value: '1' }, inpBright: { value: '0' }, inpInvert: { value: '', checked: false }, inpLRes: { value: '3' }, inpLAuto: { value: '', checked: true }, inpLMin: { value: '1' } };

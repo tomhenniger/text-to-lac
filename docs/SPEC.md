@@ -160,7 +160,7 @@ drucken, ausfüllen, fotografieren, Bilder hineinziehen.
 - Hilfslinien in hellem Blau, das beim Einlesen herausgefiltert wird, vier Eckmarken, Seitenkennung mit
   Prüfsumme und Vorlagen-Version.
 - Einlesen: ungleichmäßiges Licht ausgleichen, Marken genauer als ein Pixel, alle vier Drehungen,
-  Perspektive, dünne Tinte bleibt erhalten (Lehre aus v1, siehe `app/scan.js`, `loadGray`).
+  Perspektive, dünne Tinte bleibt erhalten (Lehre aus v1, siehe `tests/fixtures/v1/scan.js`, `loadGray`).
 - Verständliche Fehler je Seite („Ecke unten rechts fehlt“, „zu unscharf“, „HEIC kann dieser Browser nicht“).
 - Ausgefüllte v1-Vorlagen (`vorlage_layout.json`) lassen sich weiter einlesen.
 
@@ -386,7 +386,7 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 
 - Scan-Prüfstand: synthetische Seiten aus bekannten Strichen (Stiftbreite, Rauschen, Perspektive,
   Lichtverlauf, blaue und schwarze Tinte). v2 liegt bei mittlerem Abstand zur Wahrheit und bei der
-  Strichzahl besser als `app/scan.js` auf denselben Seiten; die Zahlen stehen in `docs/PRUEFSTAND.md`.
+  Strichzahl besser als v1 (`tests/fixtures/v1/scan.js`) auf denselben Seiten; die Zahlen stehen in `docs/PRUEFSTAND.md`.
 - Textprobe-Prüfstand (`docs/PRUEFSTAND-TEXTPROBE.md`): Von den automatisch übernommenen Buchstaben sind mindestens
   98 % richtig zugeordnet, bei Druckschrift und bei verbundener Schrift; dazu der Anteil, der übernommen wird.
 - `.lac` aus v2 enthält dieselben Dateien und Felder wie die aus v1.

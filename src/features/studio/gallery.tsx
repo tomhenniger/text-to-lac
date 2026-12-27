@@ -1,18 +1,15 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { report } from '../../app/notify.ts';
-import { Thumb } from '../../app/thumb.tsx';
 import { chooseTool, SELECT } from '../../app/tool.ts';
 import { GENERATORS, type Generator } from '../../engine/generators/index.ts';
-import type { Pen } from '../../engine/types.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { addSpotifyCode } from '../../store/imports.ts';
 import { Button } from '../../ui/button.tsx';
 import { Field } from '../../ui/field.tsx';
-import { Icon, type IconName } from '../../ui/icon.tsx';
+import { Icon } from '../../ui/icon.tsx';
 import { moveFocus } from '../../ui/context.tsx';
 import { errorLabel } from '../../app/notify.ts';
-import { generatorContent, insertGenerator, placeGenerator } from './place-tool.ts';
-import { usePreview } from './previews.ts';
+import { insertGenerator, placeGenerator } from './place-tool.ts';
 import { setStudio, useStudio } from './state.ts';
 import { shapeTexts } from './layer-texts.ts';
 
@@ -22,9 +19,8 @@ export const GROUPS = [
   ['swing', ['spiro', 'harmonograph', 'mandala', 'plant', 'shapes']],
   ['useful', ['letter', 'paper', 'qr', 'spotify', 'fxplot', 'pentest']],
 ] as const;
-/** Farbe der Vorschau, nur zum Unterscheiden; gezeichnet wird mit dem gewählten Stift. */
-const INK: Record<string, string> = { flow: '#1a6d7f', truchet: '#23408f', voronoi: '#2c6a4a', spacefill: '#1a6d7f', spiro: '#23408f', harmonograph: '#23408f', mandala: '#a63a26', plant: '#2c6a4a', shapes: '#93600f' };
-const SIGNS: Partial<Record<string, IconName>> = { model: 'drehen3d', tsp: 'bild', wave: 'wellen', spotify: 'qr' };
+/** Dieselben Bilder wie im einfachen Modus. Sie sind groß und kommen erst, wenn die Übersicht aufgeht. */
+const TileArt = lazy(() => import('../../app/tile-art.tsx').then((m) => ({ default: m.TileArt })));
 
 /** Alle Generatoren nach Gruppen, jeder mit einer echten kleinen Zeichnung. */
 export function Gallery({ close }: { close: () => void }) {
@@ -60,12 +56,9 @@ export function Gallery({ close }: { close: () => void }) {
 
 function Tile({ generator: g, active, onClick }: { generator: Generator; active: boolean; onClick: () => void }) {
   const label = useLabel();
-  const pen: Pen = useMemo(() => ({ color: INK[g.id] ?? '#24272b', width: 0.3 }), [g.id]);
-  const content = useMemo(() => (g.needs ? null : generatorContent(g.id, g.presets[0]?.id ?? '')), [g]);
-  const items = usePreview(content, pen);
   return (
     <button type="button" className="tile" aria-current={active || undefined} title={label(g.hint)} onClick={onClick}>
-      <span>{g.needs ? <Icon name={SIGNS[g.id] ?? 'datei'} size={28} /> : items && <Thumb items={items} width={76} height={58} />}</span>
+      <span>{g.id === 'spotify' ? <Icon name="wellen" size={28} /> : <Suspense><TileArt id={g.id === 'tsp' ? 'punkte' : g.id} /></Suspense>}</span>
       {label(g.label)}
     </button>
   );

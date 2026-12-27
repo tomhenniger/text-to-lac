@@ -1,4 +1,4 @@
-/** Daten, wie v1 sie im localStorage und in Dateien ablegte (Aufbau aus legacy/app/handschrift.html und studio.html). */
+/** Daten, wie v1 sie im localStorage und in Dateien ablegte (Aufbau aus v1, handschrift.html und studio.html). */
 export const v1Font = {
   name: 'Meine Schrift', upem: 1000, ascent: 750, descent: -250, capheight: 700, xheight: 480,
   glyphsVar: {

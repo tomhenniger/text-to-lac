@@ -1,9 +1,9 @@
-// Ein-Linien-Pfade aus app/fonts.js, in Millimetern (Ursprung oben links, y nach unten).
+// Ein-Linien-Pfade aus v1 (tests/fixtures/v1/fonts.js), in Millimetern (Ursprung oben links, y nach unten).
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { EN } from './sprache.mjs';
 const ctx = { window: {} };
-vm.runInNewContext(fs.readFileSync(new URL('../../../app/fonts.js', import.meta.url), 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync(new URL('../../../tests/fixtures/v1/fonts.js', import.meta.url), 'utf8'), ctx);
 export const FONTS = ctx.window.SL_FONTS;
 
 export const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

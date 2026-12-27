@@ -170,7 +170,7 @@ function ShadeThumb({ layer, values, shading }: { layer: Gen; values: ParamValue
     () => (layer.assetId ? { type: 'generator' as const, generator: 'model', assetId: layer.assetId, params: { layout: 'single', size: 40, yaw: yaw!, pitch: pitch!, roll: roll!, zUp: zUp!, shading, density: 0.8, shadow: false, outlineWeight: 1 } } : null),
     [layer.assetId, yaw, pitch, roll, zUp, shading],
   );
-  const items = usePreview(content, THUMB_PEN, true);
+  const items = usePreview(content, THUMB_PEN);
   return <span className="shade-thumb">{items && <Thumb items={items} width={58} height={38} />}</span>;
 }
 const THUMB_PEN = { color: '#24272b', width: 0.3 };

@@ -144,3 +144,15 @@ test('Ohne Konsolenfehler: der Brief in beiden Modi', async ({ page }, info) => 
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath('brief-pro.png') });
 });
+
+test('Pro: Die Übersicht der Generatoren zeigt dieselben Bilder wie der einfache Modus', async ({ page }, info) => {
+  const loaded: string[] = [];
+  page.on('request', (r) => loaded.push(r.url()));
+  await open(page, { mode: 'pro' });
+  await page.keyboard.press('u');
+  expect(loaded.filter((u) => u.includes('tile-art'))).toEqual([]);
+  await page.getByRole('button', { name: 'Höhenlinien' }).click();
+  await expect(page.locator('.gallery .tile > span > svg')).toHaveCount(21);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: info.outputPath('uebersicht.png') });
+});
