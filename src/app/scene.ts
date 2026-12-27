@@ -32,5 +32,10 @@ export function useScene(): SceneItem[] {
   const drawn = useDrawings((s) => s.byLayer);
   return useMemo(() => layers.filter((l) => l.visible).map((l) => sceneItem(l, drawn.get(l.id))), [layers, drawn]);
 }
+/** Rahmen des Gezeichneten auf dem Blatt, auch bei Text in einem größeren Rahmen; null, solange nichts da ist. */
+export function inkBox(layer: Layer, drawn: Drawn | undefined): Box | null {
+  const groups = drawn?.drawing?.groups;
+  return groups?.length ? sheetBox({ id: layer.id, groups, transform: layer.transform, color: layer.pen.color, width: layer.pen.width }) : null;
+}
 /** Rahmen einer Ebene auf dem Blatt in mm; null, solange nichts gezeichnet ist. */
 export const layerBox = (layer: Layer): Box | null => sheetBox(sceneItem(layer, useDrawings.getState().byLayer.get(layer.id)));

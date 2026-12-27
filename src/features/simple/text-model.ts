@@ -38,7 +38,7 @@ export function useFace(id: string | undefined): FontFace | null {
     void needFace(id).then((next) => live && setFace({ id, face: next }), () => undefined);
     return () => void (live = false);
   }, [id, version]);
-  return face?.id === id ? face!.face : ((id && faces.get(id)) || null);
+  return face && face.id === id ? face.face : ((id && faces.get(id)) || null);
 }
 
 export function useLayout(layer: Text | undefined, face: FontFace | null): TextLayout | null {

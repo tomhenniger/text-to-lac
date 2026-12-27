@@ -60,7 +60,9 @@
   .ui-side > footer { padding: 12px 20px 16px; }
   .ui-below { left: 0; right: 0; bottom: 0; padding: 8px 12px; background: var(--color-flaeche); border-top: 1px solid var(--color-linie); }
   .ui-below .ui-zoomer { display: none; }
-  .ui-below > .ui-field { flex: 1; }
+  .ui-below > .ui-field { flex: 1 1 auto; min-width: 0; padding: 0 9px; gap: 6px; }
+  .ui-below > .ui-field:first-child { flex-shrink: 6; }
+  .ui-below > .ui-field > svg:first-child:not(:last-child) { display: none; }
 }
 
 /* --- Pro ---------------------------------------------------------------------------------------------------------- */

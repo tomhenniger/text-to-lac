@@ -55,7 +55,7 @@ test('Damit weitermachen: Text und Schrift kommen in der App an, auch im Pro-Mod
   await page.goto(`${APP}/app/?ansicht=text#text=Zweites`);
   await expect(page.locator('.ui-screen[data-mode="pro"][data-state="in"]')).toBeVisible();
   await expect(page.getByText('Zweites', { exact: true }).first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
 });
 
 test('Sprache und Thema: sofort umgestellt, Titel und Beschreibung auch, und die App übernimmt es', async ({ page }) => {

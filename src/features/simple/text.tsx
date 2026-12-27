@@ -24,7 +24,7 @@ import { useLabel, useTexts } from '../../i18n/index.ts';
 import { select, useEditor } from '../../store/editor.ts';
 import { printerOffset } from '../../store/printers.ts';
 import { Button, IconButton } from '../../ui/button.tsx';
-import { Anchored, type Box, createSelectTool, type Overlay, useZoom } from '../../ui/canvas/index.ts';
+import { type Box, createSelectTool, type Overlay, useZoom } from '../../ui/canvas/index.ts';
 import { TextArea } from '../../ui/field.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { InkChip } from '../../ui/ink.tsx';
@@ -33,10 +33,11 @@ import { Select } from '../../ui/menu.tsx';
 import { Zoomer } from '../../ui/parts.tsx';
 import { Slider } from '../../ui/slider.tsx';
 import { Empty, Notice } from '../../ui/status.tsx';
+import { Caret } from './caret.tsx';
 import { FontList } from './fonts.tsx';
 import { markWord, PensPage } from './pens.tsx';
 import { FloatingBar, PlacePage, setFont, setSize } from './place.tsx';
-import { caretAt, changeLayer, changePaper, indexAt, isText, liveliness, needFace, onLines, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
+import { changeLayer, changePaper, indexAt, isText, liveliness, needFace, onLines, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
 import { texts } from './texts.ts';
 
 type Page = 'stifte' | 'platz' | '';
@@ -207,7 +208,7 @@ function Words({ layer, field, rows, onCaret }: { layer: Text; field: RefObject<
       <label className="text-head" htmlFor={id}>
         {t.yourText}
       </label>
-      <TextArea
+      <TextArea data-doc
         ref={field}
         id={id}
         rows={rows}
@@ -276,19 +277,6 @@ function Foot({ page }: { page: Page }) {
         {t.export}
       </Button>
     </>
-  );
-}
-
-/** Schreibmarke auf dem Papier, dort, wo der nächste Buchstabe hinkommt. */
-function Caret({ layer, layout, index }: { layer: Text; layout: TextLayout; index: number }) {
-  useZoom(sheet);
-  const [x, y] = caretAt(layer, layout, index);
-  const at = transformer(layer.transform)([x, y]);
-  const height = layout.size * layer.transform.scale * sheet.camera.scale;
-  return (
-    <Anchored at={at}>
-      <i key={index} className="text-caret" style={{ height: height * 1.5, top: -height * 1.2, transform: `rotate(${layer.transform.rotation}deg)`, background: layer.pen.color }} />
-    </Anchored>
   );
 }
 

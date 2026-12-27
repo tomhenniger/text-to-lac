@@ -46,8 +46,12 @@ export function setMode(mode: Mode): void {
   const stays = view !== '' && VIEWS.some((v) => v.id === view && (v.mode ?? mode) === mode);
   setSettings({ mode });
   if (stays) return;
-  go(mode === 'simple' && useEditor.getState().doc.layers.length ? 'text' : '', {}, true);
+  go(mode === 'simple' && useEditor.getState().doc.layers.length ? sheetView() : '', {}, true);
 }
 
+/** Ebenen eines Anlasses heißen `anlass:<anlass>:<feld>`. So findet das Blatt nach dem Pro-Modus oder aus einer Datei zu seinen Feldern zurück. */
+export const OCCASION = 'anlass';
+const sheetView = (): string => (useEditor.getState().doc.layers.some((l) => l.id.startsWith(`${OCCASION}:`)) ? OCCASION : 'text');
+
 /** Zum Blatt mit dem offenen Dokument, in beiden Modi. */
-export const showSheet = (): void => go(settings.getState().mode === 'pro' ? '' : 'text');
+export const showSheet = (): void => go(settings.getState().mode === 'pro' ? '' : sheetView());

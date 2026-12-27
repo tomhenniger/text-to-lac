@@ -117,17 +117,21 @@ export function commandForKey(e: KeyboardEvent, c: Context = context(), commands
   if (e.isComposing || e.defaultPrevented || busy(target)) return null;
   // Nach einem Menü liegt der Fokus auf der Menüleiste: Kürzel mit ⌘ gelten dort weiter.
   const field = typing(target);
+  // Was in diesen Feldern steht, steht im Dokument: Widerrufen gilt dem Blatt.
+  const written = target?.matches('[data-doc]') ?? false;
   const bar = target?.closest('[role="menubar"]') != null;
   const control = target?.closest('button, a, [role="row"]') != null;
   return (
     commands.find((x) => {
       if (x.native || !(x.enabled?.(c) ?? true)) return false;
-      return [x.shortcut, ...(x.also ?? [])].some((k) => k !== undefined && matches(k, e) && !(field && (!k.includes('Mod') || FIELD_KEYS.has(k))) && !(bar && !k.includes('Mod')) && !(control && (k === 'Enter' || k === 'Space')));
+      return [x.shortcut, ...(x.also ?? [])].some((k) => k !== undefined && matches(k, e) && !(field && (!k.includes('Mod') || (FIELD_KEYS.has(k) && !(written && UNDO_KEYS.has(k))))) && !(bar && !k.includes('Mod')) && !(control && (k === 'Enter' || k === 'Space')));
     }) ?? null
   );
 }
 /** Diese Kürzel haben in Textfeldern ihre eigene Bedeutung. */
 const FIELD_KEYS = new Set(['Mod+A', 'Mod+Z', 'Shift+Mod+Z', 'Mod+Y', 'Mod+D', 'Mod+Backspace']);
+
+const UNDO_KEYS = new Set(['Mod+Z', 'Shift+Mod+Z', 'Mod+Y']);
 
 export function listenKeys(): () => void {
   const key = (e: KeyboardEvent): void => {

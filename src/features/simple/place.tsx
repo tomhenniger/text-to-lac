@@ -3,7 +3,7 @@ import { penName, penSort } from '../../app/pens.ts';
 import { useDrawings } from '../../app/drawings.ts';
 import { removeLayers } from '../../app/layers.ts';
 import { go } from '../../app/route.ts';
-import { sceneItem } from '../../app/scene.ts';
+import { inkBox, sceneItem } from '../../app/scene.ts';
 import type { TextLayout } from '../../engine/text/layout.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
@@ -32,9 +32,7 @@ export const setSize = (l: Text, size: number): void => changeLayer(l, 'Größe 
 /** Rahmen der Tinte auf dem Blatt; beim Rahmentext zählt, was gezeichnet ist. */
 function useBox(layer: Text): Box | null {
   const drawn = useDrawings((s) => s.byLayer.get(layer.id));
-  if (!drawn?.drawing?.groups.length) return null;
-  const { id, groups, transform, color, width, frame } = sceneItem(layer, drawn);
-  return sheetBox({ id, groups, transform, color, width, ...(layer.frame && frame && { frame }) });
+  return layer.frame ? (drawn?.drawing?.groups.length ? sheetBox(sceneItem(layer, drawn)) : null) : inkBox(layer, drawn);
 }
 
 export function PlacePage({ layer, layout }: { layer: Text; layout: TextLayout | null }) {

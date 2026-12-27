@@ -1,0 +1,6 @@
+/* Anlässe: Auswahl der fünf Sorten. */
+.kind-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0 -10px; }
+.kind-list > button { grid-template-columns: 1fr; grid-template-rows: 44px auto; justify-items: center; gap: 4px; padding: 8px 0 7px; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
+.kind-list > button[aria-checked="true"] { font-weight: 600; }
+.kind-list svg { background: var(--color-papier); box-shadow: 0 0 0 1px var(--color-linie-stark); }
+@media (min-width: 641px) and (max-width: 1000px) { .kind-list { margin: 0; } }
