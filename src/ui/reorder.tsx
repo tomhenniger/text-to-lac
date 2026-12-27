@@ -14,6 +14,9 @@ interface Drag {
   keyboard: boolean;
 }
 
+type How = 'only' | 'add' | 'range';
+const how = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): How => (e.metaKey || e.ctrlKey ? 'add' : e.shiftKey ? 'range' : 'only');
+
 export interface RowState {
   lifted: boolean;
   selected: boolean;
@@ -30,7 +33,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
   onReorder: (ids: string[]) => void;
   selected?: readonly string[];
   /** `add`: ⌘-Klick, `range`: Umschalt-Klick. */
-  onSelect?: (id: string, how: 'only' | 'add' | 'range') => void;
+  onSelect?: (id: string, how: How) => void;
   /** Eingabetaste oder Doppelklick, etwa zum Umbenennen. */
   onActivate?: (id: string) => void;
   tall?: boolean;
@@ -171,7 +174,12 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
         gesture(false);
       }
     };
-    const up = (ev: PointerEvent): void => void (ev.pointerId === pointerId && stop(false));
+    const up = (ev: PointerEvent): void => {
+      if (ev.pointerId !== pointerId) return;
+      // Ist die Liste seit dem Drücken weitergerückt, trifft der Klick keine Zeile mehr. Es gilt die gedrückte.
+      if (!live && pointerType === 'mouse' && !row.contains(ev.target as Node)) onSelect?.(id, how(ev));
+      stop(false);
+    };
     const cancel = (ev: PointerEvent): void => void (ev.pointerId === pointerId && stop(true));
     const escape = (ev: globalThis.KeyboardEvent): void => {
       if (ev.key === 'Escape' && live) {
@@ -246,7 +254,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
             style={{ '--i': i } as CSSProperties}
             onFocus={() => setFocused(item.id)}
             onPointerDown={(e) => onPointerDown(e, item.id, i)}
-            onClick={(e) => (e.target as HTMLElement).closest('button, input') === null && onSelect?.(item.id, e.metaKey || e.ctrlKey ? 'add' : e.shiftKey ? 'range' : 'only')}
+            onClick={(e) => (e.target as HTMLElement).closest('button, input') === null && onSelect?.(item.id, how(e))}
             onDoubleClick={(e) => (e.target as HTMLElement).closest('button, input') === null && onActivate?.(item.id)}
             onKeyDown={(e) => onKeyDown(e, item.id, i)}
           >

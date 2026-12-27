@@ -100,6 +100,7 @@ let started: Promise<Started> | null = null;
 /** Einmal beim Laden der App aufrufen: übernimmt v1, öffnet das letzte Projekt und speichert beim Verlassen. */
 export function start(): Promise<Started> {
   started ??= (async () => {
+    const empty = useEditor.getState().doc;
     addEventListener('pagehide', leave);
     addEventListener('pageshow', (e) => e.persisted && void flush());
     document.addEventListener('visibilitychange', () => {
@@ -113,7 +114,8 @@ export function start(): Promise<Started> {
     const skipped = last && (await crashedWith(last.id)) ? last.name : null;
     markOpen();
     const doc = last && !skipped && (await loadDoc(last.id));
-    if (doc && useEditor.getState().past.length === 0) await openDoc(doc);
+    // Wer schneller war und schon etwas geöffnet oder gezeichnet hat, behält es samt Auswahl.
+    if (doc) await openDoc(doc, () => useEditor.getState().doc === empty);
     return { taken, skipped };
   })();
   return started;

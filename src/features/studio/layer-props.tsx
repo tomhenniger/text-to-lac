@@ -236,7 +236,8 @@ function Kind({ layer }: { layer: Layer }) {
       return <PathProps layer={layer} />;
     case 'generator':
       return (
-        <Suspense fallback={null}>
+        // Hält den Platz, damit die Ebenenliste darunter nicht springt.
+        <Suspense fallback={<div className="h-dvh" />}>
           <GeneratorProps layer={layer} />
         </Suspense>
       );

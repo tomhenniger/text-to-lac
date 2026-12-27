@@ -37,7 +37,8 @@ export function Properties() {
   const none = useEditor((s) => !s.selection.length);
   if (none) return <PaperProps />;
   return (
-    <Suspense fallback={null}>
+    // Bis die Felder da sind, bleibt das Papier stehen: Fällt der Bereich zusammen, springt die Ebenenliste unter dem Zeiger weg.
+    <Suspense fallback={<PaperProps />}>
       <LayerProps />
     </Suspense>
   );

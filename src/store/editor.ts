@@ -116,9 +116,10 @@ async function settle(): Promise<void> {
 }
 
 /** Öffnet ein anderes Dokument; das bisherige wird vorher gespeichert. Geht das nicht, bleibt es offen. */
-export async function openDoc(doc: Doc): Promise<void> {
+export async function openDoc(doc: Doc, wanted: () => boolean = () => true): Promise<void> {
   const stamp = await docStamp(doc.id).catch(() => null);
   await settle();
+  if (!wanted()) return;
   const now = useEditor.getState();
   if (now.saving === 'failed' && now.doc !== copied && now.doc.layers.length)
     throw new EngineError('unsaved', { de: 'Dein Blatt lässt sich gerade nicht speichern. Sichere es erst als Datei, sonst wäre es weg.', en: 'Your sheet cannot be saved right now. Save it as a file first, or it would be lost.' });
