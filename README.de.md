@@ -22,7 +22,7 @@ Fotos und Schriften bleiben auf deinem Gerät.
 | | |
 |---|---|
 | ![Foto und nachgezeichnete Linien im Vergleich](docs/bilder/nachzeichnen-de.webp) | ![Übersicht der Generatoren](docs/bilder/generatoren-de.webp) |
-| ![Blatt auf dem Foto der Platte](docs/bilder/platte-de.webp) | ![Pro-Modus mit Werkzeugen und Ebenen](docs/bilder/pro-de.webp) |
+| ![Blatt auf der Platte, hier ein berechnetes Beispielfoto](docs/bilder/platte-de.webp) | ![Pro-Modus mit Werkzeugen und Ebenen](docs/bilder/pro-de.webp) |
 
 ## So geht es
 
@@ -49,8 +49,9 @@ Datei mit allem an.
 
 ## Was noch nicht geprüft ist
 
-- **Kein Blatt aus Version 2 lag bisher auf einem echten Drucker.** Belegt ist, dass die Exportdatei für dieselben Striche
-  Byte für Byte der aus Version 1 gleicht (`src/engine/output/lac.test.ts`).
+- **Ein Lauf von Version 2 auf einem echten Drucker ist nicht dokumentiert**, auch nicht das Öffnen einer Datei mit mehreren
+  Stiften in der Bambu Suite. Belegt ist nur, dass die Datei für dieselben Striche Byte für Byte der aus Version 1 gleicht,
+  solange kein eigenes Tempo je Stift und kein Versatz im Spiel ist (`src/engine/output/lac.test.ts`).
 - Ob die Maschine zum **Stiftwechsel** anhält, wissen wir nicht. Mit „Für jeden Stift eine eigene Datei“ wechselst du selbst.
 - Alle **Zeiten sind Schätzungen** aus Weg und Tempo, ohne Aufwärmen und Stiftwechsel.
 - Die Messwerte zum Einlesen von Vorlagen, Platte und Textprobe stammen von **berechneten Fotos**, nicht von echten:

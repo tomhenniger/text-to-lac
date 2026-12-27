@@ -22,7 +22,7 @@ browser: no account, no server. Your texts, photos and handwriting stay on your 
 | | |
 |---|---|
 | ![Photo and traced lines side by side](docs/bilder/nachzeichnen-en.webp) | ![Generator overview](docs/bilder/generatoren-en.webp) |
-| ![Sheet on the photo of the plate](docs/bilder/platte-en.webp) | ![Pro mode with tools and layers](docs/bilder/pro-en.webp) |
+| ![Sheet on the plate, a computed sample photo here](docs/bilder/platte-en.webp) | ![Pro mode with tools and layers](docs/bilder/pro-en.webp) |
 
 ## How to use it
 
@@ -48,8 +48,9 @@ with all of it.
 
 ## What has not been tested
 
-- **No sheet made with version 2 has been on a real printer yet.** What is proven is that, for the same strokes, the export file
-  matches version 1 byte for byte (`src/engine/output/lac.test.ts`).
+- **There is no record of version 2 running on a real printer**, nor of Bambu Suite opening a file with several pens. What is
+  proven is that, for the same strokes, the file matches version 1 byte for byte as long as no per-pen speed and no position
+  offset is involved (`src/engine/output/lac.test.ts`).
 - We do not know whether the machine stops for a **pen change**. With “Separate file for each pen” you change it yourself.
 - All **times are estimates** from distance and speed, without warm-up or pen changes.
 - The measurements for reading templates, the plate and writing samples come from **computed photos**, not real ones:

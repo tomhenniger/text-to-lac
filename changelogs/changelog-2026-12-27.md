@@ -72,6 +72,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 - Gespiegelte Nachzeichnung: Das Foto liegt im Vergleich und unter dem Blatt jetzt genauso herum wie die Linien, in beiden Modi.
 - Stifttest und Funktionsgraph schreiben Zahlen im Englischen mit Punkt. Das erste Blatt ist in Nordamerika US Letter.
+- Spiegeln, Drehen und Ausrichten verpuffen nicht mehr, während eine Ebene noch zeichnet.
 - Alte Adressen für Stift und SVG führen wieder ans Ziel.
 - Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
 - Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.

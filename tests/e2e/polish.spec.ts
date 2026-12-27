@@ -279,3 +279,36 @@ test('Ausgeben: Bei mehreren Stiften steht da, dass der Wechsel ungeprüft ist',
   await page.getByRole('switch', { name: 'Für jeden Stift eine eigene Datei' }).click();
   await expect(hint).toHaveCount(0);
 });
+
+test('Projekte: Das offene Projekt gleich nach einer Änderung löschen; es bleibt weg und kommt auf Wunsch samt Änderung zurück', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Text schreiben/ }).click();
+  await settled(page);
+  await page.getByLabel('Dein Text').fill('Nicht verlieren');
+  await expect(page.locator('.start-doc')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await settled(page);
+  const all = page.getByRole('button', { name: 'Alle Projekte' });
+  const rows = page.getByRole('dialog').getByRole('listitem');
+  const drop = async (): Promise<void> => {
+    await all.click();
+    await expect(rows).toHaveCount(1);
+    await rows.getByRole('button', { name: /löschen$/ }).click();
+    await expect(rows).toHaveCount(0);
+    await page.getByRole('button', { name: 'Schließen', exact: true }).first().click();
+  };
+  await drop();
+  await page.getByRole('button', { name: 'Wiederherstellen' }).click();
+  await expect(all).toBeVisible();
+  await all.click();
+  await rows.getByRole('button').first().click();
+  await expect(page.getByLabel('Dein Text')).toHaveValue('Nicht verlieren');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await settled(page);
+  await drop();
+  // Länger als die Verzögerung beim Speichern: Nichts schreibt es wieder hinein.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await settled(page);
+  await expect(all).toHaveCount(0);
+});
