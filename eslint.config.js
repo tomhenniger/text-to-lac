@@ -9,7 +9,7 @@ const forbiddenSinks = [
 ];
 
 export default tseslint.config(
-  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', 'test-results', 'playwright-report'] },
+  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', '.harness', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

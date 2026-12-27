@@ -1,0 +1,34 @@
+import { expect, type Page, test as base } from '@playwright/test';
+import type { Harness } from '../harness/main.ts';
+
+declare global {
+  interface Window {
+    hs: Harness;
+  }
+}
+export const APP = 'http://127.0.0.1:4310';
+export const HARNESS = 'http://127.0.0.1:4311';
+
+/** Jeder Test scheitert an Konsolenfehlern, CSP-Verstößen, unbehandelten Fehlern und fehlenden Dateien. */
+export const test = base.extend<{ page: Page; allow: RegExp[] }>({
+  // eslint-disable-next-line no-empty-pattern
+  allow: async ({}, use) => use([]),
+  page: async ({ page, allow }, use) => {
+    const problems: string[] = [];
+    const note = (s: string): void => {
+      if (!allow.some((r) => r.test(s))) problems.push(s);
+    };
+    page.on('console', (m) => m.type() === 'error' && note(`Konsole: ${m.text()}`));
+    page.on('pageerror', (e) => note(`Fehler: ${e.message}`));
+    page.on('response', (r) => r.status() >= 400 && note(`${r.status()}: ${r.url()}`));
+    await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`)));
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+export { expect };
+
+export async function openHarness(page: Page): Promise<void> {
+  await page.goto(HARNESS);
+  await page.waitForFunction(() => 'hs' in window);
+}
