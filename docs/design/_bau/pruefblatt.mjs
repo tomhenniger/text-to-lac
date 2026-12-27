@@ -11,6 +11,8 @@ const tan = Math.tan(LAGE.steiler * Math.PI / 180);
 /** Matrix um den Zeilenanfang (x, Grundlinie): [a b c d e f] */
 export const matrix = (x, y, { enger = true, steiler = true, hoeher = true, steigt = true } = {}) => { const a = enger ? 1 - LAGE.enger / 100 : 1, b = steigt ? -LAGE.steigt / 100 : 0, c = steiler ? tan : 0, d = hoeher ? 1 + LAGE.hoeher / 100 : 1; return [a, b, c, d, x - a * x - c * y, y - b * x - d * y]; };
 export const wende = (st, [a, b, c, d, e, f]) => st.map(s => Object.assign(s.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]), { zeichen: s.zeichen, wort: s.wort }));
+// In den Hershey-Daten schweben Punkt, Komma und Doppelpunkt über der Grundlinie: auf die Linie setzen
+{ const g = FONTS.HersheySans1.glyphs, ab = l => l.map(p => p.map(([x, y]) => [x, y - 94.5])); for (const c of ['.', ',', ':']) g[c] = { ...g[c], strokes: ab(g[c].strokes) }; }
 const X = 49, R = 197, W = R - X, TXT = { font: 'EMSFelix', leben: .75 }, V = 3.25;
 export const HAT = new Set([...'abcdefghijklmnopqrstuvwxyzßABDEFGHIJKLMNOPRSTUVWZ0123456789.,:!?-€']); // Beispiel: ein paar Zeichen sind noch ergänzt
 export function pruefblatt({ hand = false, saat = 40, marken = true } = {}) {
