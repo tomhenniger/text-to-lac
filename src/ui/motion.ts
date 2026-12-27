@@ -113,3 +113,19 @@ export class Spring {
     return !this.x0 && !this.v0;
   }
 }
+
+/** Kurve als Funktion, für Bewegungen, die auf der Zeichenfläche gerechnet werden. Nur `ruhig`, `hin` und `weg`. */
+export function easing(name: 'ruhig' | 'hin' | 'weg'): (t: number) => number {
+  const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = (ease(name).match(/-?[\d.]+/g) ?? []).map(Number);
+  const at = (a: number, b: number, u: number): number => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return (t) => {
+    if (t <= 0 || t >= 1) return Math.min(1, Math.max(0, t));
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(x1, x2, mid) < t) lo = mid;
+      else hi = mid;
+    }
+    return at(y1, y2, (lo + hi) / 2);
+  };
+}

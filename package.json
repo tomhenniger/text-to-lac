@@ -16,7 +16,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "pruefstand": "node tools/pruefstand/run.ts",
-    "vorlage": "node tools/vorlage.ts"
+    "vorlage": "node tools/vorlage.ts",
+    "bildrate": "node tools/bildrate.ts"
   },
   "dependencies": {
     "opentype.js": "2.0.2",
