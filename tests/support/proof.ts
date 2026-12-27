@@ -2,10 +2,14 @@ import { existsSync } from 'node:fs';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
 import { type FontFace, faceOf, makeFace } from '../../src/engine/font/face.ts';
 import { completeFace, HELPER_FONTS } from '../../src/engine/font/supplement.ts';
-import type { ProofSheet } from '../../src/engine/proof/sheet.ts';
-import type { HandFont, Stroke } from '../../src/engine/types.ts';
+import type { ProofPlan, ProofSheet } from '../../src/engine/proof/sheet.ts';
+import { hashString, rngAt } from '../../src/engine/rng.ts';
+import { newTextLayer } from '../../src/engine/text/defaults.ts';
+import { layoutText } from '../../src/engine/text/layout.ts';
+import type { HandFont, Point, Stroke } from '../../src/engine/types.ts';
 import { UJI_FILE } from './textprobe/cases.ts';
-import { toHandFont, ujiScripts } from './textprobe/scripts.ts';
+import { type Script, toHandFont, ujiScripts } from './textprobe/scripts.ts';
+import { HAND, writer } from './textprobe/writer.ts';
 
 const helpers = Promise.all(HELPER_FONTS.map((id) => loadBuiltinFont(id)!));
 export const complete = async (font: HandFont, without?: string): Promise<FontFace> => completeFace(faceOf(font), (await helpers).filter((f) => f.id !== without));
@@ -45,4 +49,46 @@ export function proofSvg(s: ProofSheet, extra: { strokes: readonly Stroke[]; col
   const path = (list: readonly Stroke[], color: string): string =>
     `<path fill="none" stroke="${color}" stroke-width="${s.plan.penWidth}" stroke-linecap="round" stroke-linejoin="round" d="${list.map((q) => `M${q.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.plan.w} ${s.plan.h}" width="${s.plan.w}mm" height="${s.plan.h}mm"><rect width="100%" height="100%" fill="#fcfcf9"/>${path(proofStrokes(s), '#1d2226')}${extra.map((e) => path(e.strokes, e.color)).join('')}</svg>`;
+}
+
+export interface Truth {
+  /** Faktoren gegenüber der Schrift auf dem Blatt; Abstand in Font-Einheiten dazu, Steigung in mm auf 1 m. */
+  tall: number;
+  wide: number;
+  slantDeg: number;
+  spacing: number;
+  words: number;
+  rise: number;
+  /** Anteil der natürlichen Schwankung. */
+  live: number;
+}
+export const SAME: Truth = { tall: 1, wide: 1, slantDeg: 0, spacing: 0, words: 1, rise: 0, live: 1 };
+
+/** Schreibt Zeilen mit einer Schrift von Hand auf die Strichellinien; `texts` ersetzt die Sätze des Blatts. */
+export function handLines(plan: ProofPlan, face: FontFace, truth: Partial<Truth> = {}, seed = 1, texts: readonly string[] = plan.lines.map((l) => l.text)): Stroke[][] {
+  const t = { ...SAME, ...truth };
+  const glyphs = new Map([...face.glyphs].map(([k, v]) => [k, v.map((g) => ({ ...g, advance: g.advance * t.wide, strokes: g.strokes.map((s) => s.map(([x, y]): Point => [x * t.wide, y])) }))]));
+  const hand: FontFace = { ...face, glyphs, spaceWidth: face.spaceWidth * t.wide };
+  return plan.lines.map((l, i) => {
+    const size = plan.size * t.tall;
+    const layer = newTextLayer(texts[i] ?? '', hand, { size, seed: seed * 100 + i, slant: face.style.slantDeg + t.slantDeg, letterSpacing: (face.style.letterSpacing + t.spacing) / face.metrics.cap, wordSpacing: face.style.wordSpacing * t.words });
+    for (const k of Object.keys(layer.variation) as (keyof typeof layer.variation)[]) layer.variation[k] *= t.live;
+    return layoutText(layer, hand).strokes.map((s) => s.map(([x, y]): Point => [l.x0 + 1 + x, l.baseline + y - size - (x * t.rise) / 1000]));
+  });
+}
+
+/** Dieselbe Schrift aus der Hand eines anderen Tages: jede Form leicht anders, `habit` gibt feste Eigenheiten dazu. */
+export function varied(face: FontFace, habit: number, jitter: number, seed: number): FontFace {
+  const xh = face.metrics.xHeight;
+  const glyphs = new Map(
+    [...face.glyphs].map(([k, v]) => {
+      const draw = writer({ name: 'x', glyphs: new Map([[k, v.map((g) => ({ advance: g.advance / xh, strokes: g.strokes.map((s) => s.map(([x, y]): Point => [x / xh, y / xh])) }))]]), space: 1 } as unknown as Script, { ...HAND, habit, jitter }, seed);
+      const r = rngAt(seed, hashString(k));
+      return [k, Array.from({ length: 6 }, (_, i) => {
+        const d = draw(k, r);
+        return d ? { ...v[i % v.length]!, advance: d.advance * xh, strokes: d.strokes.map((s) => s.map(([x, y]): Point => [x * xh, y * xh])) } : v[0]!;
+      })];
+    }),
+  );
+  return { ...face, glyphs };
 }
