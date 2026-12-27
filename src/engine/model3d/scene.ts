@@ -1,0 +1,270 @@
+import type { Job } from '../job.ts';
+import { linkStrokes } from '../linking.ts';
+import { dist, simplify, strokeLength } from '../geometry.ts';
+import type { Point, Stroke } from '../types.ts';
+import { type Camera, center, projectPoints, type Vec3 } from './camera.ts';
+import { apex, type Mesh } from './mesh.ts';
+import { type Interval, Occluder, visibleParts } from './occluder.ts';
+
+/** Ein Modell aus einem Blickwinkel, fertig für Verdeckung und Schattierung. Maße in mm auf dem Papier. */
+export interface Scene {
+  mesh: Mesh;
+  camera: Camera;
+  scale: number;
+  center: Vec3;
+  /** x, y, Tiefe je Ecke. */
+  p: Float64Array;
+  occluder: Occluder;
+  /** Toleranz der Tiefe. */
+  eps: number;
+}
+
+export function* makeScene(mesh: Mesh, camera: Camera, scale: number): Job<Scene> {
+  const c = center(mesh);
+  const p = projectPoints(mesh.pos, c, camera, mesh.size, scale);
+  const eps = mesh.size * scale * 2e-5;
+  return { mesh, camera, scale, center: c, p, eps, occluder: yield* Occluder.build(p, mesh.tri, eps) };
+}
+
+export interface LineOptions {
+  /** Knicke ab diesem Winkel (Grad) werden gezeichnet. */
+  crease: number;
+  outline: boolean;
+  edges: boolean;
+  /** Auch verdeckte Linien ausrechnen. */
+  hidden: boolean;
+  /** Stiftbreite in mm; kürzere Reste und Lücken fallen weg. */
+  pen: number;
+}
+
+export interface LineWork {
+  /** Rand gegen den Hintergrund. */
+  contour: Stroke[];
+  /** Knicke und innere Umrisse. */
+  inner: Stroke[];
+  hidden: Stroke[];
+}
+
+/**
+ * Welche Kanten sind echte Knicke? Splitter und einzelne fehlende Dreiecke erzeugen ebenfalls harte Winkel, aber nur
+ * winzige, lose Gruppen. Bleiben dürfen zusammenhängende Züge ab 5 % der Modellgröße und kleine Ringe wie Bohrungen.
+ */
+function sharpEdges(mesh: Mesh, crease: number): Uint8Array {
+  const { a, b, bend } = mesh.edge;
+  const span = (e: number): number => {
+    const i = a[e]! * 3;
+    const j = b[e]! * 3;
+    return Math.hypot(mesh.pos[i]! - mesh.pos[j]!, mesh.pos[i + 1]! - mesh.pos[j + 1]!, mesh.pos[i + 2]! - mesh.pos[j + 2]!);
+  };
+  const parent = new Int32Array(mesh.pos.length / 3).fill(-1);
+  const degree = new Uint16Array(parent.length);
+  const root = (v: number): number => {
+    while (parent[v]! >= 0) {
+      const up = parent[parent[v]!]!;
+      if (up >= 0) parent[v] = up;
+      v = parent[v]!;
+    }
+    return v;
+  };
+  const sharp = Uint8Array.from(bend, (v) => (v >= crease ? 1 : 0));
+  for (let round = 0; round < 4; round++) if (!pruneSpurs(mesh, sharp, span, mesh.size * 0.04)) break;
+  for (let e = 0; e < a.length; e++) {
+    if (!sharp[e]) continue;
+    degree[a[e]!]!++;
+    degree[b[e]!]!++;
+    const p = root(a[e]!);
+    const q = root(b[e]!);
+    if (p !== q) parent[p] = q;
+  }
+  const length = new Map<number, { l: number; n: number; ring: boolean }>();
+  for (let e = 0; e < a.length; e++) {
+    if (!sharp[e]) continue;
+    const r = root(a[e]!);
+    const g = length.get(r) ?? { l: 0, n: 0, ring: true };
+    g.l += span(e);
+    g.n++;
+    if (degree[a[e]!] !== 2 || degree[b[e]!] !== 2) g.ring = false;
+    length.set(r, g);
+  }
+  for (let e = 0; e < a.length; e++) {
+    if (!sharp[e]) continue;
+    const g = length.get(root(a[e]!))!;
+    if (g.l < mesh.size * 0.05 && !(g.ring && g.n >= 8)) sharp[e] = 0;
+  }
+  return sharp;
+}
+
+/** Kurze Stichel abschneiden, die von einem Knickzug abzweigen und im Nichts enden. */
+function pruneSpurs(mesh: Mesh, sharp: Uint8Array, span: (e: number) => number, limit: number): boolean {
+  const { a, b } = mesh.edge;
+  const at = new Map<number, number[]>();
+  for (let e = 0; e < a.length; e++) {
+    if (!sharp[e]) continue;
+    for (const v of [a[e]!, b[e]!]) {
+      const list = at.get(v);
+      if (list) list.push(e);
+      else at.set(v, [e]);
+    }
+  }
+  let cut = false;
+  for (const [tip, first] of at) {
+    if (first.length !== 1) continue;
+    const path: number[] = [];
+    let v = tip;
+    let e = first[0]!;
+    let l = 0;
+    for (;;) {
+      path.push(e);
+      l += span(e);
+      v = a[e] === v ? b[e]! : a[e]!;
+      const here = at.get(v)!;
+      if (l > limit || here.length !== 2) break;
+      e = here[0] === e ? here[1]! : here[0]!;
+    }
+    if (l <= limit && at.get(v)!.length > 2) {
+      for (const q of path) sharp[q] = 0;
+      cut = true;
+    }
+  }
+  return cut;
+}
+
+const sharpCache = new WeakMap<Mesh, { crease: number; sharp: Uint8Array }>();
+function cachedSharp(mesh: Mesh, crease: number): Uint8Array {
+  const known = sharpCache.get(mesh);
+  if (known?.crease === crease) return known.sharp;
+  const sharp = sharpEdges(mesh, crease);
+  sharpCache.set(mesh, { crease, sharp });
+  return sharp;
+}
+
+/** Zusätzliche Linien im Raum, etwa der Rand einer Schnittfläche: je sechs Zahlen in Modellkoordinaten. */
+export type Segments3 = Float64Array;
+
+export function* traceLines(s: Scene, o: LineOptions, extra: Segments3 = new Float64Array(0)): Job<LineWork> {
+  const { mesh, p } = s;
+  const { a, b, f0, f1 } = mesh.edge;
+  const sharps = cachedSharp(mesh, o.crease);
+  const reach = mesh.size * s.scale;
+  const contour: Stroke[] = [];
+  const inner: Stroke[] = [];
+  const folds: Stroke[] = [];
+  const hidden: Stroke[] = [];
+  const emit = (ax: number, ay: number, bx: number, by: number, gone: readonly Interval[], into: Stroke[]): void => {
+    const cut = ([from, to]: Interval): Stroke => [
+      [ax + (bx - ax) * from, ay + (by - ay) * from],
+      [ax + (bx - ax) * to, ay + (by - ay) * to],
+    ];
+    for (const part of visibleParts(gone)) into.push(cut(part));
+    if (o.hidden) for (const part of gone) hidden.push(cut(part));
+  };
+  for (let e = 0; e < a.length; e++) {
+    if ((e & 0x3ff) === 0) yield (0.8 * e) / a.length;
+    const i = a[e]! * 3;
+    const j = b[e]! * 3;
+    const ax = p[i]!;
+    const ay = p[i + 1]!;
+    const bx = p[j]!;
+    const by = p[j + 1]!;
+    const l = Math.hypot(bx - ax, by - ay);
+    if (l < reach * 1e-7) continue;
+    const sharp = sharps[e] === 1;
+    const rim = f1[e]! < 0;
+    if (!(o.edges && sharp) && !o.outline) continue;
+    // Umrisskante: Beide Nachbarflächen liegen im Bild auf derselben Seite. Das gilt ohne Rücksicht auf den Drehsinn.
+    let silhouette = rim;
+    if (!rim) {
+      const side = (t: number): number => {
+        const c = apex(mesh.tri, t, a[e]!, b[e]!) * 3;
+        const d = ((bx - ax) * (p[c + 1]! - ay) - (by - ay) * (p[c]! - ax)) / l;
+        return Math.abs(d) < reach * 1e-6 ? 0 : Math.sign(d);
+      };
+      const s0 = side(f0[e]!);
+      const s1 = side(f1[e]!);
+      silhouette = s0 === s1 ? s0 !== 0 : s0 === 0 || s1 === 0;
+    }
+    if (!(o.edges && sharp) && !silhouette) continue;
+    const gone = s.occluder.hidden(ax, ay, p[i + 2]!, bx, by, p[j + 2]!, a[e], b[e]);
+    const full = gone.length === 1 && gone[0]![0] <= 0 && gone[0]![1] >= 1;
+    if (full && !o.hidden) continue;
+    const outer = silhouette && !full && atBackground(s, ax, ay, bx, by, l, o.pen);
+    // Kleines Loch im Netz statt echter Rand: nur zeigen, wo es den Umriss bildet.
+    if (rim && !sharp && !outer) continue;
+    if (!sharp && !outer && !full && !stepsBack(s, ax, ay, bx, by, l, (p[i + 2]! + p[j + 2]!) / 2, o.pen)) continue;
+    emit(ax, ay, bx, by, gone, outer ? contour : sharp ? inner : folds);
+  }
+  if (extra.length) {
+    const q = projectPoints(extra, s.center, s.camera, mesh.size, s.scale);
+    for (let i = 0; i < q.length; i += 6) {
+      if (Math.hypot(q[i + 3]! - q[i]!, q[i + 4]! - q[i + 1]!) < reach * 1e-7) continue;
+      // Die Linie liegt auf der Fläche, etwas Luft nach vorn hält sie sichtbar.
+      const lift = s.eps * 4;
+      emit(q[i]!, q[i + 1]!, q[i + 3]!, q[i + 4]!, s.occluder.hidden(q[i]!, q[i + 1]!, q[i + 2]! + lift, q[i + 3]!, q[i + 4]!, q[i + 5]! + lift), inner);
+    }
+  }
+  yield 0.85;
+  const lines = tidy(contour, o.pen);
+  yield 0.92;
+  // Weiche Umrisse im Inneren zerfallen an unruhigen Netzen in Krümel, die keine Form zeigen.
+  const inside = [...tidy(inner, o.pen).filter((f) => strokeLength(f) > o.pen * 2.5), ...tidy(folds, o.pen).filter((f) => strokeLength(f) > o.pen * 7)];
+  yield 0.97;
+  return { contour: lines, inner: inside, hidden: o.hidden ? tidy(hidden, o.pen) : [] };
+}
+
+/** Liegt neben der Kante der Hintergrund? */
+function atBackground(s: Scene, ax: number, ay: number, bx: number, by: number, l: number, pen: number): boolean {
+  const off = pen * 0.25;
+  const nx = (-(by - ay) / l) * off;
+  const ny = ((bx - ax) / l) * off;
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  return s.occluder.frontAt(mx + nx, my + ny) === -Infinity || s.occluder.frontAt(mx - nx, my - ny) === -Infinity;
+}
+
+/**
+ * Fällt die Fläche hinter einem inneren Umriss merklich zurück? An unruhigen Netzen kippen sonst lauter kleine
+ * Flächen über die Kante und füllen flache Stellen mit Gekritzel.
+ */
+function stepsBack(s: Scene, ax: number, ay: number, bx: number, by: number, l: number, d: number, pen: number): boolean {
+  const off = pen * 0.2;
+  const nx = (-(by - ay) / l) * off;
+  const ny = ((bx - ax) / l) * off;
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  return d - Math.min(s.occluder.frontAt(mx + nx, my + ny), s.occluder.frontAt(mx - nx, my - ny)) > s.mesh.size * s.scale * 0.008;
+}
+
+/** Einzelne Kantenstücke zu langen Zügen verbinden, Krümel entfernen, überflüssige Punkte streichen. */
+export function tidy(pieces: readonly Stroke[], pen: number): Stroke[] {
+  const joined = linkStrokes(linkStrokes(pieces, 1e-4), pen * 0.12);
+  const long = linkStrokes(
+    joined.filter((s) => strokeLength(s) > pen * 0.25),
+    pen * 0.7,
+    0.5,
+  );
+  return long.filter((s) => strokeLength(s) > pen * 0.8 || dist(s[0]!, s[s.length - 1]!) > pen * 0.5).map((s) => simplify(s, pen * 0.04));
+}
+
+/** Kräftige Kontur: den Strich mehrfach mit etwas Versatz ziehen, damit er aus demselben Stift breiter kommt. */
+export function thicken(strokes: readonly Stroke[], times: number, pen: number): Stroke[] {
+  if (times <= 1) return [...strokes];
+  return strokes.flatMap((s) => {
+    const out: Stroke = [];
+    for (let k = 0; k < times; k++) {
+      const line = offset(s, (k - (times - 1) / 2) * pen * 0.6);
+      // Hin und zurück in einem Zug, ohne den Stift zu heben.
+      out.push(...(k % 2 ? line.toReversed() : line));
+    }
+    return [out];
+  });
+}
+
+function offset(s: Stroke, d: number): Stroke {
+  const closed = s.length > 3 && dist(s[0]!, s[s.length - 1]!) < 1e-6;
+  return s.map((p, i): Point => {
+    const a = s[i > 0 ? i - 1 : closed ? s.length - 2 : 0]!;
+    const b = s[i < s.length - 1 ? i + 1 : closed ? 1 : i]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] - ((b[1] - a[1]) / l) * d, p[1] + ((b[0] - a[0]) / l) * d];
+  });
+}

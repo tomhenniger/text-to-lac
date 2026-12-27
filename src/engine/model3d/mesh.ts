@@ -23,6 +23,8 @@ export interface EdgeTable {
   /** Angrenzende Dreiecke; -1 = offener Rand, bei f1 zusätzlich -2 = mehr als zwei Flächen. */
   f0: Int32Array;
   f1: Int32Array;
+  /** Knick in Grad, 0 = eben; offene und mehrfach belegte Kanten zählen als 180. Unabhängig vom Drehsinn der Flächen. */
+  bend: Float32Array;
 }
 
 export interface MeshReport {
@@ -114,11 +116,12 @@ export function* buildMesh(soup: Soup): Job<Mesh> {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const corners = soup.pos.length / 3;
+  // Auch unbenutzte Ecken prüfen: Das Verschweißen zählt Zellen hoch und braucht dafür kleine Zahlen.
+  for (const c of soup.pos) if (!(Math.abs(c) <= MAX_COORDINATE)) throw badNumbers();
   for (const v of soup.tri) {
     if (v >= corners) throw badNumbers();
     for (let k = 0; k < 3; k++) {
       const c = soup.pos[v * 3 + k]!;
-      if (!(Math.abs(c) <= MAX_COORDINATE)) throw badNumbers();
       if (c < min[k]!) min[k] = c;
       if (c > max[k]!) max[k] = c;
     }
@@ -183,7 +186,7 @@ export function* buildMesh(soup: Soup): Job<Mesh> {
   }
   if (!n) throw emptyModel();
   const kept = tri.slice(0, n * 3);
-  const edge = yield* edgeTable(kept, pos.length / 3);
+  const edge = yield* edgeTable(kept, pos);
   let openEdges = 0;
   let nonManifoldEdges = 0;
   for (const f of edge.f1) {
@@ -193,7 +196,7 @@ export function* buildMesh(soup: Soup): Job<Mesh> {
   return { pos, tri: kept, normal: normal.slice(0, n * 3), edge, min, max, size, report: { read, dropped: read - n, openEdges, nonManifoldEdges } };
 }
 
-function* edgeTable(tri: Uint32Array, corners: number): Job<EdgeTable> {
+function* edgeTable(tri: Uint32Array, pos: Float64Array): Job<EdgeTable> {
   const m = tri.length;
   const mask = tableSize(m) - 1;
   const table = new Int32Array(mask + 1).fill(-1);
@@ -209,7 +212,7 @@ function* edgeTable(tri: Uint32Array, corners: number): Job<EdgeTable> {
     const q = tri[t * 3 + ((i + 1) % 3)]!;
     const lo = Math.min(p, q);
     const hi = Math.max(p, q);
-    let h = hash3(lo, hi, corners) & mask;
+    let h = hash3(lo, hi, 7) & mask;
     while (table[h]! >= 0 && !(a[table[h]!] === lo && b[table[h]!] === hi)) h = (h + 1) & mask;
     const e = table[h]!;
     if (e < 0) {
@@ -220,7 +223,37 @@ function* edgeTable(tri: Uint32Array, corners: number): Job<EdgeTable> {
       n++;
     } else f1[e] = f1[e] === -1 ? t : -2;
   }
-  return { a: a.slice(0, n), b: b.slice(0, n), f0: f0.slice(0, n), f1: f1.slice(0, n) };
+  const bend = new Float32Array(n).fill(180);
+  for (let e = 0; e < n; e++) if (f1[e]! >= 0) bend[e] = bendAt(tri, pos, a[e]!, b[e]!, f0[e]!, f1[e]!);
+  return { a: a.slice(0, n), b: b.slice(0, n), f0: f0.slice(0, n), f1: f1.slice(0, n), bend };
+}
+
+/** Die Ecke von Dreieck `t`, die weder `a` noch `b` ist. */
+export const apex = (tri: Uint32Array, t: number, a: number, b: number): number => {
+  const p = tri[t * 3]!;
+  const q = tri[t * 3 + 1]!;
+  return p !== a && p !== b ? p : q !== a && q !== b ? q : tri[t * 3 + 2]!;
+};
+
+function bendAt(tri: Uint32Array, pos: Float64Array, a: number, b: number, t0: number, t1: number): number {
+  const ex = pos[b * 3]! - pos[a * 3]!;
+  const ey = pos[b * 3 + 1]! - pos[a * 3 + 1]!;
+  const ez = pos[b * 3 + 2]! - pos[a * 3 + 2]!;
+  const l2 = ex * ex + ey * ey + ez * ez;
+  const side = (t: number): [number, number, number] => {
+    const c = apex(tri, t, a, b);
+    const x = pos[c * 3]! - pos[a * 3]!;
+    const y = pos[c * 3 + 1]! - pos[a * 3 + 1]!;
+    const z = pos[c * 3 + 2]! - pos[a * 3 + 2]!;
+    const k = (x * ex + y * ey + z * ez) / l2;
+    const v: [number, number, number] = [x - k * ex, y - k * ey, z - k * ez];
+    const l = Math.hypot(...v) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const p = side(t0);
+  const q = side(t1);
+  const cos = p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  return 180 - (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 }
 
 /** Kopie mit gedrehten Achsen für Dateien, in denen Y nach oben zeigt. */

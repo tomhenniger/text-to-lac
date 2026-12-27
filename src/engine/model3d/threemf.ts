@@ -44,7 +44,19 @@ function matrixOf(e: Element): Matrix {
   return m;
 }
 
-function* parseModel(b: Uint8Array): Job<ModelFile> {
+const MAX_OBJECTS = 10_000;
+
+/** Zählt über alle Dateien des Archivs, sonst ließen sich die Grenzen mit vielen kleinen Objekten umgehen. */
+interface Totals {
+  corners: number;
+  triangles: number;
+  nodes: number;
+}
+
+function* parseModel(b: Uint8Array, total: Totals): Job<ModelFile> {
+  const node = (): void => {
+    if (++total.nodes > MAX_OBJECTS) throw broken();
+  };
   const file: ModelFile = { unit: 1, objects: new Map(), items: [] };
   let part: Part | null = null;
   const reference = (e: Element): Reference => ({ path: e.text('p:path'), id: e.text('objectid') ?? '', matrix: matrixOf(e) });
@@ -56,6 +68,7 @@ function* parseModel(b: Uint8Array): Job<ModelFile> {
           file.unit = UNIT[e.text('unit') ?? 'millimeter'] ?? 1;
           break;
         case 'object': {
+          node();
           const type = e.text('type');
           part = { pos: floats(), tri: ints(), components: [], solid: type === null || type === 'model' || type === 'surface' };
           file.objects.set(e.text('id') ?? '', part);
@@ -68,7 +81,7 @@ function* parseModel(b: Uint8Array): Job<ModelFile> {
             if (!Number.isFinite(v)) throw badNumbers();
             part.pos.push(v);
           }
-          if (part.pos.length > MAX_TRIANGLES * 9) throw tooManyTriangles(part.pos.length / 9);
+          if (++total.corners > MAX_TRIANGLES * 3) throw tooManyTriangles(total.corners / 3);
           break;
         case 'triangle':
           if (!part) return;
@@ -77,12 +90,14 @@ function* parseModel(b: Uint8Array): Job<ModelFile> {
             if (!Number.isInteger(v) || v < 0 || v > 0xffffffff) throw broken();
             part.tri.push(v);
           }
-          if (part.tri.length > MAX_TRIANGLES * 3) throw tooManyTriangles(part.tri.length / 3);
+          if (++total.triangles > MAX_TRIANGLES) throw tooManyTriangles(total.triangles);
           break;
         case 'component':
+          node();
           part?.components.push(reference(e));
           break;
         case 'item':
+          node();
           file.items.push({ ...reference(e), printable: e.text('printable') !== '0' });
           break;
       }
@@ -115,13 +130,14 @@ const MAX_INSTANCES = 10_000;
 export async function parse3mf(b: Uint8Array, run: <T>(job: Job<T>) => Promise<T>): Promise<Soup> {
   const zip = new Unzipper(b);
   const files = new Map<string, ModelFile>();
+  const total: Totals = { corners: 0, triangles: 0, nodes: 0 };
   const load = async (path: string): Promise<ModelFile> => {
     const key = path.replace(/^\/+/, '').toLowerCase();
     const known = files.get(key);
     if (known) return known;
     const data = await zip.read(key);
     if (!data) throw broken();
-    const file = await run(parseModel(data));
+    const file = await run(parseModel(data, total));
     files.set(key, file);
     return file;
   };

@@ -66,7 +66,7 @@ export class Grow<T extends Float64Array | Uint32Array> {
   readonly #make: (n: number) => T;
   constructor(make: (n: number) => T) {
     this.#make = make;
-    this.data = make(4096);
+    this.data = make(16);
   }
   push(v: number): void {
     if (this.length === this.data.length) {
