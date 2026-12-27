@@ -17,6 +17,17 @@ describe('Einlesen der eigenen Vorlage', () => {
     expect(errors.reduce((a, b) => a + b, 0) / errors.length).toBeLessThan(0.05);
   });
 
+  it.each([3.5, -2.5])('liest stark gewölbtes Papier (%f mm)', (bend) => {
+    const sheet = createSheets(request)[0]!;
+    const { image, truth } = filled(sheet, { bend });
+    const r = scanPage(image);
+    expect(r.sheet).toEqual(sheet);
+    const found = r.cells.filter((c, i) => c.glyph && truth[i]);
+    expect(found.length).toBe(truth.filter(Boolean).length);
+    const errors = found.map((c) => compare(truth[r.cells.indexOf(c)]!, c.strokes, false).mean);
+    expect(errors.reduce((a, b) => a + b, 0) / errors.length).toBeLessThan(0.1);
+  });
+
   it('liest Sätze, Verbindungen und Wörter der detaillierten Vorlage (Letter)', () => {
     const sheets = createSheets({ ...request, extent: 'detailed', format: 'Letter' });
     const sheet = sheets.find((s) => s.cells.some((c) => c.kind === 'sentence'))!;

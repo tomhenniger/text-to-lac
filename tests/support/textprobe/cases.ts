@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { PROBE_TEXTS } from '../../../src/engine/align/texts.ts';
+import { PROBE_TEXTS, SHORT_TEXTS, words } from '../../../src/engine/align/texts.ts';
 import { type FontFace, faceOf } from '../../../src/engine/font/face.ts';
 import { type AlignInput, START_FONTS } from '../../../src/engine/align/types.ts';
 import type { Lang } from '../../../src/engine/types.ts';
@@ -11,9 +11,10 @@ import { HAND, type Hand, type Page, writePage } from './writer.ts';
 /**
  * Drei Sorten Startvorlagen, nie aus der Quelle der Seite: „ähnlich“ gleicher Schrifttyp, „fremd“ alle übrigen
  * Schriften zusammen (so startet die Anwendung ohne eigene Schrift), „schlecht“ eine einzige unpassende Schrift.
- * „eigen“ gibt es nur bei echten Zeichen (UJI): erste Sitzung als Vorlage, zweite auf der Seite.
+ * „eigen“ und „minimum“ gibt es nur bei echten Zeichen (UJI): erste Sitzung als Vorlage, zweite auf der Seite;
+ * „minimum“ kennt davon nur a–z und . , ! ? und nimmt die eingebauten Schriften dazu, wie die Anwendung.
  */
-export type Start = 'eigen' | 'ähnlich' | 'fremd' | 'schlecht';
+export type Start = 'eigen' | 'minimum' | 'ähnlich' | 'fremd' | 'schlecht';
 export interface Case {
   set: 'abstimmen' | 'prüfen';
   source: string;
@@ -22,6 +23,8 @@ export interface Case {
   scan: boolean;
   seed: number;
   lang: Lang;
+  /** Statt der ganzen Seite: der Kurztext oder die ersten n Wörter. */
+  length?: 'kurz' | number;
   /** Auf die linierte Vorlage geschrieben und wieder eingelesen. */
   paper?: Camera;
 }
@@ -49,11 +52,11 @@ export function fontCases(set: Case['set'], per = 1, base = set === 'prüfen' ? 
 }
 
 /** Echte Zeichen von `count` Schreibern; verbunden wird künstlich. */
-export function ujiCases(set: Case['set'], count = 5): Case[] {
+export function ujiCases(set: Case['set'], count = 5, starts: readonly Start[] = ['eigen', 'fremd']): Case[] {
   if (!hasUji()) return [];
   const names = [...ujiAll().keys()].filter((n) => n.startsWith(set === 'prüfen' ? 'tst' : 'trn') && n.endsWith('-02'));
   return Array.from({ length: count }, (_, i) => names[Math.floor((i * names.length) / count)]!).flatMap((source, i) =>
-    [false, true].flatMap((joined) => (['eigen', 'fremd'] as const).map((start): Case => ({ set, source, joined, start, scan: i % 2 === 1, seed: (set === 'prüfen' ? 9000 : 900) + i * 10 + (joined ? 1 : 0), lang: 'en' }))),
+    [false, true].flatMap((joined) => starts.map((start): Case => ({ set, source, joined, start, scan: i % 2 === 1, seed: (set === 'prüfen' ? 9000 : 900) + i * 10 + (joined ? 1 : 0), lang: 'en' }))),
   );
 }
 
@@ -82,17 +85,21 @@ export function build(c: Case): { page: Page; start: FontFace[]; baselines?: Ali
   const real = c.source.includes('_');
   const script = real ? ujiAll().get(c.source)! : fontScript(c.source);
   const family = c.source.replace(/^EMS|^Hershey/, '').slice(0, 5);
+  const first = (): Script => ujiAll().get(c.source.replace(/-02$/, '-01'))!;
   const start =
     c.start === 'eigen'
-      ? [ujiAll().get(c.source.replace(/-02$/, '-01'))!]
-      : c.start === 'ähnlich'
+      ? [first()]
+      : c.start === 'minimum'
+        ? [{ ...first(), glyphs: new Map([...first().glyphs].filter(([k]) => /^[a-z.,!?]$/.test(k))) }, ...START_FONTS.map(fontScript)]
+        : c.start === 'ähnlich'
         ? [fontScript(LIKE[c.source]!)]
         : c.start === 'schlecht'
           ? [fontScript(BAD[c.source]!)]
           : START_FONTS.filter((n) => real || !n.includes(family)).map(fontScript);
-  const page = writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan });
+  const text = c.length === 'kurz' ? SHORT_TEXTS[c.lang] : words(PROBE_TEXTS[c.lang]).slice(0, c.length).join(' ');
+  const page = writePage(text, script, handFor(c), c.seed, { scan: c.scan });
   const read = c.paper ? onPaper(page, c.lang, c.paper, c.seed) : { page, kept: 1 };
   return { ...read, start: start.map((s) => faceOf(toHandFont([s], s.name))) };
 }
 
-export const label = (c: Case): string => `${c.source} ${c.joined ? 'verbunden' : 'Druck'} ${c.start}${c.scan ? ' Scan' : ''}${c.paper ? (!c.paper.tiltX ? ' Scanner' : ' Foto') : ''} ${c.lang} #${c.seed}`;
+export const label = (c: Case): string => `${c.source} ${c.joined ? 'verbunden' : 'Druck'} ${c.start}${c.scan ? ' Scan' : ''}${c.paper ? (!c.paper.tiltX ? ' Scanner' : ' Foto') : ''}${c.length ? ` ${c.length}` : ''} ${c.lang} #${c.seed}`;

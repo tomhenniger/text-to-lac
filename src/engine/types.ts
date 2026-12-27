@@ -54,6 +54,15 @@ export interface GlyphEntry {
   variants: Glyph[];
 }
 
+/** Abstand eines Buchstabenpaars in Font-Einheiten, zusätzlich zu den Vorbreiten und `style.letterSpacing`. */
+export interface PairSpacing {
+  left: string;
+  right: string;
+  gap: number;
+  /** Wie oft das Paar gemessen wurde. */
+  count: number;
+}
+
 export interface HandFont {
   format: 'handschrift-font';
   version: 2;
@@ -66,6 +75,10 @@ export interface HandFont {
   spaceWidth: number;
   glyphs: GlyphEntry[];
   style: StyleProfile;
+  /** Fehlt, solange keine Abstände gemessen sind. */
+  pairs?: PairSpacing[];
+  /** So groß schreibt die Hand auf Papier: Versalhöhe in mm, am Prüfblatt gemessen. */
+  size?: number;
 }
 
 export type ProcessKind = 'draw' | 'fill' | 'cut';

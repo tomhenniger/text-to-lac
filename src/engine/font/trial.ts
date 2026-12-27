@@ -8,7 +8,7 @@ import { completeFace } from './supplement.ts';
 /** Woher eine Form stammt: selbst geschrieben, aus eigenen Zeichen gebaut oder aus einer eingebauten Schrift geliehen. */
 export type Origin = 'own' | 'derived' | 'borrowed';
 
-export interface ProofRequest {
+export interface TrialRequest {
   font: HandFont;
   text: string;
   /** Versalhöhe und Zeilenbreite in mm. */
@@ -17,7 +17,7 @@ export interface ProofRequest {
   lineHeight?: number;
   seed?: number;
 }
-export interface Proof {
+export interface Trial {
   w: number;
   h: number;
   groups: { origin: Origin; strokes: Stroke[] }[];
@@ -28,7 +28,7 @@ export interface Proof {
 const originOf = (source: string | undefined): Origin => (source === 'derived' || source === 'borrowed' ? source : 'own');
 
 /** Probetext in einer unfertigen Handschrift; Ergänztes ist getrennt, damit die Oberfläche es blass zeigen kann. */
-export function proofOf({ font, text, size, width, lineHeight = 2, seed = 42 }: ProofRequest, helpers: readonly FontFace[]): Proof {
+export function trialOf({ font, text, size, width, lineHeight = 2, seed = 42 }: TrialRequest, helpers: readonly FontFace[]): Trial {
   const face = completeFace(faceOf(font), helpers);
   const layout = layoutText(newTextLayer(text, face, { size, width, lineHeight, seed }), face);
   const groups: Record<Origin, Stroke[]> = { own: [], derived: [], borrowed: [] };

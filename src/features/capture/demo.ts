@@ -1,21 +1,21 @@
 import { loadBuiltinFont } from '../../engine/font/builtin.ts';
 import { newFont } from '../../engine/font/build.ts';
-import type { Proof } from '../../engine/font/proof.ts';
+import type { Trial } from '../../engine/font/trial.ts';
 import type { HandFont, Lang } from '../../engine/types.ts';
 import { drawing } from '../../workers/client.ts';
 import { slotsOf } from './cells.ts';
 
-const cache = new Map<string, Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Proof>>>();
+const cache = new Map<string, Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Trial>>>();
 
 /** Derselbe Satz nach jeder Stufe, mit der echten Ergänzung und einer eingebauten Schrift als Beispielhand. */
-export function demoStrips(lang: Lang, text: string): Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Proof>> {
+export function demoStrips(lang: Lang, text: string): Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Trial>> {
   const key = lang + text;
   const known = cache.get(key) ?? make(lang, text);
   cache.set(key, known);
   return known;
 }
 
-async function make(lang: Lang, text: string): Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Proof>> {
+async function make(lang: Lang, text: string): Promise<Record<'minimum' | 'basic' | 'detailed' | 'sample', Trial>> {
   const hand = (await loadBuiltinFont('EMSFelix'))!;
   const own = (keys: ReadonlySet<string> | null, life: number, connect = 0): HandFont => {
     const font = newFont('demo', 'demo', 'basic', '');
@@ -28,7 +28,7 @@ async function make(lang: Lang, text: string): Promise<Record<'minimum' | 'basic
     };
   };
   const minimum = new Set(slotsOf('minimum', lang, '').map((s) => s.key));
-  const run = (font: HandFont, seed: number): Promise<Proof> => drawing.run('proof', { font, text, size: 6, width: null, seed });
+  const run = (font: HandFont, seed: number): Promise<Trial> => drawing.run('trial', { font, text, size: 6, width: null, seed });
   const [a, b, c, d] = await Promise.all([run(own(minimum, 0.2), 4), run(own(null, 0.6), 5), run(own(null, 1.4), 6), run(own(null, 1.4, 0.7), 21)]);
   return { minimum: a, basic: b, detailed: c, sample: d };
 }

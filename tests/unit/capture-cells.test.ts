@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { captureGlyph, newFont, openTasks, putGlyph } from '../../src/engine/font/build.ts';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
-import { proofOf } from '../../src/engine/font/proof.ts';
+import { trialOf } from '../../src/engine/font/trial.ts';
 import { bbox } from '../../src/engine/geometry.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { cellSize, filledCells, inkOf, pagesOf, shapeOf, slotsOf } from '../../src/features/capture/cells.ts';
@@ -38,7 +38,7 @@ it('der Probetext trennt Eigenes von Ergänztem', async () => {
   const hand = (await loadBuiltinFont('EMSFelix'))!;
   let font = newFont('f', 'f', 'basic', '');
   for (const k of 'abn') font = putGlyph(font, k, { ...hand.glyphs.get(k)![0]!, id: k, source: 'screen' }, '');
-  const proof = proofOf({ font, text: 'Bann', size: 5, width: null }, [hand]);
+  const proof = trialOf({ font, text: 'Bann', size: 5, width: null }, [hand]);
   const count = Object.fromEntries(proof.groups.map((g) => [g.origin, g.strokes.length]));
   expect(count.own).toBeGreaterThan(0);
   expect(count.borrowed! + count.derived!).toBeGreaterThan(0);

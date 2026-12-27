@@ -4,7 +4,7 @@ import { report } from '../../app/notify.ts';
 import { back } from '../../app/route.ts';
 import { WizardFrame } from '../../app/wizard-frame.tsx';
 import { coverage } from '../../engine/font/build.ts';
-import type { Proof } from '../../engine/font/proof.ts';
+import type { Trial } from '../../engine/font/trial.ts';
 import { type Extent, isPrintable } from '../../engine/template/charset.ts';
 import { charsOf, createSampleSheets, createSheets, type PaperFormat, sampleArt, sheetArt } from '../../engine/template/sheet.ts';
 import { useFormat } from '../../i18n/format.ts';
@@ -42,7 +42,7 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
   const [medium, setMedium] = useState<'screen' | 'paper' | null>(null);
   const [typed, setTyped] = useState(text || t.onlyExample);
   const [busy, setBusy] = useState(false);
-  const [strips, setStrips] = useState<Partial<Record<Rung, Proof>>>({});
+  const [strips, setStrips] = useState<Partial<Record<Rung, Trial>>>({});
   const id = useId();
   const on = medium ?? (touch ? 'screen' : 'paper');
   const pick = (umfang: Choice): void => step('wahl', { umfang, ...(umfang !== 'text' && { text: null }) }, true);

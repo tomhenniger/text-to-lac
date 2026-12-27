@@ -50,54 +50,86 @@ const FORMATS: PaperFormat[] = ['A4', 'Letter'];
 
 /** Liest eine ausgefüllte Vorlage ein (v2 oder v1). Wirft `EngineError` mit einem Text für die Oberfläche. */
 export function scanPage(img: Rgba, opt: ScanOptions = {}): ScannedPage {
-  const { sheet, align } = locate(img);
+  const { sheet, align, bow } = locate(img);
   if (sheet.id?.extent === 'sample') throw new EngineError('scan-is-sample', { de: 'Das ist eine Seite der Textprobe. Lies sie dort ein.', en: 'This page belongs to the writing sample. Import it there.' });
-  const warp = flatten(img, sheet, align);
+  const warp = flatten(img, sheet, align, bow);
   opt.onProgress?.(0.08);
   return { sheet, cells: readCells(img, sheet, align, warp, opt), blurMm: align.blurMm, pxPerMm: align.pxPerMm };
 }
 
-export function locate(img: Rgba): { sheet: Sheet; align: Alignment } {
+/** Höhe der Wölbung in mm über die Blattbreite, gemessen von Eckmarke zu Eckmarke. */
+export type Bow = (x: number) => number;
+
+/** Weist Bilder ab, die zu groß für den Speicher oder zu klein zum Lesen sind. */
+export function checkPhoto(img: Rgba): void {
   if (img.w * img.h > MAX_PIXELS) throw new EngineError('image-too-large', { de: 'Das Bild hat mehr als 50 Megapixel.', en: 'The image has more than 50 megapixels.' });
   if (Math.min(img.w, img.h) < 700) throw new EngineError('scan-too-small', { de: 'Das Bild ist zu klein. Nimm das Original der Kamera, nicht eine verkleinerte Kopie.', en: 'The image is too small. Use the original photo, not a resized copy.' });
+}
+
+export const blurred = (a: Alignment): boolean => a.blurMm > 0.75 || a.pxPerMm < 5;
+export const blurError = (): EngineError => new EngineError('scan-blurred', { de: 'Das Bild ist zu unscharf oder zu klein. Halte die Kamera ruhig und fotografiere das Blatt formatfüllend.', en: 'The image is too blurry or too small. Hold the camera still and fill the frame with the sheet.' });
+
+export function locate(img: Rgba): { sheet: Sheet; align: Alignment; bow: Bow } {
+  checkPhoto(img);
   const pages = FORMATS.map((f) => {
     const { w, h } = pageSize(f);
     return { positions: markerPositions(w, h), size: 6 };
   });
-  let blurred = false;
+  let blurry = false;
   for (const p of findPlacements(img, pages)) {
     for (const [i, page] of pages.entries()) {
       const align = refine(img, p.toImage, page);
       if (!align) continue;
-      const sheet = readId(img, align.toImage, pageSize(FORMATS[i]!).w);
-      if (align.blurMm > 0.75 || align.pxPerMm < 5) blurred = true;
-      else if (sheet) return { sheet, align };
+      const found = readId(img, align.toImage, pageSize(FORMATS[i]!).w);
+      if (blurred(align)) blurry = true;
+      else if (found) return { ...found, align };
     }
   }
-  if (blurred) throw new EngineError('scan-blurred', { de: 'Das Bild ist zu unscharf oder zu klein. Halte die Kamera ruhig und fotografiere das Blatt formatfüllend.', en: 'The image is too blurry or too small. Hold the camera still and fill the frame with the sheet.' });
+  if (blurry) throw blurError();
   throw new EngineError('scan-no-id', { de: 'Die Seitenkennung oben auf dem Blatt ist nicht lesbar. Ist sie verdeckt oder überschrieben?', en: 'The page code at the top of the sheet cannot be read. Is it covered or written over?' });
 }
 
+/** Mögliche Wölbungen, flache zuerst. Jede Lesung prüft 16 Bit Prüfsumme und 4 Bit Version, die paar Dutzend Versuche raten also nichts zusammen. */
+const BOWS: readonly (readonly [bow: number, lean: number])[] = Array.from({ length: 33 }, (_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25).flatMap((b) => [0, -1, 1].map((l) => [b, l * Math.abs(b) * 0.8] as const));
+
+/** Helligkeit einer Stelle auf dem Blatt, gemittelt über 0,7 mm. */
+export const lumaAt = (img: Rgba, h: Homography) => (x: number, y: number): number => {
+  let s = 0;
+  for (const dx of [-0.35, 0, 0.35]) for (const dy of [-0.35, 0, 0.35]) s += sampleLuma(img, ...applyH(h, [x + dx, y + dy]));
+  return s / 9;
+};
+
+/** Liest ein Kennungsfeld bei jeder Wölbung, bis `decode` etwas Gültiges erkennt. `from` und `to` sind die Mitten der Eckmarken. */
+export function readCode<T>(at: (x: number, y: number) => number, box: { x: number; y: number; module: number; columns: number; rows: number }, from: number, to: number, black: number, decode: (bits: boolean[]) => T | null): { found: T; bow: Bow } | null {
+  for (const [b, lean] of BOWS) {
+    const bow: Bow = (x) => {
+      const t = (x - from) / (to - from);
+      return 4 * t * (1 - t) * (b + lean * (1 - 2 * t));
+    };
+    const values = Array.from({ length: box.columns * box.rows }, (_, i) => {
+      const x = box.x + ((i % box.columns) + 0.5) * box.module;
+      return at(x, box.y + (Math.floor(i / box.columns) + 0.5) * box.module + bow(x));
+    });
+    // Weiß wandert mit dem Schatten: je Stelle der hellste Wert der Umgebung.
+    const bits = values.map((v, i) => {
+      const col = i % box.columns;
+      let white = 0;
+      for (let k = Math.max(0, col - 6); k <= Math.min(box.columns - 1, col + 6); k++) for (let r = 0; r < box.rows; r++) white = Math.max(white, values[k + r * box.columns]!);
+      return v < (white + black) / 2;
+    });
+    const found = decode(bits);
+    if (found) return { found, bow };
+  }
+  return null;
+}
+
 /** Liest erst die Kennung der v2-Vorlage, sonst die sechs Kästchen der v1-Vorlage. */
-function readId(img: Rgba, h: Homography, pageW: number): Sheet | null {
-  const at = (x: number, y: number): number => {
-    let s = 0;
-    for (const dx of [-0.35, 0, 0.35]) for (const dy of [-0.35, 0, 0.35]) s += sampleLuma(img, ...applyH(h, [x + dx, y + dy]));
-    return s / 9;
-  };
+function readId(img: Rgba, h: Homography, pageW: number): { sheet: Sheet; bow: Bow } | null {
+  const at = lumaAt(img, h);
   const black = Math.max(at(15, 15), at(pageW - 15, 15));
-  const [ox, oy] = idOrigin(pageW);
-  const m = ID_BOX.module;
-  const values = Array.from({ length: ID_BITS }, (_, i) => at(ox + ((i % ID_COLUMNS) + 0.5) * m, oy + (Math.floor(i / ID_COLUMNS) + 0.5) * m));
-  // Weiß wandert mit dem Schatten: je Stelle der hellste Wert der Umgebung.
-  const bits = values.map((v, i) => {
-    const col = i % ID_COLUMNS;
-    let white = 0;
-    for (let k = Math.max(0, col - 6); k <= Math.min(ID_COLUMNS - 1, col + 6); k++) white = Math.max(white, values[k]!, values[k + ID_COLUMNS]!);
-    return v < (white + black) / 2;
-  });
-  const sheet = sheetFromBits(bits);
-  if (sheet) return sheet;
+  const [x, y] = idOrigin(pageW);
+  const code = readCode(at, { x, y, module: ID_BOX.module, columns: ID_COLUMNS, rows: ID_BITS / ID_COLUMNS }, 11, pageW - 11, black, sheetFromBits);
+  if (code) return { sheet: code.found, bow: code.bow };
   if (pageW !== 210) return null;
   let id = 0;
   for (let b = 0; b < V1_ID.bits; b++) {
@@ -107,11 +139,11 @@ function readId(img: Rgba, h: Homography, pageW: number): Sheet | null {
     if (white - black < 30) return null;
     if (v < (white + black) / 2) id |= 1 << b;
   }
-  return id >= 1 && id <= V1_PAGES ? legacySheet(id - 1) : null;
+  return id >= 1 && id <= V1_PAGES ? { sheet: legacySheet(id - 1), bow: () => 0 } : null;
 }
 
 /** Misst an Grundlinien und Rahmen, wie weit das Papier von der Ebene abweicht. */
-export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) => Point {
+export function flatten(img: Rgba, sheet: Sheet, align: Alignment, bow: Bow): (p: Point) => Point {
   const h = align.toImage;
   const reach = 1.3;
   const N = 40;
@@ -125,7 +157,8 @@ export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) =
       const t = (k + 0.5) / K;
       for (let i = 0; i <= N; i++) {
         const d = -reach + (2 * reach * i) / N;
-        rows[i]!.push(sampleLuma(img, ...applyH(h, [from[0] + (to[0] - from[0]) * t + across[0] * d, from[1] + (to[1] - from[1]) * t + across[1] * d])));
+        const x = from[0] + (to[0] - from[0]) * t + across[0] * d;
+        rows[i]!.push(sampleLuma(img, ...applyH(h, [x, from[1] + (to[1] - from[1]) * t + across[1] * d + bow(x)])));
       }
     }
     const profile = rows.map((r) => quantile(r, lined ? 0.85 : 0.5));
@@ -148,7 +181,7 @@ export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) =
   const dx: { x: number; y: number; v: number }[] = [];
   for (const c of sheet.cells) {
     const y = offset([c.x + c.inkX, c.y + c.baseY], [c.x + c.w - 1, c.y + c.baseY], [0, 1]);
-    if (y !== null) dy.push({ x: c.x + c.w / 2, y: c.y + c.baseY, v: y });
+    if (y !== null) dy.push({ x: c.x + c.w / 2, y: c.y + c.baseY, v: y + bow(c.x + c.w / 2) });
     // Die linierte Seite hat keine senkrechten Linien.
     const x = lined ? null : offset([c.x, c.y + 0.6], [c.x, c.y + c.h - 0.6], [1, 0]);
     if (x !== null) dx.push({ x: c.x, y: c.y + c.h / 2, v: x });

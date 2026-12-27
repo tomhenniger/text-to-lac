@@ -12,7 +12,13 @@ export interface FontFace {
   /** Länge des längsten Schlüssels in Zeichen. */
   longestKey: number;
   style: StyleProfile;
+  /** Zusatzabstand je Paar in Font-Einheiten; Schlüssel aus `pairKey`. */
+  pairs?: ReadonlyMap<string, number>;
+  size?: number;
 }
+
+/** Bei Schlüsseln aus mehreren Zeichen zählen die beiden, die sich berühren. */
+export const pairKey = (left: string, right: string): string => `${[...left].at(-1)}\n${[...right][0]}`;
 
 export const V1_METRICS: FontMetrics = { upem: 1000, cap: 700, xHeight: 480, ascent: 750, descent: -250 };
 
@@ -48,4 +54,6 @@ export const faceOf = (font: HandFont): FontFace =>
     spaceWidth: font.spaceWidth,
     glyphs: new Map(font.glyphs.filter((g) => g.variants.length).map((g) => [g.key.normalize('NFC'), g.variants])),
     style: font.style,
+    ...(font.pairs && { pairs: new Map(font.pairs.map((p) => [pairKey(p.left, p.right), p.gap])) }),
+    ...(font.size !== undefined && { size: font.size }),
   });
