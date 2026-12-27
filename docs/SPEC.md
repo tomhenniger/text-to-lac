@@ -129,6 +129,30 @@ Ein-Linien-Schriften bleiben, TTF/OTF als Umriss auch.
 - **Foto-Stile** aus v1: Linien, Kreuzschraffur, Wellen, Spirale, ASCII, Konturen, Flächen füllen, Stipple.
 - **SVG**: Umrisse, Mittellinie, Füllen.
 
+## 6a. Generatoren
+
+Tom, 27.12.: die übrigen Werkzeuge (QR, 3D, …) ebenfalls überarbeiten, dazu weitere Zeichnungs-Generatoren, etwa
+mehrere Ansichten eines 3D-Modells gleichzeitig und Schattierung. Maßstab ist das Blatt aus dem Drucker: Jeder
+Generator kennt die Stiftbreite, erzeugt lange durchgehende Striche statt vieler kurzer und sieht mit seinen
+Vorgabewerten schon gut aus.
+
+**3D-Modell** (STL, OBJ, 3MF, denn 3MF ist das Format der Bambu-Nutzer)
+- *Ansicht*: frei drehen, Voreinstellungen, parallel oder perspektivisch, verdeckte Kanten weglassen oder stricheln
+- *Schattierung*: Licht von wählbarer Seite, Schraffur, Kreuzschraffur in Tonstufen, Schraffur entlang der
+  Oberfläche, Punktieren; Schlagschatten wahlweise; immer kombinierbar mit Kanten und Umriss
+- *Ansichtenblatt*: mehrere Ansichten auf einem Blatt, als technische Zeichnung (Vorne, Seite, Oben,
+  Isometrie in richtiger Anordnung und gleichem Maßstab, Hauptmaße, Schriftfeld, auf Wunsch Schnitt) oder als freies
+  Raster (Drehfolge, eigene Ansichten), jede Ansicht mit eigenem Stil
+- Beschriftung wahlweise in der eigenen Handschrift
+
+**Bestehende**: QR und Spotify bleiben zuverlässig lesbar (im Test wirklich dekodiert, mit der gewählten
+Stiftbreite gezeichnet), QR mit mehreren Füllarten. Papier/Raster, Stift-Test, Formen, Raumfüller, Spirograph,
+Labyrinth, Funktionsplotter, Stipple und Waveform bekommen bessere Vorgaben, sinnvolle Grenzen und Voreinstellungen.
+
+**Neue**: Höhenlinien, Strömungsfelder, Joy-Division-Linien, Truchet-Kacheln, Voronoi, Harmonograph, Pflanzen
+(L-System), Mandala, Fadenbild aus Foto, Umschläge und Karten mit Adressfeld für die eigene Handschrift. Lieber
+weniger, die alle gut sind. Was nicht überzeugt, fliegt raus.
+
 ## 7. Ausgabe
 
 - Stiftwege ordnen (kurze Leerfahrten, Striche umkehrbar), Dauer schätzen, Abspielen als Simulation mit
