@@ -129,6 +129,27 @@ Ein-Linien-Schriften bleiben, TTF/OTF als Umriss auch.
 - **Foto-Stile** aus v1: Linien, Kreuzschraffur, Wellen, Spirale, ASCII, Konturen, Flächen füllen, Stipple.
 - **SVG**: Umrisse, Mittellinie, Füllen.
 
+## 6b. Stifte
+
+Tom, 27.12.: mehrfarbige Schrift mit verschiedenen Stärken, Stift je Ebene einstellbar, Einstellungen auf andere
+Ebenen übertragbar.
+
+- **Stift** = Art, Breite, Farbe, Tempo. Vorlagen sind die Stifte der Bambu Suite: Fine Point 0,3/0,5/0,7, Gel
+  0,5/1,0, Marker 1,0/2,5, Water Color 2,0/2,5, je mit den Farben der Suite. Eigene Stifte (Breite, Farbe, Name)
+  gehen auch und werden im Projekt gespeichert.
+- **Je Ebene** ein Stift. Übertragen: Stift kopieren und einfügen, Pipette von Ebene zu Ebene, auf alle markierten,
+  auf alle Ebenen, „überall ersetzen“ (alle Ebenen und Textstellen mit diesem Stift). Alles in einem Schritt rückgängig.
+- **Im Text** ein anderer Stift für markierte Stellen (Buchstabe, Wort, Zeile), dazu Automatik: je Zeile, je Wort,
+  je Buchstabe im Wechsel oder zufällig aus einer Auswahl. Ändert man den Text, bleiben die Stellen an ihren Wörtern.
+- **Strichstärke** über die Stiftbreite hinaus durch mehrere versetzte Züge mit demselben Stift, passend zur
+  Breite. Zweitstrich mit eigenem Stift als Schatten oder Kontur.
+- Die Vorschau zeigt echte Breite und Farbe. Flächen und Schraffuren richten sich nach der Breite.
+- **Ausgabe**: Die Suite speichert den Stift je Objekt als `toolhead_setting` (Name der Vorlage) neben `color` am
+  Objekt in `2D/2dmodel.json` und das Tempo als `KCPenDraw: { speed }` in `object_settings` (so in echten
+  Suite-Dateien, FileVersion 01.03.00.00). v1 hat beides nie gesetzt. Eigene Stifte bekommen die nächstliegende
+  Vorlage. Je Stift ein Objekt je Ebene, nach Stift sortiert, damit wenig gewechselt wird; vor dem Export steht
+  dort, welche Stifte in welcher Reihenfolge gebraucht werden. Wahlweise eine Datei je Stift.
+
 ## 7. Ausgabe
 
 - Stiftwege ordnen (kurze Leerfahrten, Striche umkehrbar), Dauer schätzen, Abspielen als Simulation mit
