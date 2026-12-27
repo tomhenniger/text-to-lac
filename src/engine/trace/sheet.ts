@@ -19,16 +19,7 @@ export function detectSheet(img: Rgba): Quad | null {
   const sheet = components(mask, 1, 4).sort((a, b) => b.pixels.length - a.pixels.length)[0];
   if (!sheet || sheet.pixels.length < w * h * 0.15) return null;
   const pts = Array.from(sheet.pixels, (p): Point => [p % w, Math.floor(p / w)]);
-  const far = (f: (p: Point) => number): Point => pts.reduce((a, b) => (f(b) > f(a) ? b : a));
-  // Größtes Viereck in der Hülle: erst die weitesten Punkte, dann jede Ecke einzeln nach außen ziehen.
-  let quad: Quad = [far(([x, y]) => -x - y), far(([x, y]) => x - y), far(([x, y]) => x + y), far(([x, y]) => y - x)];
-  const hull = convexHull(pts);
-  for (let round = 0; round < 6; round++)
-    quad = quad.map((_, i) => {
-      // Nur auf der eigenen Seite der Diagonale, sonst springt die Ecke auf die gegenüberliegende.
-      const [a, b] = [quad[(i + 3) % 4]!, quad[(i + 1) % 4]!];
-      return hull.reduce((m, p) => (cross(a, b, p) < cross(a, b, m) ? p : m), quad[i]!);
-    }) as Quad;
+  const quad = hullQuad(pts);
   const area = Math.abs(quad.reduce((s, p, i) => s + p[0] * quad[(i + 1) % 4]![1] - quad[(i + 1) % 4]![0] * p[1], 0)) / 2;
   // Die Zeichnung reißt Löcher ins Blatt; für „ist es ein Viereck?“ zählt die Fläche samt Löchern.
   const own: Mask = { data: new Uint8Array(w * h), w, h };
@@ -46,9 +37,24 @@ export function detectSheet(img: Rgba): Quad | null {
   }) as Quad;
 }
 
+/** Größtes Viereck in der Hülle einer Punktmenge, im Uhrzeigersinn ab oben links. */
+export function hullQuad(pts: readonly Point[]): Quad {
+  const far = (f: (p: Point) => number): Point => pts.reduce((a, b) => (f(b) > f(a) ? b : a));
+  // Größtes Viereck in der Hülle: erst die weitesten Punkte, dann jede Ecke einzeln nach außen ziehen.
+  let quad: Quad = [far(([x, y]) => -x - y), far(([x, y]) => x - y), far(([x, y]) => x + y), far(([x, y]) => y - x)];
+  const hull = convexHull(pts);
+  for (let round = 0; round < 6; round++)
+    quad = quad.map((_, i) => {
+      // Nur auf der eigenen Seite der Diagonale, sonst springt die Ecke auf die gegenüberliegende.
+      const [a, b] = [quad[(i + 3) % 4]!, quad[(i + 1) % 4]!];
+      return hull.reduce((m, p) => (cross(a, b, p) < cross(a, b, m) ? p : m), quad[i]!);
+    }) as Quad;
+  return quad;
+}
+
 const cross = (a: Point, b: Point, p: Point): number => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 
-function convexHull(input: Point[]): Point[] {
+function convexHull(input: readonly Point[]): Point[] {
   const pts = [...input].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list: Point[]): Point[] => {
     const out: Point[] = [];

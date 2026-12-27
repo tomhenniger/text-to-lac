@@ -92,14 +92,12 @@ export const RESOLUTION_EPS = [0.3, 0.1, 0.03, 0.01, 0] as const;
 export function placeLayers(doc: Doc, drawings: ReadonlyMap<string, Drawing>): PlotGroup[] {
   const eps = RESOLUTION_EPS[doc.resolution - 1]!;
   const out: PlotGroup[] = [];
+  const onMat = transformer({ x: doc.paper.matX, y: doc.paper.matY, scale: 1, rotation: doc.paper.rotation });
   for (const layer of doc.layers) {
     const d = drawings.get(layer.id);
     if (!layer.visible || !d) continue;
     const move = transformer(layer.transform);
-    const place = (p: Point): Point => {
-      const [x, y] = move(p);
-      return [x + doc.paper.matX, y + doc.paper.matY];
-    };
+    const place = (p: Point): Point => onMat(move(p));
     for (const g of d.groups) {
       const strokes = mapStrokes(g.strokes, place).map((s) => simplify(s, eps)).filter((s) => s.length > 1 && strokeLength(s) > 0);
       if (strokes.length) out.push({ layerId: layer.id, name: [layer.name, g.name].filter(Boolean).join(' · '), color: g.color ?? layer.pen.color, penWidth: layer.pen.width, process: layer.process, strokes });

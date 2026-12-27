@@ -5,11 +5,13 @@ import type { GeneratorInput } from '../engine/generators/index.ts';
 import { loadModel } from '../engine/model3d/load.ts';
 import { shrink } from '../engine/imaging/image.ts';
 import { extractPalette } from '../engine/imaging/palette.ts';
+import { encodePng } from '../engine/imaging/png.ts';
 import type { Rgba } from '../engine/imaging/raster.ts';
 import { buildLac } from '../engine/output/lac.ts';
 import { ExportBlockedError } from '../engine/output/guard.ts';
 import { thumbnail, toPng } from '../engine/output/picture.ts';
 import { drawLayer, planRoute } from '../engine/plot/document.ts';
+import { plateImage, readLooseSheet, readPlate, sheetFromCorners, turnSheet } from '../engine/plate/index.ts';
 import { scanPage } from '../engine/scan/index.ts';
 import { createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
@@ -79,6 +81,11 @@ const handlers: Handlers = {
   },
   scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
+  plate: async ({ imageId, corners, turn }, onProgress) => readPlate(await needImage(imageId), { corners, turn, onProgress }),
+  plateSheet: async ({ imageId, lens, corners, snap }) => sheetFromCorners(await needImage(imageId), lens, corners, snap),
+  turnSheet: async ({ imageId, lens, sheet, quarter }) => turnSheet(await needImage(imageId), lens, sheet, quarter),
+  plateImage: async ({ imageId, lens }) => encodePng(plateImage(await needImage(imageId), lens)),
+  looseSheet: async ({ imageId, corners, paper }) => readLooseSheet(await needImage(imageId), corners, paper),
   palette: async ({ imageId, count }) => extractPalette(shrink(await needImage(imageId), 300), count),
   preview: async ({ imageId, longest }) => shrink(await needImage(imageId), longest),
   route: ({ groups }) => planRoute(groups),

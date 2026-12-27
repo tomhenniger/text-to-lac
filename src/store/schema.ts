@@ -128,7 +128,7 @@ export const handFont: Check<HandFont> = (v, at, n) => {
 
 const mm = num(-10_000, 10_000);
 const transform = object<Transform>({ x: mm, y: mm, scale: num(0.001, 1000), rotation: num(-36_000, 36_000) });
-const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 1000), ruling: oneOf('none', 'lined', 'grid', 'dots'), rulingSpacing: num(1, 200), rulingTop: num(0, 1000), matX: mm, matY: mm });
+const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 1000), ruling: oneOf('none', 'lined', 'grid', 'dots'), rulingSpacing: num(1, 200), rulingTop: num(0, 1000), matX: mm, matY: mm, rotation: optional(num(-360, 360), 0) });
 const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen: object({ color: hex, width: num(0.05, 20) }), process: oneOf('draw', 'fill', 'cut') });
 const variation = object<Variation>({ rotation: num(0, 90), size: num(0, 1), baseline: num(0, 2), spacing: num(0, 2), wobble: num(0, 1), drift: num(0, 1), slant: num(0, 60) });
 const anchor = object<BezierAnchor>({ x: num(-COORD, COORD), y: num(-COORD, COORD), in: orNull(point), out: orNull(point) });

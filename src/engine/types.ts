@@ -91,6 +91,8 @@ export interface Paper {
   /** Lage der oberen linken Blattecke auf der Matte in mm. */
   matX: number;
   matY: number;
+  /** Drehung des Blatts auf der Matte um diese Ecke, Grad im Uhrzeigersinn. */
+  rotation: number;
 }
 
 export interface Pen {
