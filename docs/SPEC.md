@@ -161,6 +161,29 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
 Vorschau zeigt Matte und Blatt. „Lage einmessen“ zeichnet ein Kreuz auf ein Probeblatt; man misst zwei Abstände zum
 Rand, trägt sie ein, und der Versatz gilt ab dann für alle Projekte an diesem Drucker.
 
+## 5b. Prüfblatt
+
+Tom, 27.12.: eine Vorlage, um zu prüfen, wie gut die kopierte Schrift ist, mit festem Aufbau und vorgegebenem Text.
+
+Ein Klick in der Handschrift-Übersicht erzeugt ein A4-Blatt, immer gleich aufgebaut, damit man Fassungen vergleichen kann:
+1. **Vergleich**: drei Sätze, vom Drucker geschrieben, darunter je eine leere Zeile, in die man denselben Satz von Hand
+   schreibt. Der erste Satz enthält jeden Buchstaben samt Umlauten und ß.
+2. **Alphabet**: alle Zeichen einmal, Ergänztes (§4) mit kleinem Punkt markiert.
+3. **Wiederholung**: Wörter mit vielen gleichen Buchstaben („nennen“, „Kaffeesatz“, „Mississippi“), zeigt Kopien.
+4. **Verbindungen**: sch, ch, ck, tt, ei, st und Wörter damit.
+5. **Alltag**: Datum, Adresse, Uhrzeit, Betrag, Gruß.
+6. **Größen**: derselbe kurze Satz in 3, 4, 6 und 9 mm.
+7. **Maß**: ein Winkel mit 50 mm Kantenlänge zum Nachmessen und die Stiftangabe.
+Fußzeile: Schrift, Datum, Startwert, Einstellungen. Beschriftungen in kleiner Ein-Linien-Schrift, nicht in der eigenen.
+
+**Auswerten.** Das ausgefüllte Blatt fotografieren und hineinziehen: Die Anwendung misst gedruckte gegen eigene Zeilen
+(Neigung, Buchstabenhöhe, Buchstaben- und Wortabstand, Grundlinie, Buchstabenform) und nennt die größten Unterschiede in
+Worten („Du schreibst 6 % enger und etwas steiler“). „Übernehmen“ passt das Stilprofil an, einzelne Buchstaben mit großer
+Abweichung lassen sich gleich aus der eigenen Zeile ersetzen. Frühere Auswertungen bleiben zum Vergleich.
+
+**Auch ohne Drucken**: dieselbe Seite als Vorschau, und ein Ratespiel, das eigene und erzeugte Wörter mischt: „Welches hast du
+geschrieben?“ Keine Gesamtnote in Prozent: Eine Zahl für „Ähnlichkeit“ wäre erfunden.
+
 ## 6. Nachzeichnen
 
 - **Automatisch**: Foto oder Scan einer Zeichnung, Blatt erkennen oder vier Ecken ziehen, Hintergrund
