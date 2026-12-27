@@ -131,7 +131,7 @@ const handlers: Handlers = {
 };
 
 const needs = (l: Layer): { font: string | null; image: string | null; asset: string | null } => ({
-  font: l.type === 'text' || l.type === 'image' ? l.fontId : null,
+  font: l.type === 'text' || l.type === 'image' || l.type === 'generator' ? (l.fontId ?? null) : null,
   image: l.type === 'trace' || l.type === 'image' ? l.imageId : null,
   asset: l.type === 'generator' ? l.assetId : null,
 });

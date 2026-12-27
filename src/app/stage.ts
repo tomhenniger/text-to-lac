@@ -1,6 +1,7 @@
 import { createContext, type RefObject, type ReactNode, use, useLayoutEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { Box, CanvasTool, Overlay } from '../ui/canvas/index.ts';
+import type { IconName } from '../ui/icon.tsx';
 
 export interface Insets {
   left: number;
@@ -30,6 +31,11 @@ export interface Stage {
   /** Größerer Ausschnitt als das Blatt, etwa der ganze Zeichenbereich. */
   frame?: Box;
 }
+
+/** Was ein Ordner aus `src/features/` im Pro-Modus auf das Blatt legt, etwa ein Texteditor. Leer heißt: nichts Besonderes. */
+export const useStageParts = create<Partial<Pick<Stage, 'tool' | 'overlays' | 'hide' | 'under' | 'over'>>>(() => ({}));
+/** Ersetzt die Optionsleiste, solange etwas auf eine Antwort wartet, etwa die Pipette. */
+export const useOptionsBar = create<{ bar: { icon: IconName; label: string; content: ReactNode } | null }>(() => ({ bar: null }));
 
 export const useStageStore = create<{ stage: Stage | null }>(() => ({ stage: null }));
 

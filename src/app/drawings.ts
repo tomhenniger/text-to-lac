@@ -54,7 +54,7 @@ function remember(signature: string, d: LayerDrawing): void {
 
 /** Fassung der eigenen Schrift; sie kann sich ändern, ohne dass die Ebene es merkt. */
 const fontVersion = (l: Layer): string => {
-  const id = l.type === 'text' || l.type === 'image' ? l.fontId : null;
+  const id = l.type === 'text' || l.type === 'image' || l.type === 'generator' ? l.fontId : null;
   return id ? (useLibrary.getState().fonts.find((f) => f.id === id)?.updatedAt ?? '') : '';
 };
 
@@ -63,8 +63,12 @@ const LOOSE = new Set(['id', 'name', 'visible', 'locked', 'transform', 'process'
 function sameContent(a: Layer, b: Layer, pa: Paper, pb: Paper): boolean {
   if (a === b && pa === pb) return true;
   if (a.type !== b.type || (a.type === 'generator' && a.pen.width !== b.pen.width)) return false;
+  // Strichstärke, Zweitstrich, Rahmen und „Abstand nach Stiftbreite“ rechnen mit Stift und Größe; ob es zählt, sagt die Signatur.
+  const inked = b.lineWidth || b.second || (b.type === 'text' && b.frame) || ('params' in b && b.params.matchPen);
+  if (inked && (a.pen.width !== b.pen.width || a.process !== b.process || a.transform.scale !== b.transform.scale || a.transform.rotation !== b.transform.rotation)) return false;
   if (a.type === 'text' && a.onRuling && (pa !== pb || a.transform !== b.transform)) return false;
-  return Object.keys(b).every((k) => LOOSE.has(k) || a[k as keyof Layer] === b[k as keyof Layer]);
+  // Beide Seiten: Beim Widerrufen fehlt ein Schlüssel womöglich nur in der neuen Fassung.
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => LOOSE.has(k) || a[k as keyof Layer] === b[k as keyof Layer]);
 }
 
 const put = (id: string, change: Partial<Drawn>): void =>

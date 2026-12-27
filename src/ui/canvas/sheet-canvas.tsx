@@ -48,6 +48,7 @@ export function SheetCanvas({ view, label, under, children, className = '', ...p
     const { signal } = stop;
     const over = (): boolean => view.host.matches(':hover') || document.activeElement === view.host;
     const key = (e: KeyboardEvent): void => {
+      if (e.type === 'keydown') view.endClick();
       if (e.key === ' ' && over() && !isField(document.activeElement)) {
         e.preventDefault();
         if (e.type === 'keydown') view.setHand(true);
