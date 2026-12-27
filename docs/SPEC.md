@@ -221,8 +221,6 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 - Scan-Prüfstand: synthetische Seiten aus bekannten Strichen (Stiftbreite, Rauschen, Perspektive,
   Lichtverlauf, blaue und schwarze Tinte). v2 liegt bei mittlerem Abstand zur Wahrheit und bei der
   Strichzahl besser als `app/scan.js` auf denselben Seiten; die Zahlen stehen in `docs/PRUEFSTAND.md`.
-  Verglichen werden die auf dem Papier unterscheidbaren Striche: Wo die Vorlage eine Linie ohne Absetzen
-  zurückfährt, ist der Rückweg aus keinem Bild zu erkennen. Die ungefilterten Zahlen stehen daneben.
 - `.lac` aus v2 enthält dieselben Dateien und Felder wie die aus v1.
 - Ende-zu-Ende: erfassen (Bildschirm, Papier), Text schreiben, Zeichnung nachzeichnen, exportieren, neu
   laden, v1-Daten übernehmen; in Chromium und WebKit.

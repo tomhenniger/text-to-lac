@@ -26,7 +26,7 @@ const n = (v: number, d: number): string => v.toFixed(d).replace('.', ',');
 const head = (cols: string[]): string[] => [`| ${cols.join(' | ')} |`, `|${cols.map((_, i) => (i ? '--:' : '---')).join('|')}|`];
 const line = (cells: string[]): string => `| ${cells.join(' | ')} |`;
 const scanRow = (name: string, a: Score, b: Score): string =>
-  line([name, `${a.found}/${a.expected}`, `${b.found}/${b.expected}`, n(a.mean, 3), `**${n(b.mean, 3)}**`, n(a.p95, 2), `**${n(b.p95, 2)}**`, n(a.strokeError, 2), n(b.strokeError, 2), n(a.visibleError, 2), `**${n(b.visibleError, 2)}**`]);
+  line([name, `${a.found}/${a.expected}`, `${b.found}/${b.expected}`, n(a.mean, 3), `**${n(b.mean, 3)}**`, n(a.p95, 2), `**${n(b.p95, 2)}**`, n(a.strokeError, 2), `**${n(b.strokeError, 2)}**`]);
 
 const done = await pool<ScanResult | TraceResult>([...SCENARIOS.map((_, i) => () => one<ScanResult>('scan-one.ts', i)), ...DRAWINGS.map((_, i) => () => one<TraceResult>('trace-one.ts', i))]);
 const scans = done.slice(0, SCENARIOS.length) as ScanResult[];
@@ -40,7 +40,7 @@ const all = (v: 'v1' | 'v2'): Score => {
 const md = [
   '### Handschrift einlesen',
   '',
-  ...head(['Seite', 'gefunden v1', 'v2', 'Abstand v1 (mm)', 'v2', '95 % v1 (mm)', 'v2', 'Strichfehler v1', 'v2', 'sichtbar v1', 'v2']),
+  ...head(['Seite', 'gefunden v1', 'v2', 'Abstand v1 (mm)', 'v2', '95 % v1 (mm)', 'v2', 'Strichfehler v1', 'v2']),
   ...scans.map((s) => scanRow(s.title, s.v1, s.v2)),
   scanRow('**Alle**', all('v1'), all('v2')),
   '',
