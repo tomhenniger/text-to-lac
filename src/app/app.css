@@ -66,6 +66,8 @@
   .ui-simple[data-side] { grid-template-rows: auto 336px minmax(0, 1fr); }
   .ui-simple > header { gap: 8px; padding: 0 12px; }
   .ui-simple > header .ui-wide { display: none; }
+  .ui-simple > header > .ui-mid { position: static; transform: none; max-width: none; flex: 1 1 0; justify-content: center; }
+  .ui-simple > header > .ui-end { gap: 0; }
   .ui-side > .ui-scroll { padding: 22px 20px 26px; }
   .ui-side > footer { padding: 12px 20px 16px; }
   .ui-below { left: 0; right: 0; bottom: 0; padding: 8px 12px; background: var(--color-flaeche); border-top: 1px solid var(--color-linie); }

@@ -12,6 +12,7 @@ import { sheet as view } from '../../app/ui-state.ts';
 import { UnderlayImage } from '../../app/underlay.tsx';
 import { useDead } from '../../app/use-dead.ts';
 import { sheetToMat } from '../../engine/geometry.ts';
+import { AREA } from '../../engine/machine/a2l.ts';
 import { PAPERS } from '../../engine/papers.ts';
 import { PLATE } from '../../engine/plate/mat.ts';
 import { type Place, PLATE_QUESTIONS, type PlateReading, type PlateSheet, SHEET_DOUBTS, sheetCorners, type SheetPose, type Turn } from '../../engine/plate/index.ts';
@@ -26,11 +27,13 @@ import { Button, IconButton } from '../../ui/button.tsx';
 import { ACTUAL, Anchored, useZoom } from '../../ui/canvas/index.ts';
 import { TextArea } from '../../ui/field.tsx';
 import { Icon } from '../../ui/icon.tsx';
+import { Segmented } from '../../ui/choice.tsx';
 import { Menu, Select } from '../../ui/menu.tsx';
 import { Corners, type Quad, Zoomer } from '../../ui/parts.tsx';
 import { Busy, Notice, Progress } from '../../ui/status.tsx';
 import { tasks } from '../../workers/client.ts';
 import { leave, settled, toEditor } from './arrive.ts';
+import { onPhoto, PlateGuide, PlateSketch } from './plate-art.tsx';
 import { MAT_SPOT, onSheet, toPaper } from './reading.ts';
 import { dragSheet, dropSheet, layerFor, loadPlates, type Plate, sizeSheet, takePlate, turnSheet, usePlate, writeOn } from './session.ts';
 import { texts } from './texts.ts';
@@ -157,15 +160,13 @@ export default function PlateView() {
 
 /** Skizze: Platte von oben mit Papier, Kamera darüber. */
 const PlateArt = () => (
-  <svg className="plate-art" viewBox="-8 -8 316 326" aria-hidden="true">
-    <rect width="300" height="310" rx="6" fill="#30363a" />
-    <path d={Array.from({ length: 81 }, (_, i) => `M${30 + (i % 9) * 30 - 3} ${35 + Math.floor(i / 9) * 30}h6m-3 -3v6`).join('')} stroke="#7d8784" strokeWidth="1" fill="none" />
-    <g transform="translate(64 52) rotate(-4)">
+  <PlateSketch className="plate-art">
+    <g transform="translate(64 58) rotate(-4)">
       <rect width="148" height="198" fill="var(--color-papier)" />
       <path d={Array.from({ length: 9 }, (_, i) => `M18 ${46 + i * 15}h112`).join('')} stroke="var(--color-papier-linie)" strokeWidth="1.4" fill="none" />
     </g>
-    <path d="M0 26V6a6 6 0 0 1 6-6h20M274 0h20a6 6 0 0 1 6 6v20M300 284v20a6 6 0 0 1-6 6h-20M26 310H6a6 6 0 0 1-6-6v-20" fill="none" stroke="var(--color-akzent)" strokeWidth="5" />
-  </svg>
+    <path d="M-26 6V-30H10M290 -30H326V6M326 297V333H290M10 333H-26V297" fill="none" stroke="var(--color-akzent)" strokeWidth="5" strokeLinejoin="round" />
+  </PlateSketch>
 );
 
 /** Das Foto, wie die Engine es sieht: aufgerichtet und auch dort sichtbar, wo der Browser das Format nicht kennt. */
@@ -203,9 +204,11 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
   const options = papers(label, (w, h) => t.size(f.number(w, 0), f.number(h, 0)));
   const [size, setSize] = useState(options.some((o) => o.value === paper.preset) ? paper.preset : 'A4P');
   const [quad, setQuad] = useState<Quad>(ask.kind === 'corners' || ask.kind === 'turn' ? ((ask.reading.corners as Quad | null) ?? EDGE) : ask.corners);
+  // Vermutung, bis jemand es sagt; das Raster zeigt sofort, ob sie stimmt.
+  const [back, setBack] = useState<{ turn: Turn; told: boolean }>({ turn: 'reading' in ask ? ask.reading.turn : 0, told: false });
   const [busy, setBusy] = useState(false);
   const finish = async (): Promise<void> => {
-    if (ask.kind === 'corners') return onRead({ corners: quad });
+    if (ask.kind === 'corners') return onRead({ corners: quad, ...(back.told && { turn: back.turn }) });
     setBusy(true);
     try {
       if (ask.kind === 'sheet') await dragSheet(ask.i, quad);
@@ -224,7 +227,8 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
   };
   const turn = ask.kind === 'turn';
   const title = { corners: t.corners, turn: t.turn, sheet: t.sheetCorners, loose: t.onlySheet }[ask.kind];
-  const text = { corners: ask.kind === 'corners' && ask.reading.ask.includes('corners') ? label(PLATE_QUESTIONS.corners) : t.cornersText, turn: t.turnText, sheet: t.sheetCornersText, loose: t.onlySheetText }[ask.kind];
+  const text = { corners: t.cornersText, turn: t.turnText, sheet: t.sheetCornersText, loose: t.onlySheetText }[ask.kind];
+  const at = ask.kind === 'corners' ? onPhoto(quad, back.turn, ask.reading.lens) : null;
   const mid = (i: number): Point => [(quad[i]![0] + quad[(i + 1) % 4]![0]) / 2, (quad[i]![1] + quad[(i + 1) % 4]![1]) / 2];
   const side = (i: number): Turn => {
     // Die Kante im Bild, der diese Seite der Platte am nächsten liegt.
@@ -241,7 +245,18 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
             <IconButton icon="pfeilL" size="md" label={t.back} onClick={onBack} />
             <h1>{title}</h1>
           </div>
+          {ask.kind === 'corners' && ask.reading.ask.includes('corners') && <p>{t.cornersLost}</p>}
+          {(turn || ask.kind === 'corners') && <PlateSketch marks={turn ? 'back' : 'corners'} />}
           <p>{text}</p>
+          {ask.kind === 'corners' && (
+            <>
+              <p>{t.guide}</p>
+              <div>
+                <span className="ui-label">{t.backIs}</span>
+                <Segmented full size="md" label={t.backIs} value={`${back.turn}`} onChange={(v) => setBack({ turn: Number(v) as Turn, told: true })} options={t.sides.split('|').map((side, i) => ({ value: `${i}`, label: side }))} />
+              </div>
+            </>
+          )}
           {gone && <Notice tone="warning" title={t.gone} />}
           {ask.kind === 'loose' && <Select label={t.paper} value={size} onChange={setSize} options={options} />}
           {ask.kind === 'corners' && (
@@ -283,7 +298,14 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
                 })}
               </>
             ) : (
-              <Corners src={url} ratio={ratio} value={quad} onChange={setQuad} label={t.photo} className="h-full" />
+              <>
+                <Corners src={url} ratio={ratio} value={quad} onChange={setQuad} label={t.photo} className="h-full" over={at && <PlateGuide at={at} />} />
+                {at && [{ word: t.behind, p: at([150, PLATE.minY]) }, { word: t.penLine, p: at([150, AREA.draw.minY]) }].map(({ word, p: [x, y] }) => (
+                  <span key={word} className="plate-guide-word" style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true">
+                    {word}
+                  </span>
+                ))}
+              </>
             )}
           </div>
         )}

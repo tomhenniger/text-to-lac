@@ -116,7 +116,7 @@ export class SheetView {
   private last = 0;
   private points = 8000;
   private animation: Animation | null = null;
-  private fitted: Box | 'sheet' | null = 'sheet';
+  private fitted: Box | 'sheet' | 'whole' | null = 'sheet';
   private readonly fingers = new Map<number, Finger>();
   private pinch: { camera: Camera; mid: Point; distance: number } | null = null;
   private mode: 'none' | 'tool' | 'pan' | 'guide' = 'none';
@@ -217,13 +217,13 @@ export class SheetView {
       this.go({ ...this.exact, x: this.exact.x + (b.left - b.right - a.left + a.right) / 2, y: this.exact.y + (b.top - b.bottom - a.top + a.bottom) / 2 }, 'umbau');
     }
   }
-  private target(what: Box | 'sheet'): Camera {
+  private target(what: Box | 'sheet' | 'whole'): Camera {
     const { w, h } = this.props!.paper;
     if (what === 'sheet' && this.props!.fillWidth) {
       const { left, right, top } = this.insets;
       return { x: left + 20, y: top + 20, scale: Math.max(MIN_SCALE, (this.w - left - right - 40) / w) };
     }
-    return fit(what === 'sheet' ? { minX: 0, minY: 0, maxX: w, maxY: h } : what, this.w, this.h, this.insets);
+    return fit(typeof what === 'string' ? { minX: 0, minY: 0, maxX: w, maxY: h } : what, this.w, this.h, this.insets);
   }
 
   private resize(): void {
@@ -285,8 +285,12 @@ export class SheetView {
   }
   private frameReady = (): boolean => this.host.isConnected && this.w > 0;
 
-  /** Blatt oder ein Ausschnitt (mm) in den freien Platz. */
-  fit(what: Box | 'sheet' = 'sheet', animated = true): void {
+  /** Ist das ganze Blatt eingepasst, auch auf dem Telefon? */
+  get whole(): boolean {
+    return this.fitted === 'whole';
+  }
+  /** Blatt oder ein Ausschnitt (mm) in den freien Platz; `whole` zeigt es auch dort ganz, wo sonst die Breite zählt. */
+  fit(what: Box | 'sheet' | 'whole' = 'sheet', animated = true): void {
     this.fitted = what;
     if (this.props) this.go(this.target(what), animated ? 'feder' : 'jump');
   }

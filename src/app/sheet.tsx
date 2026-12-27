@@ -101,7 +101,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
     if (ids.length) sheet.flash(ids, from);
   }, [scene]);
   // Ein anderes Dokument beginnt eingepasst, eine andere Ansicht mit ihrem Ausschnitt.
-  useEffect(() => void sheet.fit(frame ?? 'sheet', false), [docId, frame]);
+  useEffect(() => void sheet.fit(frame ?? (sheet.whole ? 'whole' : 'sheet'), false), [docId, frame]);
 
   return (
     <SheetCanvas

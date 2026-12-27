@@ -70,6 +70,7 @@ export const texts = defineTexts({
   tip: { de: 'Stift', en: 'Pen' },
   tipHint: { de: 'Nimm den Stift, den du in den Halter steckst.', en: 'Choose the pen you will put in the holder.' },
 
+  dead: { de: 'Zeigen, wo der Stift nicht hinkommt', en: 'Show where the pen can’t reach' },
   place: { de: 'Platz', en: 'Position' },
   placeTitle: { de: 'Platz auf dem Blatt', en: 'Position on the sheet' },
   tapHint: { de: 'Tipp irgendwohin und schreib los. Ziehen macht einen Rahmen.', en: 'Tap anywhere and start writing. Drag to draw a frame.' },

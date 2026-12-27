@@ -1,12 +1,29 @@
 /* Foto der Platte */
 .plate-start { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 72px; padding: 40px; }
 .plate-art { width: min(400px, 36vw); height: auto; filter: drop-shadow(0 2px 6px rgb(20 25 22 / 0.25)); }
+/* Die Platte ist in beiden Themen gleich dunkel. */
+.plate-sketch { display: block; }
+.ui-side .plate-sketch { width: min(236px, 100%); flex: none; align-self: center; }
+.plate-sketch-body { fill: #454c4a; }
+.plate-sketch-mat { fill: #202523; }
+.plate-sketch-grid { fill: none; stroke: #8d9793; stroke-width: 1.4; }
+.plate-sketch-grip { fill: #0e1110; }
+.plate-sketch-label { fill: none; stroke: #dfe4e1; stroke-width: 1.6; }
+.plate-sketch-back { stroke: var(--color-akzent); stroke-width: 9; stroke-linecap: round; }
+.plate-sketch-dot { fill: var(--color-papier); stroke: var(--color-akzent); stroke-width: 6; }
+.plate-sketch-word { fill: var(--color-schrift); font-size: 19px; text-anchor: middle; }
+.plate-guide path { fill: none; vector-effect: non-scaling-stroke; }
+.plate-raw .plate-guide [data-kind="grid"] { stroke: #1cc05a; stroke-width: 1; }
+.plate-raw .plate-guide [data-kind="halo"] { stroke: rgb(12 14 13 / 0.6); stroke-width: 4; }
+.plate-raw .plate-guide [data-kind="field"] { stroke: #1cc05a; stroke-width: 1.5; }
+.plate-raw .plate-guide [data-kind="pen"] { stroke: #fcfcfa; stroke-width: 1.5; stroke-dasharray: 7 4; }
+.plate-guide-word { position: absolute; transform: translate(-50%, -50%); padding: 1px 7px; border-radius: 3px; background: rgb(12 14 13 / 0.78); color: #fcfcfa; font-size: 12px; line-height: 18px; white-space: nowrap; pointer-events: none; }
 .plate-ask { width: min(460px, 100%); display: flex; flex-direction: column; gap: 18px; }
 .plate-ask h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
 .plate-ask .ui-btn[data-variant="ghost"] { align-self: flex-start; }
 .plate-tips { display: grid; gap: 6px; }
-.plate-tips li { display: flex; gap: 10px; align-items: center; }
-.plate-tips .ui-icon { color: var(--color-akzent-text); flex: none; }
+.plate-tips li { display: flex; gap: 10px; }
+.plate-tips .ui-icon { color: var(--color-akzent-text); flex: none; margin-top: 3px; }
 .plate-private { display: flex; gap: 8px; align-items: center; }
 .plate-private .ui-icon { flex: none; }
 .plate-raw { position: relative; aspect-ratio: var(--ratio); width: min(100%, (100dvh - 200px) * var(--ratio)); box-shadow: var(--shadow-blatt); background: var(--color-fuellung); }
@@ -70,6 +87,7 @@
   .plate-art { width: 170px; }
   .plate-photo { padding: 12px 20px; }
   .plate-photo > .ui-hint { display: none; }
+  .plate-raw .plate-guide [data-kind="grid"] { stroke-width: 0.6; }
   .plate-raw { width: min(100%, 300px * var(--ratio)); }
   .plate-field { min-width: 18px; min-height: 18px; }
   .plate-field .ui-icon { padding: 2px; width: 10px; height: 10px; }

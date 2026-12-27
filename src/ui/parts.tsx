@@ -153,7 +153,7 @@ const CORNERS = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const;
  * Vier Ecken auf einem Foto (0..1, oben links im Uhrzeigersinn). Beim Ziehen zeigt eine Lupe die Stelle fünffach.
  * Pfeiltasten verschieben um einen Bildpunkt der Anzeige, mit Umschalt um zehn.
  */
-export function Corners({ src, ratio, value, onChange, uncertain, grid, label, className = '' }: { src: string; ratio: number; value: Quad; onChange: (corners: Quad) => void; uncertain?: boolean; /** Raster im Viereck, als Pfad in Hundertsteln des Bilds; die Umgebung wird dann dunkler. */ grid?: string; label: string; className?: string }) {
+export function Corners({ src, ratio, value, onChange, uncertain, grid, over, label, className = '' }: { src: string; ratio: number; value: Quad; onChange: (corners: Quad) => void; uncertain?: boolean; /** Raster im Viereck, als Pfad in Hundertsteln des Bilds; die Umgebung wird dann dunkler. */ grid?: string; /** Weiteres über dem Foto, auch in der Lupe, in Hundertsteln des Bilds. */ over?: ReactNode; label: string; className?: string }) {
   const names = useTexts(cornerTexts);
   const gesture = useGesture();
   const root = useRef<HTMLDivElement>(null);
@@ -182,6 +182,7 @@ export function Corners({ src, ratio, value, onChange, uncertain, grid, label, c
             <path d={grid} fill="none" stroke={stroke} strokeWidth={1} opacity={0.55} vectorEffect="non-scaling-stroke" />
           </>
         )}
+        {over}
         <path d={line} fill="none" stroke={stroke} strokeWidth={2} strokeDasharray={uncertain ? '6 5' : undefined} vectorEffect="non-scaling-stroke" />
       </svg>
       {value.map(([x, y], i) => (
@@ -208,13 +209,13 @@ export function Corners({ src, ratio, value, onChange, uncertain, grid, label, c
           }}
         />
       ))}
-      {active && <Loupe src={src} point={value[active.i]!} line={line} stroke={stroke} w={active.w} h={active.h} />}
+      {active && <Loupe src={src} point={value[active.i]!} line={line} stroke={stroke} w={active.w} h={active.h} over={over} />}
     </div>
   );
 }
 
 const LOUPE = 5;
-function Loupe({ src, point: [x, y], line, stroke, w, h }: { src: string; point: Point; line: string; stroke: string; w: number; h: number }) {
+function Loupe({ src, over, point: [x, y], line, stroke, w, h }: { src: string; over?: ReactNode; point: Point; line: string; stroke: string; w: number; h: number }) {
   const [px, py] = [x * w, y * h];
   // Immer neben der Ecke, zur Bildmitte hin.
   const at = { left: px + (px < w / 2 ? 118 : -118), top: py + (py < h / 2 ? 104 : -104) };
@@ -223,6 +224,7 @@ function Loupe({ src, point: [x, y], line, stroke, w, h }: { src: string; point:
     <div className="ui-loupe" style={at} aria-hidden="true">
       <img src={src} alt="" style={place} />
       <svg style={place} viewBox="0 0 100 100" preserveAspectRatio="none">
+        {over}
         <path d={line} fill="none" stroke={stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" />
       </svg>
       <svg viewBox="-76 -76 152 152">

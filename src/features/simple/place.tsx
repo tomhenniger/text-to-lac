@@ -41,6 +41,7 @@ export function PlacePage({ layer, layout }: { layer: Text; layout: TextLayout |
   const f = useFormat();
   const paper = useEditor((s) => s.doc.paper);
   const snap = useSettings((s) => s.snap);
+  const dead = useSettings((s) => s.deadZones);
   const box = useBox(layer);
   const page = fillsPage(layer, paper);
   const [wanted, setWanted] = useState(() => (page ? Math.round(layer.transform.x) : defaultMargin(paper)));
@@ -100,6 +101,9 @@ export function PlacePage({ layer, layout }: { layer: Text; layout: TextLayout |
         )}
         <Switch checked={snap} onChange={(v) => setSettings({ snap: v })}>
           {t.snap}
+        </Switch>
+        <Switch checked={dead} onChange={(v) => setSettings({ deadZones: v })}>
+          {t.dead}
         </Switch>
       </div>
       <div className="text-photo">

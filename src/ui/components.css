@@ -313,7 +313,7 @@
 .ui-corner::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--color-papier); box-shadow: 0 0 0 3px var(--color-akzent), 0 1px 4px rgb(0 0 0 / 0.4); }
 .ui-corner:focus-visible::before { outline: 2px solid var(--color-papier); outline-offset: 5px; }
 .ui-corners[data-uncertain] .ui-corner::before { box-shadow: 0 0 0 3px var(--color-warnung), 0 1px 4px rgb(0 0 0 / 0.4); }
-.ui-loupe { position: absolute; width: 152px; height: 152px; margin: -76px 0 0 -76px; border-radius: 50%; overflow: hidden; background: #111312; box-shadow: 0 0 0 2px var(--color-papier), 0 4px 16px rgb(0 0 0 / 0.4); pointer-events: none; }
+.ui-loupe { position: absolute; z-index: 1; width: 152px; height: 152px; margin: -76px 0 0 -76px; border-radius: 50%; overflow: hidden; background: #111312; box-shadow: 0 0 0 2px var(--color-papier), 0 4px 16px rgb(0 0 0 / 0.4); pointer-events: none; }
 .ui-loupe > svg { position: absolute; inset: 0; }
 
 /* Einstellspalte im einfachen Modus */

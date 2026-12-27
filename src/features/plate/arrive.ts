@@ -41,7 +41,7 @@ export async function toEditor(i: number, tell = false): Promise<void> {
   if (tell) announce(i);
 }
 export function leave(): void {
-  view.fit('sheet', false);
+  view.fit('whole', false);
   backToSheet();
 }
 function announce(i: number): void {
