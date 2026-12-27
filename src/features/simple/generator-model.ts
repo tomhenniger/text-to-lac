@@ -102,7 +102,7 @@ export const STEP = { count: 6, step: 40, tilt: 24, start: -50, captions: true }
 export type Turn = typeof STEP;
 /** Die Drehfolge steht als eigene Ansichten in den Werten: So behält jede ihren Winkel als Beschriftung. */
 export function turnParams({ count, step, tilt, start, captions }: Turn): ParamValues {
-  const word = { de: 'Grad', en: 'degrees' }[settings.getState().lang];
+  const word = { de: 'Grad', en: 'degrees' }[settings.getState().writingLang];
   const half = (v: number): number => ((((v + 180) % 360) + 360) % 360) - 180;
   const views = Array.from({ length: count }, (_, i) => start + i * step).map((yaw) => ({ yaw: half(yaw), pitch: tilt, shading: null, caption: captions ? `${(half(yaw) + 360) % 360} ${word}` : '' }));
   return { views: formatViews(views), count, columns: count <= 3 ? count : count === 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count === 9 ? 3 : count === 10 ? 5 : 4, pitch: tilt, yaw: half(start), turn: Math.min(360, step * (count - 1)) };
@@ -119,9 +119,9 @@ function modelParams(form: Form, paper: Paper, file: string): ParamValues {
   const [w, h] = [Math.round(paper.w - 2 * FRAME), Math.round(paper.h - 2 * FRAME)];
   if (form === 'folge') return { layout: 'grid', w, h, gap: 12, shading: 'surface', shadow: false, hidden: 'visible', outlineWeight: 1, density: 0.8, ...turnParams(STEP) };
   if (form === 'blatt') {
-    const { lang } = settings.getState();
-    const date = new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-    return { layout: 'technical', w, h, hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date };
+    const { writingLang } = settings.getState();
+    const date = new Date().toLocaleDateString(writingLang === 'de' ? 'de-DE' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+    return { layout: 'technical', w, h, hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date, lang: writingLang };
   }
   return { layout: 'single', size: Math.min(280, Math.round(Math.min(paper.w, paper.h) * 0.88)), shading: 'surface', density: 1, shadow: true, hidden: 'visible' };
 }
@@ -281,7 +281,7 @@ export function placeOn(paper: Paper, w: number, h: number): { x: number; y: num
 }
 export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { paper, add, layer }: Target): Promise<void> {
   if (layer) {
-    editLayer(layer.id, { de: `„${layer.name}“ geändert`, en: `Changed “${layer.name}”` }, (l) => ({ ...l, ...draft.content, pen: draft.pen }) as Layer);
+    editLayer(layer.id, { de: `„${layer.name}“ geändert`, en: `Changed “${layer.name}”` }, ({ id, name, visible, locked, transform, process }) => ({ id, name, visible, locked, transform, process, pen: draft.pen, ...draft.content }));
     dropDrafts();
     showSheet();
     return;

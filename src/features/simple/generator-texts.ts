@@ -34,7 +34,7 @@ export const texts = defineTexts({
   link: { de: 'Link aus Spotify', en: 'Link from Spotify' },
   fetchCode: { de: 'Code holen', en: 'Get the code' },
   fetching: { de: 'Spotify wird gefragt', en: 'Asking Spotify' },
-  spotifyHint: { de: 'Beim Holen erfährt Spotify diesen Link, sonst nichts.', en: 'Getting the code tells Spotify this link and nothing else.' },
+  spotifyHint: { de: 'Den Code zeichnet Spotify. Beim Holen erfährt Spotify diesen Link.', en: 'Spotify draws the code. Getting it tells Spotify which link you used.' },
   size: { de: (w: string, h: string) => `${w} × ${h} mm`, en: (w: string, h: string) => `${w} × ${h} mm` },
   path: { de: (n: number, s: string, way: string) => `${n === 1 ? '1 Strich' : `${s} Striche`}, ${way}`, en: (n: number, s: string, way: string) => `${n === 1 ? '1 stroke' : `${s} strokes`}, ${way}` },
   penButton: { de: (pen: string) => `Stift: ${pen}`, en: (pen: string) => `Pen: ${pen}` },

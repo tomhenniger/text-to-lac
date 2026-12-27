@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { APP, expect } from './fixtures.ts';
 
 export const BRIEF = fileURLToPath(new URL('../fixtures/brief.handschrift', import.meta.url));
-export type Settings = Partial<{ mode: 'simple' | 'pro'; theme: 'hell' | 'dunkel'; lang: 'de' | 'en' }>;
+export type Settings = Partial<{ mode: 'simple' | 'pro'; theme: 'hell' | 'dunkel'; lang: 'de' | 'en'; writingLang: 'de' | 'en' }>;
 
 export async function open(page: Page, settings: Settings = {}, query = ''): Promise<void> {
   await page.addInitScript((s) => localStorage.getItem('handschrift-bedienung') ?? localStorage.setItem('handschrift-bedienung', s), JSON.stringify(settings));

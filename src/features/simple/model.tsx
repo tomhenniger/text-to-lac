@@ -285,7 +285,7 @@ function SheetSide({ v, set }: { v: ParamValues; set: Set }) {
         {toggle('frame', t.frame)}
         {toggle('titleBlock', t.titleBlock)}
       </div>
-      {v.titleBlock === true && <Controls params={extra(['title', 'author', 'date'])} values={v} onChange={(k, x) => set({ [k]: x })} />}
+      {v.titleBlock === true && <Controls params={extra(['title', 'author', 'date', 'lang'])} values={v} onChange={(k, x) => set({ [k]: x })} />}
       <div>
         <span className="ui-label">{t.isoShading}</span>
         <Select label={t.isoShading} value={v.shading as Shading} onChange={(shading) => set({ shading })} options={SHADINGS.map((s) => ({ value: s, label: t[SHADING_TEXT[s][0]] }))} />

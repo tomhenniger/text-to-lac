@@ -3,7 +3,7 @@ import type { Job } from '../job.ts';
 import type { Lettering } from '../lettering.ts';
 import type { Mesh } from '../model3d/mesh.ts';
 import type { Param, ParamValues } from '../params.ts';
-import type { Drawing, Label, Lang } from '../types.ts';
+import type { Drawing, Label } from '../types.ts';
 
 export type InputKind = 'mesh' | 'audio' | 'image' | 'code';
 /** Eingelesene Datei eines Generators. */
@@ -17,8 +17,6 @@ export type GeneratorInput =
 export interface GeneratorEnv {
   penWidth: number;
   input: GeneratorInput | null;
-  /** Sprache fester Wörter in der Zeichnung, etwa im Schriftfeld. Vorgabe: Deutsch. */
-  lang?: Lang;
   /** Beschriftungen, Vorgabe: schlichte Ein-Linien-Schrift. */
   lettering?: Lettering;
   /** `preview` darf vereinfachen, etwa während ein Modell gedreht wird. */

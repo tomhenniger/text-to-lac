@@ -46,9 +46,13 @@ test('vom Start zum Muster aufs Blatt, wieder ändern und in Pro weiter', async 
   const before = await numbers.textContent();
   await page.getByRole('slider', { name: 'Linienabstand' }).press('End');
   await expect(numbers).not.toHaveText(before!);
-  const wide = await numbers.textContent();
+  // Zwei Strömungen können gleich viele Striche haben, die Linien selbst sind verschieden.
+  const picture = (): Promise<string> => page.getByRole('img', { name: 'Strömung, Vorschau' }).evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  let wide = '';
+  // Die Vorschau zeichnet sich erst: warten, bis sie steht.
+  await expect.poll(async () => wide === (wide = await picture()), { intervals: [300] }).toBe(true);
   await page.getByRole('button', { name: 'Andere Strömung' }).click();
-  await expect(numbers).not.toHaveText(wide!);
+  await expect.poll(picture).not.toBe(wide);
   await expect(lay(page)).toBeEnabled();
   await lay(page).click();
 
@@ -208,4 +212,53 @@ test('Englisch, Telefon', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Put it on the sheet' })).toBeEnabled();
   await accessible(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('dunkles Thema: Bogen, Blatt und 3D ohne ernste Befunde', async ({ page }) => {
+  await open(page, { mode: 'simple', lang: 'de', theme: 'dunkel' }, '?ansicht=werkzeuge');
+  await expect(lay(page)).toBeEnabled();
+  await accessible(page);
+  await lay(page).click();
+  await expect(page.getByRole('button', { name: 'Neu einstellen' })).toBeVisible();
+  await accessible(page);
+  await page.getByRole('button', { name: 'Noch etwas dazulegen' }).click();
+  await settled(page);
+  await page.getByRole('radio', { name: '3D-Modell' }).click();
+  await page.getByRole('button', { name: 'Mit einer Spielfigur ausprobieren' }).click();
+  await expect(lay(page)).toBeEnabled();
+  await accessible(page);
+});
+
+test('Ansichtenblatt schreibt in der Sprache des Schreibens', async ({ page }) => {
+  await open(page, { mode: 'simple', lang: 'en', writingLang: 'en' }, '?ansicht=werkzeuge&art=model');
+  await page.getByRole('button', { name: 'Try it with a game piece' }).click();
+  await page.getByRole('radio', { name: 'View sheet' }).click();
+  await expect(page.getByRole('radio', { name: 'English' })).toBeChecked();
+});
+
+test('Link der Startseite öffnet die 3D-Kachel', async ({ page }) => {
+  await open(page, { mode: 'simple', lang: 'de' });
+  await page.goto(page.url().split('/app/')[0]! + '/');
+  const link = page.locator('a[href*="art=model"]').first();
+  await link.scrollIntoViewIfNeeded();
+  await link.click();
+  await expect(page.getByRole('radio', { name: '3D-Modell' })).toBeChecked();
+});
+
+test('anderer Fotostil an einer Ebene übersteht Sichern und Neuladen', async ({ page }) => {
+  await open(page, { mode: 'simple', lang: 'de' }, '?ansicht=werkzeuge&art=punkte');
+  await choose(page, 'Foto wählen', fileURLToPath(new URL('../../src/ui/foto-haus.jpg', import.meta.url)));
+  await lay(page).click();
+  await page.getByRole('button', { name: 'Neu einstellen' }).click();
+  await settled(page);
+  await page.getByRole('button', { name: /^Art:/ }).click();
+  await page.getByRole('menuitemradio', { name: 'In einem Zug' }).click();
+  await page.getByRole('button', { name: 'Änderung übernehmen' }).click();
+  await settled(page);
+  await expect(page.getByRole('button', { name: 'Neu einstellen' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByRole('button', { name: 'Neu einstellen' }).click();
+  await expect(page.getByRole('button', { name: 'Art: In einem Zug' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Änderung übernehmen' })).toBeEnabled();
 });

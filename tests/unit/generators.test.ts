@@ -8,6 +8,7 @@ import { audioPeaks } from '../../src/engine/generators/media.ts';
 import { drawLine, field } from '../../src/engine/imaging/raster.ts';
 import { generate, generateJob, GENERATORS, type Generator } from '../../src/engine/generators/index.ts';
 import { runAsync, runSync } from '../../src/engine/job.ts';
+import type { Lettering } from '../../src/engine/lettering.ts';
 import { cameraAt, orbit, viewFromEuler } from '../../src/engine/model3d/camera.ts';
 import { buildMesh } from '../../src/engine/model3d/mesh.ts';
 import { parseStl } from '../../src/engine/model3d/stl.ts';
@@ -177,6 +178,16 @@ describe.each(GENERATORS.map((g) => [g.id, g] as const))('%s', (id, g) => {
 
 describe('Würfel aus einer STL', () => {
   const cube = runSync(buildMesh(runSync(parseStl(binaryStl(cubeTriangles(20))))));
+  it('schreibt das Schriftfeld in der Sprache, die in den Werten steht', () => {
+    const words = (lang: string): string[] => {
+      const said: string[] = [];
+      const lettering: Lettering = (text) => (said.push(text), { strokes: [], width: 1 });
+      generate('model', { layout: 'technical', author: 'T', lang }, { penWidth: 0.4, input: { kind: 'mesh', mesh: cube }, lettering });
+      return said;
+    };
+    expect(words('de')).toEqual(expect.arrayContaining(['Gezeichnet', 'Datum']));
+    expect(words('en')).toEqual(expect.arrayContaining(['Drawn by', 'Date']));
+  });
   const draw = (params: ParamValues): Drawing => generate('model', { rotX: 25.7, rotY: 36, rotZ: 0, ...params }, { penWidth: 0.4, input: { kind: 'mesh', mesh: cube } });
   const count = (d: Drawing): number => strokes(d).reduce((n, s) => n + s.length - 1, 0);
   it('kennt den Umriss-Schalter unter seinem alten Namen', () => {

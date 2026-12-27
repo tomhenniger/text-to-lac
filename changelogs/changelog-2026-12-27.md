@@ -60,6 +60,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Labyrinth, Spirograph, Raumfüller, Funktionsgraph, Klangwelle, Papier und Stifttest zeichnen sauberer und mit besseren Vorgaben.
 - Striche, die auf sich selbst umkehren, verlieren im Export nicht mehr ihre Spitze.
 - „Bild in einem Zug“ zieht keine langen Querlinien mehr durchs Bild.
+- **Ansichtenblatt auf Englisch:** Das Schriftfeld stand immer auf Deutsch. Die Sprache auf dem Blatt lässt sich jetzt wählen.
 
 ## Sonstiges
 
