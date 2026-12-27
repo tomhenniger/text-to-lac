@@ -168,7 +168,7 @@ export default function Choose({ font, choice: asked, text, lang, format }: Sess
               <span>{t.onlyText}</span>
             </label>
             <span className="ui-field cap-input" data-size="md">
-              <input id={id} value={typed} maxLength={60} aria-label={t.onlyLabel} onFocus={() => pick('text')} onChange={(e) => setTyped(e.target.value)} />
+              <input id={id} value={typed} maxLength={60} aria-label={t.onlyLabel} onChange={(e) => { setTyped(e.target.value); if (choice !== 'text') pick('text'); }} />
             </span>
             <span className="cap-chars" aria-live="polite">
               {charsOf(typed).map((c) => (

@@ -4,6 +4,7 @@ import { encodePng } from '../../src/engine/imaging/png.ts';
 import { photographPlate, type PlateShot, rect, ruled } from '../support/plate.ts';
 import { SCENES } from '../support/plate-scenes.ts';
 import { APP, expect, test } from './fixtures.ts';
+import { tabThrough } from './keyboard.ts';
 
 test.use({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
 
@@ -31,6 +32,7 @@ const axe = async (page: Page): Promise<void> => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${now}, ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   }
+  await tabThrough(page);
 };
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 

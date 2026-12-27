@@ -12,6 +12,7 @@ import { createProofSheet } from '../../src/engine/proof/sheet.ts';
 import { complete, handLines, ownFont, proofPhoto } from '../support/proof.ts';
 import { filled, request } from '../support/page.ts';
 import { APP, expect, test } from './fixtures.ts';
+import { tabThrough } from './keyboard.ts';
 import { handOf, writeAt, writeCells } from './pen.ts';
 
 const MINIMUM = [...'abcdefghijklmnopqrstuvwxyzß.,!?'];
@@ -33,6 +34,7 @@ const axe = async (page: Page): Promise<void> => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${now}, ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   }
+  await tabThrough(page);
 };
 
 test('Am Bildschirm schreiben: speichert von selbst, Widerrufen, neu laden, weiter', async ({ page }) => {
@@ -159,7 +161,8 @@ test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, si
   await page.getByRole('textbox', { name: 'Name' }).fill('Alltagsschrift');
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Als Datei laden' }).click();
-  const data = JSON.parse(readFileSync(await (await file).path(), 'utf8')) as { name: string };
+  const saved = readFileSync(await (await file).path());
+  const data = JSON.parse(saved.toString('utf8')) as { name: string };
   expect(JSON.stringify(data)).toContain('Alltagsschrift');
   await page.getByRole('button', { name: 'Damit schreiben' }).click();
   await expect(page).toHaveURL(/ansicht=text/);
@@ -173,6 +176,13 @@ test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, si
   await page.getByRole('menuitem', { name: 'Löschen' }).click();
   await page.getByRole('button', { name: 'Wiederherstellen' }).click();
   await expect(page.getByRole('button', { name: 'Mehr zu „Alltagsschrift“' })).toBeVisible();
+
+  // Die gesicherte Datei kommt vollständig zurück.
+  await page.getByRole('button', { name: 'Mehr zu „Alltagsschrift“' }).click();
+  await page.getByRole('menuitem', { name: 'Löschen' }).click();
+  await expect(page.getByText(/^Hier stehen deine Handschriften/)).toBeVisible();
+  await pick('Aus Datei laden', [{ name: 'hand.json', mimeType: 'application/json', buffer: saved }]);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Alltagsschrift');
 });
 
 test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, übernehmen', async ({ page }) => {
@@ -262,7 +272,7 @@ test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, üb
 test('Prüfblatt: ausgeben, Foto auswerten, übernehmen, widerrufen, raten', async ({ page }) => {
   test.setTimeout(120_000);
   const all = await ownFont('EMSNixish');
-  // Steuerzeichen der eingebauten Schrift nimmt eine Schriftdatei nicht an.
+  // Leerzeichen sind keine Kästchen; eine Schriftdatei nimmt sie nicht an.
   const font = { ...all, glyphs: all.glyphs.filter((g) => /^[\p{L}\p{N}\p{P}\p{S}]+$/u.test(g.key)) };
   await open(page, '?ansicht=erfassen&schritt=schriften');
   const loads = page.waitForEvent('filechooser');

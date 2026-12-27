@@ -67,8 +67,8 @@ Knoten mit `useMemo` halten.
 
 ## Fotos
 
-`PhotoDrop` ist die Fläche zum Aufnehmen, Auswählen und Hineinziehen. `photo.ts` öffnet Bilder, begrenzt ihre Größe und gibt die
-Pixel für den Worker. `doc.underlay` legt ein Foto unter das Blatt. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
+`PhotoDrop` ist die Fläche zum Aufnehmen, Auswählen und Hineinziehen. `photo.ts` öffnet die
+Kamera, nimmt Hineingezogenes an und gibt Adressen für `<img>`; gelesen wird das Bild im Worker. `doc.underlay` legt ein Foto unter das Blatt. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
 der man eines gibt.
 
 ## Handschrift erfassen und Platte
@@ -128,5 +128,5 @@ Radix scheitert daran.
 
 `pnpm typecheck`, `lint`, `test`, `e2e`. Die Browsertests laufen gegen den Build mit CSP und scheitern an jedem Konsolenfehler und jedem
 Verstoß. Neue Ansichten bekommen eine eigene Datei `tests/e2e/<ordner>.spec.ts` und einen axe-Durchgang in beiden Themen;
-Muster und Hilfen in `app.spec.ts`, ein volles Projekt liegt in `tests/fixtures/brief.handschrift`. Wer in Vitest etwas aus `src/app`
+`tabThrough` aus `keyboard.ts` geht sie mit Tab durch. Muster und Hilfen in `app.spec.ts`, ein volles Projekt liegt in `tests/fixtures/brief.handschrift`. Wer in Vitest etwas aus `src/app`
 lädt, importiert zuerst `tests/unit/dom.ts`.
