@@ -16,7 +16,8 @@ export interface Glyph {
   id: string;
   advance: number;
   strokes: Stroke[];
-  source: 'screen' | 'paper' | 'import' | 'v1';
+  /** `derived` (aus eigenen Zeichen gebaut) und `borrowed` (aus einer eingebauten Schrift) gibt es nur im Satz, nie gespeichert. */
+  source: 'screen' | 'paper' | 'import' | 'v1' | 'derived' | 'borrowed';
   position: GlyphPosition;
   confidence?: number;
 }
@@ -115,6 +116,7 @@ export interface Variation {
   /** Die folgenden Werte relativ zur Versalhöhe. */
   baseline: number;
   spacing: number;
+  /** Weiche Verformung ganzer Zeichen. */
   wobble: number;
   /** Größte Steigung einer Zeile (0,01 = 1 mm auf 100 mm). */
   drift: number;

@@ -47,6 +47,8 @@ export interface Sheet {
   h: number;
   marker: { size: number; positions: [Point, Point, Point, Point] };
   cells: SheetCell[];
+  /** y des Bands „Bis hier reicht es“ unter dem Minimum; null, wenn die Seite keins hat. */
+  divider: number | null;
   id: PageId | null;
 }
 
@@ -58,6 +60,8 @@ const MARKER = 6;
 const GRID_TOP = 26;
 const COLUMNS = 8;
 const ROWS = 14;
+/** Höhe des Bands zwischen Minimum und Rest; breiter als der Rand, den der Scan um ein Kästchen mitliest. */
+const DIVIDER = 6;
 /** Versalhöhe auf der Vorlage: 7 mm = 700 Font-Einheiten, wie in v1. */
 export const UNITS_PER_MM = 100;
 const CAP = 7;
@@ -76,27 +80,35 @@ export const idOrigin = (w: number): Point => [(w - ID_COLUMNS * ID_BOX.module) 
 const spanOf = (s: Slot): number => (s.kind === 'sentence' ? COLUMNS : [...s.key].length > 2 ? 2 : 1);
 
 /** Verteilt Kästchen auf das Raster; hört auf, wenn das Blatt voll ist, und meldet, wie viele passten. */
-function place(slots: readonly Slot[], format: PaperFormat): { cells: SheetCell[]; used: number } {
+function place(slots: readonly Slot[], format: PaperFormat): { cells: SheetCell[]; used: number; divider: number | null } {
   const page = PAGE[format];
+  const split = slots.some((s) => s.starter) && slots.some((s) => !s.starter);
+  const height = split ? page.row - DIVIDER / ROWS : page.row;
+  let divider: number | null = null;
   const cw = (page.w - 2 * MARGIN) / COLUMNS;
   const cells: SheetCell[] = [];
   let row = 0;
   let col = 0;
   for (const s of slots) {
     const span = spanOf(s);
-    if (col + span > COLUMNS) {
+    const ends = split && divider === null && !s.starter;
+    if (col + span > COLUMNS || (ends && col > 0)) {
       row++;
       col = 0;
     }
-    if (row >= ROWS) return { cells, used: cells.length };
+    if (row >= ROWS) return { cells, used: cells.length, divider };
+    if (ends) divider = GRID_TOP + row * height;
     const sentence = s.kind === 'sentence';
     const baseY = sentence ? 12 : 10.4;
     cells.push({
-      ...s,
+      key: s.key,
+      variant: s.variant,
+      position: s.position,
+      kind: s.kind,
       x: MARGIN + col * cw,
-      y: GRID_TOP + row * page.row,
+      y: GRID_TOP + row * height + (divider === null ? 0 : DIVIDER),
       w: span * cw,
-      h: page.row,
+      h: height,
       inkX: sentence ? 0.5 : labelWidth(s),
       inkY: sentence ? 3.4 : 0,
       capY: baseY - CAP,
@@ -106,14 +118,15 @@ function place(slots: readonly Slot[], format: PaperFormat): { cells: SheetCell[
     });
     col += span;
   }
-  return { cells, used: slots.length };
+  return { cells, used: slots.length, divider };
 }
 
 const labelWidth = (s: Slot): number => (spanOf(s) > 1 ? 7.5 : [...s.key].length > 1 ? 4.6 : 4);
 
 function sheetFrom(id: PageId, slots: readonly Slot[]): Sheet {
   const { w, h } = PAGE[id.format];
-  return { template: 'v2', format: id.format, page: id.page, w, h, marker: { size: MARKER, positions: markerPositions(w, h) }, cells: place(slots, id.format).cells, id };
+  const { cells, divider } = place(slots, id.format);
+  return { template: 'v2', format: id.format, page: id.page, w, h, marker: { size: MARKER, positions: markerPositions(w, h) }, cells, divider, id };
 }
 
 export interface SheetRequest {
@@ -124,14 +137,20 @@ export interface SheetRequest {
   positions: boolean;
   /** Wie viele Formen je Schlüssel schon da sind; die werden nicht noch einmal gedruckt. */
   have?: ReadonlyMap<string, number>;
+  /** Für `extent: 'text'`: nur die Zeichen, die darin vorkommen. */
+  text?: string;
 }
 
 export const haveKey = (key: string, position: GlyphPosition): string => (position === 'any' ? key : `${key}\n${position}`);
 
+/** Die Zeichen eines Texts, jedes einmal, in der Reihenfolge ihres Auftretens. */
+export const charsOf = (text: string): string[] => [...new Set(text.normalize('NFC').replace(/\s/gu, ''))];
+
 export function createSheets(req: SheetRequest): Sheet[] {
   const all = slotList(req.extent, req.lang);
+  const only = req.extent === 'text' ? new Set(charsOf(req.text ?? '')) : null;
   const wanted = all.flatMap((s, i) =>
-    (s.position !== 'any' && !req.positions) || (s.kind === 'glyph' && s.variant < (req.have?.get(haveKey(s.key, s.position)) ?? 0)) ? [] : [i],
+    (only && !only.has(s.key)) || (s.position !== 'any' && !req.positions) || (s.kind === 'glyph' && s.variant < (req.have?.get(haveKey(s.key, s.position)) ?? 0)) ? [] : [i],
   );
   const sheets: Sheet[] = [];
   for (let at = 0; at < wanted.length; ) {
@@ -186,12 +205,14 @@ const TEXT = {
     how: 'Mit dunklem Stift in die Kästchen schreiben, Buchstaben auf die kräftigere Linie. Fehler einfach leer lassen. Danach das ganze Blatt mit allen vier Ecken fotografieren.',
     print: 'In Originalgröße drucken (100 %)',
     page: 'Seite',
+    divider: 'Bis hier reicht es, der Rest macht die Schrift lebendiger.',
   },
   en: {
     title: 'Handschrift',
     how: 'Write in the boxes with a dark pen, letters on the stronger line. Leave a box empty if unsure. Then photograph the whole sheet with all four corners.',
     print: 'Print at actual size (100%)',
     page: 'Page',
+    divider: 'This is enough to start. The rest makes your handwriting livelier.',
   },
 };
 const POSITION_MARK: Record<GlyphPosition, [string, string]> = { any: ['', ''], initial: ['', '-'], medial: ['-', '-'], final: ['-', ''] };
@@ -208,6 +229,13 @@ export function sheetArt(sheet: Sheet, pageCount: number): PageArt {
   const t = TEXT[id.lang];
   art.texts.push({ x: 21, y: 22.6, text: t.how, size: 6.2, rgb: [110, 110, 110] });
   art.texts.push({ x: 21, y: sheet.h - 13.5, text: `${t.title} · ${t.page} ${sheet.page + 1}/${pageCount} · ${t.print}`, size: 7, rgb: [110, 110, 110] });
+
+  if (sheet.divider !== null) {
+    const y = sheet.divider + DIVIDER / 2;
+    art.texts.push({ x: MARGIN, y: y + 0.9, text: t.divider, size: 7.5, rgb: LABEL });
+    // Helvetica läuft im Mittel eine halbe Schriftgröße je Zeichen, dazu etwas Luft.
+    art.lines.push({ a: [MARGIN + 3 + t.divider.length * 7.5 * 0.3528 * 0.62, y], b: [sheet.w - MARGIN, y], width: 0.25, rgb: GUIDE });
+  }
 
   const seen = new Set<string>();
   for (const c of sheet.cells) {

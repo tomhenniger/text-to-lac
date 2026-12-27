@@ -125,8 +125,8 @@ describe('Schriften', () => {
     const empty = newFont('f', 'F', 'basic', '');
     const one = putGlyph(empty, '__proto__', g, '');
     expect(coverage(one).get('__proto__')).toBe(1);
-    expect(openTasks(empty, 'basic', 'de', false)).toHaveLength(112);
-    expect(openTasks(putGlyph(empty, 'a', g, ''), 'basic', 'de', false)).toHaveLength(111);
+    expect(openTasks(empty, 'basic', 'de', false)).toHaveLength(111);
+    expect(openTasks(putGlyph(empty, 'a', g, ''), 'basic', 'de', false)).toHaveLength(110);
   });
 });
 
