@@ -150,8 +150,9 @@ Stiftbreite gezeichnet), QR mit mehreren Füllarten. Papier/Raster, Stift-Test, 
 Labyrinth, Funktionsplotter, Stipple und Waveform bekommen bessere Vorgaben, sinnvolle Grenzen und Voreinstellungen.
 
 **Neue**: Höhenlinien, Strömungsfelder, Joy-Division-Linien, Truchet-Kacheln, Voronoi, Harmonograph, Pflanzen
-(L-System), Mandala, Fadenbild aus Foto, Umschläge und Karten mit Adressfeld für die eigene Handschrift. Lieber
-weniger, die alle gut sind. Was nicht überzeugt, fliegt raus.
+(L-System), Mandala, Umschläge und Karten mit Adressfeld für die eigene Handschrift. Lieber
+weniger, die alle gut sind. Was nicht überzeugt, fliegt raus. Rausgeflogen: das Fadenbild aus einem Foto; auf
+220 mm mit 0,4-mm-Stift ist kein Gesicht zu erkennen, auch mit 0,15 mm nicht.
 
 ## 7. Ausgabe
 

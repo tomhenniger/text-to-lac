@@ -50,7 +50,7 @@ export interface LineWork {
  * Welche Kanten sind echte Knicke? Splitter und einzelne fehlende Dreiecke erzeugen ebenfalls harte Winkel, aber nur
  * winzige, lose Gruppen. Bleiben dürfen Gruppen mit mindestens 5 % der Modellgröße Ausdehnung und kleine Ringe wie Bohrungen.
  */
-function sharpEdges(mesh: Mesh, crease: number): Uint8Array {
+function sharpEdges(mesh: Mesh, crease: number): Sharp {
   const { a, b, bend } = mesh.edge;
   const span = (e: number): number => {
     const i = a[e]! * 3;
@@ -68,6 +68,7 @@ function sharpEdges(mesh: Mesh, crease: number): Uint8Array {
     return v;
   };
   const sharp = Uint8Array.from(bend, (v) => (v >= crease ? 1 : 0));
+  const smooth = straightenSaws(mesh, sharp, span);
   for (let round = 0; round < 4; round++) if (!pruneSpurs(mesh, sharp, span, mesh.size * 0.04)) break;
   for (let e = 0; e < a.length; e++) {
     if (!sharp[e]) continue;
@@ -98,7 +99,70 @@ function sharpEdges(mesh: Mesh, crease: number): Uint8Array {
     const extent = Math.hypot(g.max[0]! - g.min[0]!, g.max[1]! - g.min[1]!, g.max[2]! - g.min[2]!);
     if (extent < mesh.size * 0.05 && !(g.ring && g.n >= 8)) sharp[e] = 0;
   }
-  return sharp;
+  return { sharp, smooth };
+}
+
+interface Sharp {
+  sharp: Uint8Array;
+  /** Begradigte Knicke: je zwei Kanten desselben Dreiecks, deren Mitten verbunden werden. */
+  smooth: [e: number, f: number][];
+}
+
+/**
+ * Liegt eine Rundung schräg im Netz, springt der Knick von Dreieck zu Dreieck hin und her und würde als Säge
+ * gezeichnet. Solche Kanten fallen weg, dafür läuft eine Linie durch ihre Mitten; sie liegt genau auf der Fläche.
+ * Echte Ecken bleiben: Dort stehen die Kanten eines Dreiecks nicht spitz zueinander oder sind länger.
+ */
+function straightenSaws(mesh: Mesh, sharp: Uint8Array, span: (e: number) => number): Sharp['smooth'] {
+  const { a, b, f0, f1 } = mesh.edge;
+  const inFace = new Map<number, number[]>();
+  for (let e = 0; e < a.length; e++) {
+    if (!sharp[e]) continue;
+    for (const t of [f0[e]!, f1[e]!]) {
+      if (t < 0) continue;
+      const list = inFace.get(t);
+      if (list) list.push(e);
+      else inFace.set(t, [e]);
+    }
+  }
+  const next = new Map<number, number[]>();
+  for (const pair of inFace.values()) {
+    if (pair.length !== 2) continue;
+    const [e, f] = pair as [number, number];
+    const [l, m] = [span(e), span(f)];
+    if (Math.max(l, m) > mesh.size * 0.04) continue;
+    const v = a[e] === a[f] || a[e] === b[f] ? a[e]! : b[e]!;
+    const p = (a[e] === v ? b[e]! : a[e]!) * 3;
+    const q = (a[f] === v ? b[f]! : a[f]!) * 3;
+    const o = v * 3;
+    let dot = 0;
+    for (let k = 0; k < 3; k++) dot += (mesh.pos[p + k]! - mesh.pos[o + k]!) * (mesh.pos[q + k]! - mesh.pos[o + k]!);
+    if (dot < 0.26 * l * m) continue;
+    for (const [x, y] of [pair, [f, e]] as [number, number][]) {
+      const list = next.get(x);
+      if (list) list.push(y);
+      else next.set(x, [y]);
+    }
+  }
+  const smooth: Sharp['smooth'] = [];
+  const seen = new Set<number>();
+  for (const first of next.keys()) {
+    if (seen.has(first)) continue;
+    const strip = [first];
+    seen.add(first);
+    for (let i = 0; i < strip.length; i++)
+      for (const f of next.get(strip[i]!)!)
+        if (!seen.has(f)) {
+          seen.add(f);
+          strip.push(f);
+        }
+    if (strip.length < 3) continue;
+    for (const e of strip) {
+      sharp[e] = 0;
+      for (const f of next.get(e)!) if (e < f) smooth.push([e, f]);
+    }
+  }
+  return smooth;
 }
 
 /** Kurze Stichel abschneiden, die von einem Knickzug abzweigen und im Nichts enden. */
@@ -136,19 +200,19 @@ function pruneSpurs(mesh: Mesh, sharp: Uint8Array, span: (e: number) => number, 
   return cut;
 }
 
-const sharpCache = new WeakMap<Mesh, { crease: number; sharp: Uint8Array }>();
-function cachedSharp(mesh: Mesh, crease: number): Uint8Array {
+const sharpCache = new WeakMap<Mesh, Sharp & { crease: number }>();
+function cachedSharp(mesh: Mesh, crease: number): Sharp {
   const known = sharpCache.get(mesh);
-  if (known?.crease === crease) return known.sharp;
+  if (known?.crease === crease) return known;
   const sharp = sharpEdges(mesh, crease);
-  sharpCache.set(mesh, { crease, sharp });
+  sharpCache.set(mesh, { crease, ...sharp });
   return sharp;
 }
 
 export function* traceLines(s: Scene, o: LineOptions): Job<LineWork> {
   const { mesh, p } = s;
   const { a, b, f0, f1 } = mesh.edge;
-  const sharps = cachedSharp(mesh, o.crease);
+  const { sharp: sharps, smooth } = cachedSharp(mesh, o.crease);
   const reach = mesh.size * s.scale;
   const contour: Stroke[] = [];
   const inner: Stroke[] = [];
@@ -197,6 +261,13 @@ export function* traceLines(s: Scene, o: LineOptions): Job<LineWork> {
     if (!sharp && !outer && !full && !stepsBack(s, ax, ay, bx, by, l, (p[i + 2]! + p[j + 2]!) / 2, o.pen)) continue;
     emit(ax, ay, bx, by, gone, outer ? contour : sharp ? inner : folds);
   }
+  if (o.edges)
+    for (const [e, f] of smooth) {
+      const [i, j, k, l] = [a[e]! * 3, b[e]! * 3, a[f]! * 3, b[f]! * 3];
+      const mid = (n: number): [number, number] => [(p[i + n]! + p[j + n]!) / 2, (p[k + n]! + p[l + n]!) / 2];
+      const [[ax, bx], [ay, by], [az, bz]] = [mid(0), mid(1), mid(2)];
+      emit(ax, ay, bx, by, s.occluder.hidden(ax, ay, az, bx, by, bz), inner);
+    }
   yield 0.85;
   const lines = tidy(contour, o.pen);
   yield 0.92;
@@ -231,7 +302,7 @@ function stepsBack(s: Scene, ax: number, ay: number, bx: number, by: number, l: 
 
 /** Kurze Knicke bleiben nur, wenn sie geschlossen sind oder an etwas Größerem hängen; einzelne Häkchen sind Netzfehler. */
 function withoutLooseBits(inner: readonly Stroke[], contour: readonly Stroke[], pen: number): Stroke[] {
-  const long = (s: Stroke): boolean => strokeLength(s) > pen * 6 || dist(s[0]!, s[s.length - 1]!) < pen * 0.1;
+  const long = (s: Stroke): boolean => strokeLength(s) > pen * (dist(s[0]!, s[s.length - 1]!) < pen * 0.1 ? 3 : 6);
   const ink = new InkMap(pen);
   for (const s of contour) ink.add(s);
   for (const s of inner) if (long(s)) ink.add(s);

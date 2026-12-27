@@ -1,4 +1,4 @@
-import { simplify, strokeLength } from '../geometry.ts';
+import { bbox, simplify, strokeLength } from '../geometry.ts';
 import { gradientNoise } from '../noise.ts';
 import { label, num, number, select, str } from '../params.ts';
 import type { Stroke } from '../types.ts';
@@ -87,6 +87,7 @@ export const ridges: Generator = {
       }
       flush();
     }
-    return drawing(strokes.reverse(), w, height + (rows - 1) * gap);
+    // Senken der vordersten Zeile reichen etwas unter ihre Grundlinie.
+    return drawing(strokes.reverse(), w, Math.max(height + (rows - 1) * gap, bbox(strokes)?.maxY ?? 0));
   },
 };

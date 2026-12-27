@@ -72,7 +72,9 @@ export function* streamlines(
     const line = trace(p);
     // Ganz innen im Wirbel bliebe nur ein Klecks.
     const b = bbox([line])!;
-    if (strokeLength(line) < least || b.maxX - b.minX + b.maxY - b.minY < spacing(p[0], p[1]) * 2.2) continue;
+    const gap = spacing(p[0], p[1]);
+    const ring = Math.hypot(line[0]![0] - line.at(-1)![0], line[0]![1] - line.at(-1)![1]) < gap * 2;
+    if (strokeLength(line) < least || (ring && Math.min(b.maxX - b.minX, b.maxY - b.minY) < gap * 1.6)) continue;
     for (const q of line) taken.add(q);
     out.push(line);
     for (let i = 0; i < line.length; i += 3) {

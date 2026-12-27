@@ -188,7 +188,7 @@ export const model: Generator = {
   ],
   presets: [
     { id: 'drawing', label: label('Schraffierte Zeichnung', 'Hatched drawing'), values: { layout: 'single', shading: 'hatch', shadow: true, hidden: 'none' } },
-    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'none', edges: false } },
+    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'none' } },
     { id: 'blueprint', label: label('Technische Zeichnung', 'Technical drawing'), values: { layout: 'technical', hidden: 'dashed', shading: 'none', outlineWeight: 2, crease: 25 } },
     {
       id: 'turnaround',

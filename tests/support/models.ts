@@ -166,18 +166,24 @@ export function dog(step = 1.1): Soup {
   return isosurface(f, [-26, -41, -1.5], [26, 38, 80], step);
 }
 
-/** Gyroid-Kugel: viele Löcher und Durchblicke. */
-export const gyroid = (step = 1.2): Soup =>
-  isosurface(
+/** Hohle Kugel mit vierzehn runden Fenstern: viele Löcher und Durchblicke. */
+export const lantern = (step = 1.2): Soup => {
+  const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1], ...[1, -1].flatMap((a) => [1, -1].map((b) => [1 / Math.sqrt(3), a / Math.sqrt(3), b / Math.sqrt(3)]))];
+  return isosurface(
     (x, y, z) => {
-      const k = 0.21;
-      const g = Math.sin(k * x) * Math.cos(k * y) + Math.sin(k * y) * Math.cos(k * z) + Math.sin(k * z) * Math.cos(k * x);
-      return -smin(34 - Math.hypot(x, y, z), 1.9 - Math.abs(g) / k / 1.5, 2.6);
+      const r = Math.hypot(x, y, z);
+      let d = Math.min(34 - r, r - 27);
+      for (const [a, b, c] of axes) {
+        const along = x * a! + y * b! + z * c!;
+        d = smin(d, Math.sqrt(Math.max(0, r * r - along * along)) - 9.5, 2);
+      }
+      return -d;
     },
     [-36, -36, -36],
     [36, 36, 36],
     step,
   );
+};
 
 /** Drehsinn würfeln, Löcher reißen, Ecken verrauschen, Dreiecke doppeln. */
 export function wreck(s: Soup, seed = 7): Soup {
