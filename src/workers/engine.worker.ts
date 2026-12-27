@@ -92,7 +92,10 @@ const handlers: Handlers = {
   plateImage: async ({ imageId, lens }) => encodePng(plateImage(await needImage(imageId), lens)),
   looseSheet: async ({ imageId, corners, paper }) => readLooseSheet(await needImage(imageId), corners, paper),
   palette: async ({ imageId, count }) => extractPalette(shrink(await needImage(imageId), 300), count),
-  preview: async ({ imageId, longest }) => shrink(await needImage(imageId), longest),
+  preview: async ({ imageId, longest }) => {
+    const img = await needImage(imageId);
+    return { ...shrink(img, longest), full: [img.w, img.h] };
+  },
   route: ({ groups }) => planRoute(groups),
   lac: async ({ groups, offset }) => buildLac(groups, await thumbnail(groups), offset),
   png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),

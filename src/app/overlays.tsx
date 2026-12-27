@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Notice } from '../ui/status.tsx';
-import { openFiles } from './files.ts';
+import { handlerFor, openFiles } from './files.ts';
 import { notify, report, useNotice } from './notify.ts';
 import { showSheet, useRoute } from './route.ts';
 import { texts } from './texts.ts';
@@ -76,7 +76,7 @@ function DropZone() {
       const seen = sheet.host.isConnected && (document.documentElement.dataset.mode === 'pro' || useRoute.getState().view !== '');
       const box = sheet.host.getBoundingClientRect();
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (!seen) showSheet();
+      if (!seen && !files.every((f) => handlerFor(f.name, f.type)?.own)) showSheet();
       void openFiles(files, seen ? sheet.toSheet([e.clientX - box.left, e.clientY - box.top]) : null).catch(report);
     }, { signal });
     return () => stop.abort();

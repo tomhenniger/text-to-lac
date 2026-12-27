@@ -31,8 +31,8 @@ export interface Jobs {
   /** Foto nur vom Blatt, ohne Platte: Plätze darauf, Lage aus dem Papier des Dokuments. */
   looseSheet: [{ imageId: string; corners: Quad; paper: Paper }, { lens: Lens; sheet: PlateSheet } | null];
   palette: [{ imageId: string; count: number }, string[]];
-  /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. */
-  preview: [{ imageId: string; longest: number }, Rgba];
+  /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. `full` sind die Pixel des Originals. */
+  preview: [{ imageId: string; longest: number }, Rgba & { full: [w: number, h: number] }];
   route: [{ groups: PlotGroup[] }, PlotGroup[]];
   /** `offset` ist der Versatz des Druckers (`printerOffset()`), Pflicht, damit ihn niemand vergisst. */
   lac: [{ groups: PlotGroup[]; offset: Offset }, Uint8Array<ArrayBuffer>];

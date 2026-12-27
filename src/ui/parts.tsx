@@ -8,14 +8,21 @@ import { Icon } from './icon.tsx';
 import { cornerTexts, type Place, placeTexts, texts } from './texts.ts';
 
 /** Wo man im Ablauf ist. Erledigtes trägt einen Haken. */
-export function Steps({ steps, current }: { steps: readonly string[]; current: number }) {
+/** Schritte eines Ablaufs. Mit `onGo` führt ein erledigter Schritt dorthin zurück. */
+export function Steps({ steps, current, onGo }: { steps: readonly string[]; current: number; onGo?: (step: number) => void }) {
   const t = useTexts(texts);
   return (
     <ol className="ui-steps" aria-label={t.steps}>
       {steps.map((s, i) => (
         <li key={s} aria-current={i === current ? 'step' : undefined}>
           {i < current ? <Icon name="haken" size={16} /> : <span className="ui-num">{i + 1}</span>}
-          {s}
+          {i < current && onGo ? (
+            <button type="button" onClick={() => onGo(i)}>
+              {s}
+            </button>
+          ) : (
+            s
+          )}
           {i < current && <span className="ui-sr">{t.done}</span>}
         </li>
       ))}
@@ -181,7 +188,7 @@ const CORNERS = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const;
  * Vier Ecken auf einem Foto (0..1, oben links im Uhrzeigersinn). Beim Ziehen zeigt eine Lupe die Stelle fünffach.
  * Pfeiltasten verschieben um einen Bildpunkt der Anzeige, mit Umschalt um zehn.
  */
-export function Corners({ src, ratio, value, onChange, uncertain, label, className = '' }: { src: string; ratio: number; value: Quad; onChange: (corners: Quad) => void; uncertain?: boolean; label: string; className?: string }) {
+export function Corners({ src, ratio, value, onChange, uncertain, grid, label, className = '' }: { src: string; ratio: number; value: Quad; onChange: (corners: Quad) => void; uncertain?: boolean; /** Raster im Viereck, als Pfad in Hundertsteln des Bilds; die Umgebung wird dann dunkler. */ grid?: string; label: string; className?: string }) {
   const names = useTexts(cornerTexts);
   const gesture = useGesture();
   const root = useRef<HTMLDivElement>(null);
@@ -204,6 +211,12 @@ export function Corners({ src, ratio, value, onChange, uncertain, label, classNa
     <div ref={root} className={`ui-corners ${className}`} data-uncertain={uncertain || undefined} style={{ aspectRatio: ratio }}>
       <img src={src} alt={label} draggable={false} />
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {grid !== undefined && (
+          <>
+            <path d={`M0 0H100V100H0Z${line}`} fill="#0c0e0d" fillOpacity={0.5} fillRule="evenodd" />
+            <path d={grid} fill="none" stroke={stroke} strokeWidth={1} opacity={0.55} vectorEffect="non-scaling-stroke" />
+          </>
+        )}
         <path d={line} fill="none" stroke={stroke} strokeWidth={2} strokeDasharray={uncertain ? '6 5' : undefined} vectorEffect="non-scaling-stroke" />
       </svg>
       {value.map(([x, y], i) => (

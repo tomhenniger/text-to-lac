@@ -60,12 +60,12 @@ export class Writer {
   private frame = 0;
   private last = 0;
   private speed = SPEED;
-  constructor(
-    private readonly ink: SVGGElement,
-    private readonly carriage: SVGSVGElement,
-    private readonly rail: SVGSVGElement,
-    private readonly format: Format,
-  ) {
+  private readonly ink: SVGGElement;
+  private readonly carriage: SVGSVGElement;
+  private readonly rail: SVGSVGElement;
+  private readonly format: Format;
+  constructor(ink: SVGGElement, carriage: SVGSVGElement, rail: SVGSVGElement, format: Format) {
+    [this.ink, this.carriage, this.rail, this.format] = [ink, carriage, rail, format];
     this.pen = format.park();
     this.move(this.pen);
   }

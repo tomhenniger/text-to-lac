@@ -32,7 +32,8 @@ export const formats = (kind: Kind): Occasion[] => {
 const layerId = (o: Occasion, field: string): string => `${OCCASION}:${o.id}:${field}`;
 const parse = (id: string): { o: string; field: string } | null => {
   const [head, o, field] = id.split(':');
-  return head === OCCASION && o && field && OCCASIONS.some((x) => x.id === o) ? { o, field } : null;
+  // Projektdateien kommen auch von anderen: Es zählen nur Felder, die der Anlass hat.
+  return head === OCCASION && o && field && OCCASIONS.find((x) => x.id === o)?.fields.some((f) => f.id === field) ? { o, field } : null;
 };
 export const fieldLayer = (d: Doc, o: Occasion, field: string): Text | undefined => d.layers.filter(isText).find((l) => l.id === layerId(o, field));
 export const fieldLayers = (d: Doc): Text[] => d.layers.filter(isText).filter((l) => parse(l.id));
@@ -45,12 +46,13 @@ export function currentOccasion(d: Doc, wanted: string | undefined): Occasion | 
   return same.find((o) => o.id === wanted) ?? same[0];
 }
 
+/** Mittig und unten angelegt erreicht der Stift am meisten. */
+export const LOW = { h: 'center', v: 'end' } as const;
 /** Blätter, die hochkant nicht ganz unter den Stift passen, liegen quer auf der Matte. */
-export function layPaper(o: Occasion): Paper {
-  const upright = occasionPaper(o);
+export function layPaper(upright: Paper): Paper {
   const reach = AREA.draw;
   if (upright.h <= reach.maxY - reach.minY) return upright;
-  const turned = placePaper({ ...upright, rotation: 90 }, { h: 'center', v: 'end' });
+  const turned = placePaper({ ...upright, rotation: 90 }, LOW);
   return upright.h <= Math.min(MAT.w, reach.maxX - reach.minX) ? turned : upright;
 }
 
@@ -103,8 +105,8 @@ export function switchTo(o: Occasion, look: Look): void {
   const known = Object.entries(spare.values).filter(([id]) => !(before && fieldLayers(doc).length && before.fields.some((f) => f.id === id)));
   spare.values = { ...Object.fromEntries(known), ...now };
   edit({ de: 'Anlass gewechselt', en: 'Changed format' }, (d) => {
-    const values = { ...(kindOf(o) === 'letter' && { date: letterDate(new Date(), settings.getState().writingLang) }), ...spare.values };
-    const blank: Doc = { ...d, paper: layPaper(o), layers: d.layers.filter((l) => !parse(l.id)) };
+    const values: Record<string, string> = { ...(kindOf(o) === 'letter' && { date: letterDate(new Date(), settings.getState().writingLang) }), ...spare.values };
+    const blank: Doc = { ...d, paper: layPaper(occasionPaper(o)), layers: d.layers.filter((l) => !parse(l.id)) };
     // Die Innenseite einer Karte ist erst der zweite Durchgang.
     const back = kindOf(o) === 'card' ? otherSide(o) : null;
     const filled = [...(back ? [back] : []), o].reduce((x, side) => side.fields.reduce((y, f) => put(y, side, f, values[f.id] ?? '', look), x), blank);

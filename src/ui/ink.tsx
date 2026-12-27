@@ -79,9 +79,10 @@ export function WrittenInk({ strokes, width, color = 'currentColor', play, class
 
 /**
  * Zeichnung, die sich Strich für Strich aufbaut: lange Linien zuerst, dann kleine, mit `inOrder` in Schreibrichtung. Nach 1,6 s steht alles, egal wie
- * viele Striche es sind. Neue Striche fangen von vorn an, ein Abbruch zeigt sofort das fertige Bild.
+ * viele Striche es sind. Neue Striche fangen von vorn an, ein Abbruch zeigt sofort das fertige Bild. Mit `still` steht es
+ * ohne Aufbau da, etwa während jemand am Regler zieht.
  */
-export function InkReveal({ groups, box, inOrder = false, onDone, label, className = '' }: { groups: readonly InkGroup[]; box: Box; inOrder?: boolean; onDone?: () => void; label?: string; className?: string }) {
+export function InkReveal({ groups, box, inOrder = false, still = false, onDone, label, className = '' }: { groups: readonly InkGroup[]; box: Box; inOrder?: boolean; still?: boolean; onDone?: () => void; label?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone);
   useEffect(() => void (done.current = onDone));
@@ -125,9 +126,9 @@ export function InkReveal({ groups, box, inOrder = false, onDone, label, classNa
       cancelAnimationFrame(frameId);
       finish();
     });
-    if (reducedMotion() || !all.length) {
+    if (still || reducedMotion() || !all.length) {
       finish();
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms('mittel') });
+      if (!still) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms('mittel') });
       done.current?.();
       observer.observe(el);
       return () => observer.disconnect();
@@ -154,7 +155,7 @@ export function InkReveal({ groups, box, inOrder = false, onDone, label, classNa
       cancelAnimationFrame(frameId);
       observer.disconnect();
     };
-  }, [groups, box, inOrder]);
+  }, [groups, box, inOrder, still]);
   return <canvas ref={canvas} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 

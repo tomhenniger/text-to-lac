@@ -123,7 +123,7 @@ function splitByColor(traced: readonly Traced[], ch: [Field, Field, Field], pens
     });
     return { t, pts, tint: tint.map((_, i) => medianTint(tint.slice(Math.max(0, i - 3), i + 4))) };
   });
-  const { centres } = cluster(lines.flatMap((l) => l.tint), pens);
+  const centres = inks(lines.flatMap((l) => l.tint), pens);
   const groups = centres.map(() => ({ strokes: [] as Stroke[], rgb: [] as [number, number, number][] }));
   for (const { t, pts, tint } of lines) {
     const labels = tint.map((c) => centres.map((m, k) => [Math.hypot(m[0] - c[0], m[1] - c[1], m[2] - c[2]), k] as const).reduce((a, b) => (b[0] < a[0] ? b : a))[1]);
@@ -161,5 +161,28 @@ function splitByColor(traced: readonly Traced[], ch: [Field, Field, Field], pens
     .filter((g) => g.strokes.length)
     .sort((a, b) => b.strokes.length - a.strokes.length);
 }
+
+/**
+ * Höchstens `count` Farben, die wirklich vorkommen. Erst feiner aufteilen, dann zusammenlegen: Sonst belegen ein paar
+ * verirrte Randpixel einen Stift, und zwei echte Farben landen im selben.
+ */
+function inks(tints: readonly [number, number, number][], count: number): [number, number, number][] {
+  const { centres, label } = cluster(tints, count + 5);
+  const parts = centres.map((c, k) => ({ c, n: label.filter((l) => l === k).length })).filter((p) => p.n > tints.length * 0.01);
+  for (;;) {
+    let near = { a: 0, b: 0, d: Infinity };
+    parts.forEach((p, a) => parts.slice(a + 1).forEach((q, i) => {
+      const d = Math.hypot(...p.c.map((v, k) => v - q.c[k]!));
+      if (d < near.d) near = { a, b: a + 1 + i, d };
+    }));
+    if (parts.length <= count && near.d > SAME_INK) return parts.map((p) => p.c);
+    const [p, q] = [parts[near.a]!, parts[near.b]!];
+    const n = p.n + q.n;
+    parts.splice(near.b, 1);
+    parts[near.a] = { n, c: p.c.map((v, k) => (v * p.n + q.c[k]! * q.n) / n) as [number, number, number] };
+  }
+}
+/** Näher beieinander ist es dieselbe Tinte unter anderem Licht. */
+const SAME_INK = 0.12;
 
 const medianTint = (list: [number, number, number][]): [number, number, number] => [0, 1, 2].map((c) => quantile(list.map((v) => v[c]!), 0.5)) as [number, number, number];

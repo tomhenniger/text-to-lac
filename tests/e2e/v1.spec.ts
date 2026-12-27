@@ -5,7 +5,7 @@ import { APP, expect, test } from './fixtures.ts';
 test.use({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
 
 /** Ein Browser, der Version 1 schon kennt. */
-const withV1 = (page: Page): Promise<void> =>
+const withV1 = (page: Page): Promise<unknown> =>
   page.addInitScript(([font, layout]) => {
     if (localStorage.getItem('hw_fonts')) return;
     localStorage.setItem('hw_fonts', JSON.stringify({ hw_meine_schrift: font }));
