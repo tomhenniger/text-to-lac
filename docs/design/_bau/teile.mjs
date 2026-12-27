@@ -28,7 +28,7 @@ export const schriftart = { font: 'EMSFelix', leben: .8 };
 const SCHRIFT = `@font-face{font-family:"Source Sans 3";src:url(data:font/woff2;base64,${lies('schrift/source-sans-3-latin-wght-normal.woff2').toString('base64')}) format("woff2");font-weight:200 900}`;
 const BASIS = lies('basis.css').toString();
 const KORN = `:root{--korn:url(data:image/png;base64,${lies('korn.png').toString('base64')})}`;
-export function seite({ titel, stil = '', inhalt, skript = '', thema = 'hell', einfach = false }) {
+export function seite({ titel, stil = '', inhalt, skript = '', thema = 'hell', einfach = false, klasse = '' }) {
   return `<!doctype html>
 <html lang="de" data-theme="${thema}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titel} – Handschrift 2.0, Entwurf</title>
@@ -37,7 +37,7 @@ ${css()}
 ${BASIS}
 ${einfach ? KORN : ''}
 ${stil}</style></head>
-<body${einfach ? ' class="einfach"' : ''}>
+<body class="${einfach ? 'einfach' : ''} ${klasse}">
 ${inhalt}
 <script>
 // Entwurf: #hell, #dunkel und Zustände per Adresse, z. B. pro.html#hell+suche
@@ -55,3 +55,5 @@ export const kopf = ({ mitte = '', rechts = '', zurueck } = {}) => `<header clas
 export const modus = `<div class="u gross" role="group" aria-label="Modus" style="padding:2px"><button aria-pressed="true" style="height:32px">Einfach</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
 export const schritte = (l, akt) => `<ol class="schritte" aria-label="Schritte">${l.map((t, i) => `<li ${i === akt ? 'aria-current="step"' : i < akt ? 'class="fertig"' : ''}>${i < akt ? ic('haken', 16) : `<span class="nr">${i + 1}</span>`}${t}</li>`).join('')}</ol>`;
 export const bildDaten = n => 'data:image/jpeg;base64,' + lies(`foto-${n}.jpg`).toString('base64');
+
+export const zoomer = p => `<div class="zoomer">${nurSym('minus', 'Verkleinern', '', 18)}<span class="zahl">${p} %</span>${nurSym('plus', 'Vergrößern', '', 18)}${nurSym('einpassen', 'Einpassen', '', 18)}</div>`;

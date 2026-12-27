@@ -121,3 +121,16 @@ body.einfach{--color-flaeche:var(--color-flaeche-einfach);--color-tisch:var(--co
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity,background-color,color,box-shadow!important;transition-duration:var(--dauer-kurz)!important}.k:active,.wl>button:active,.ausw>button:active{transform:none!important}}
 
 @media (pointer:coarse){.k,.f,.r,.sch,.menue>button,.u>button{min-height:44px}.k.nur,.mb .m>button,.u>button{min-width:44px}.u{padding:0!important}.s>.bahn{height:44px;margin:-8px 0}}
+
+/* Seitenspalte im einfachen Modus */
+.arbeit{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr)/minmax(0,1fr) 368px;height:100%;overflow:hidden}
+.arbeit>.kopf{grid-area:k}.arbeit>.buehne{grid-area:v;background:var(--color-tisch);position:relative;min-width:0;min-height:0}
+.spalte{grid-area:s;border-left:1px solid var(--color-linie);display:flex;flex-direction:column;min-height:0;background:var(--color-flaeche)}
+.spalte>.inn{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:22px 24px 16px;display:flex;flex-direction:column;gap:20px}
+.spalte>.fuss2{border-top:1px solid var(--color-linie);padding:16px 24px 20px;display:grid;gap:10px}
+.spalte h1{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;text-wrap:balance}.spalte p{text-wrap:pretty}
+.gt{display:block;font-weight:500;margin-bottom:8px}
+.klein{font-size:var(--text-sm);line-height:var(--lh-sm)}
+.leiste-unten{position:absolute;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}.leiste-unten>*{pointer-events:auto}
+.zoomer{display:flex;background:var(--color-flaeche);border-radius:var(--radius-md);padding:2px;align-items:center;box-shadow:0 0 0 1px var(--color-linie)}.zoomer .k{height:36px;width:36px}.zoomer span{width:52px;text-align:center}
+.linie-o{border-top:1px solid var(--color-linie);padding-top:18px}

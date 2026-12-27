@@ -12,6 +12,7 @@ export const LISTE = [
   ['nachzeichnen-ecken', 'nachzeichnen-ecken', 'dunkel', D], ['nachzeichnen-ergebnis', 'nachzeichnen-ergebnis', 'dunkel', D], ['nachzeichnen-ergebnis-hell', 'nachzeichnen-ergebnis', 'hell', D],
   ['export-simulation', 'export', 'dunkel', D], ['export-simulation-hell', 'export', 'hell', D], ['export-gesperrt', 'export', 'dunkel+gesperrt', D], ['export-gesperrt-hell', 'export', 'hell+gesperrt', D],
   ['startseite-1', 'startseite', 'hell+halt35', D], ['startseite-2', 'startseite', 'hell+halt100', D], ['startseite-dunkel', 'startseite', 'dunkel+halt70', D], ['startseite-ganz', 'startseite', 'hell+halt100', D, { ganz: true }], ['startseite-ruhig', 'startseite', 'hell', D, { ruhig: true }],
+  ['generatoren', 'generatoren', 'hell', D], ['generatoren-dunkel', 'generatoren', 'dunkel', D], ['generator-3d', 'generator-3d', 'hell', D], ['generator-3d-dunkel', 'generator-3d', 'dunkel+stil-kreuz', D], ['ansichtenblatt', 'generator-3d', 'hell+blatt', D], ['ansichtenblatt-dunkel', 'generator-3d', 'dunkel+blatt', D], ['drehfolge', 'generator-3d', 'hell+folge', D],
   ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
 const filter = process.argv[2], roh = process.argv.includes('--roh');
