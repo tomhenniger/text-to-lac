@@ -51,11 +51,16 @@ ${skript}
 }
 export { setze, pfad, huelle, verschiebe, zahlen, masse, FONTS };
 /** Kopfzeile im einfachen Modus */
-export const kopf = ({ mitte = '', rechts = '', zurueck } = {}) => `<header class="kopf">${zurueck ? `<button class="k mittel ohne" style="margin-left:-10px">${ic('pfeilL', 18)}${zurueck}</button><span style="width:1px;height:24px;background:var(--color-linie)"></span>` : ''}<span>${marke(26, 1.7)}</span><div style="flex:1;display:flex;justify-content:center">${mitte}</div>${rechts}</header>`;
-export const modus = `<div class="u gross" role="group" aria-label="Modus" style="padding:2px"><button aria-pressed="true" style="height:32px">Einfach</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
+export const kopf = ({ mitte = '', rechts = '', zurueck } = {}) => `<header class="kopf">${zurueck ? `<button class="k mittel ohne" style="margin-left:-10px">${ic('pfeilL', 18)}${zurueck}</button><span class="marke-z" style="width:1px;height:24px;background:var(--color-linie)"></span>` : ''}<span class="${zurueck ? 'marke-z' : ''}">${marke(26, 1.7)}</span><div style="flex:1;display:flex;justify-content:center">${mitte}</div>${rechts}</header>`;
+export const modus = `<div class="u gross modus-z" role="group" aria-label="Modus" style="padding:2px"><button aria-pressed="true" style="height:32px">Einfach</button><button aria-pressed="false" style="height:32px">Pro</button></div>`;
 export const schritte = (l, akt) => `<ol class="schritte" aria-label="Schritte">${l.map((t, i) => `<li ${i === akt ? 'aria-current="step"' : i < akt ? 'class="fertig"' : ''}>${i < akt ? ic('haken', 16) : `<span class="nr">${i + 1}</span>`}${t}</li>`).join('')}</ol>`;
 export const bildDaten = n => 'data:image/jpeg;base64,' + lies(`foto-${n}.jpg`).toString('base64');
 
 export const zoomer = p => `<div class="zoomer">${nurSym('minus', 'Verkleinern', '', 18)}<span class="zahl">${p} %</span>${nurSym('plus', 'Vergrößern', '', 18)}${nurSym('einpassen', 'Einpassen', '', 18)}</div>`;
 /** Striche nach Stift gruppiert: wahl(strich) nennt [Farbe, Breite] */
 export const bunt = (st, wahl) => { const m = new Map(); for (const s of st) { const k = wahl(s).join('|'); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return [...m].map(([k, l]) => { const [f, b] = k.split('|'); return tinte(l, T[f], +b); }).join(''); };
+/** größte Schrift, mit der der Text in den Rahmen passt */
+export const einpassen = (text, b, h, { min = 2.5, max = 20, zf = 2.2, ...o } = {}) => { for (let v = max; v >= min; v -= .1) { const st = setze(text, { ...schriftart, ...o, versal: v, breite: b, zeile: v * zf }), q = huelle(st); if (q.w <= b && q.h <= h) return Object.assign(verschiebe(st, 0, 0), { versal: +v.toFixed(1), zeilen: st.zeilen, h: q }); } throw new Error('Text passt nicht: ' + text); };
+/** Neun Felder: wohin auf dem Blatt */
+export const NEUN = ['Oben links', 'Oben Mitte', 'Oben rechts', 'Mitte links', 'Mitte', 'Mitte rechts', 'Unten links', 'Unten Mitte', 'Unten rechts'];
+export const neun = (an, b, h) => `<div class="neun" role="radiogroup" aria-label="Platz auf dem Blatt" style="aspect-ratio:${b}/${h}">${NEUN.map((n, i) => `<button role="radio" aria-checked="${i === an}" aria-label="${n}" title="${n}" style="justify-items:${['start', 'center', 'end'][i % 3]};align-content:${['start', 'center', 'end'][Math.floor(i / 3)]}"><i></i><i></i><i></i></button>`).join('')}</div>`;

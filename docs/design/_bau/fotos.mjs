@@ -3,16 +3,19 @@ import fs from 'node:fs'; import os from 'node:os'; import { createRequire } fro
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || os.homedir() + '/node_modules/playwright-core');
 const D = [1440, 900], P = [1180, 820], TE = [390, 844], HK = [820, 1180];
 export const LISTE = [
-  ['pro-dunkel', 'pro', 'dunkel', D], ['pro-hell', 'pro', 'hell', D], ['pro-dunkel-suche', 'pro', 'dunkel+suche', D], ['pro-hell-menue', 'pro', 'hell+menue+verlauf', D], ['pro-ipad', 'pro', 'dunkel', P],
+  ['pro-dunkel', 'pro', 'dunkel', D], ['pro-hell', 'pro', 'hell', D], ['pro-dunkel-suche', 'pro', 'dunkel+suche', D], ['pro-hell-menue', 'pro', 'hell+menue+verlauf', D], ['pro-ipad', 'pro', 'dunkel', P], ['pro-stift', 'pro', 'dunkel+stift', D], ['pro-stift-hell', 'pro', 'hell+stift', D], ['pro-pipette', 'pro', 'dunkel+pipette', D], ['pro-text', 'pro', 'hell+text', D],
   ['touch-start', 'einfach-start', 'hell', P, { nur: 1 }], ['touch-text', 'einfach-text', 'hell', P, { nur: 1 }], ['touch-ergebnis', 'nachzeichnen-ergebnis', 'dunkel', P, { nur: 1 }], ['touch-export', 'export', 'dunkel', P, { nur: 1 }],
   ['einfach-start', 'einfach-start', 'hell', D], ['einfach-start-dunkel', 'einfach-start', 'dunkel', D],
-  ['einfach-text', 'einfach-text', 'hell', D], ['einfach-text-dunkel', 'einfach-text', 'dunkel', D],
-  ['erfassen-wahl', 'erfassen-wahl', 'hell', D], ['erfassen-ipad', 'erfassen-ipad', 'hell', P], ['erfassen-ipad-dunkel', 'erfassen-ipad', 'dunkel', P],
+  ['einfach-text', 'einfach-text', 'hell', D], ['einfach-text-dunkel', 'einfach-text', 'dunkel', D], ['text-stifte', 'einfach-text', 'hell+stifte', D], ['text-stifte-dunkel', 'einfach-text', 'dunkel+stifte+art-buchstabe', D], ['text-stifte-telefon', 'einfach-text', 'hell+stifte+art-wort', TE, { ganz: true }],
+  ['erfassen-wahl', 'erfassen-wahl', 'hell', D], ['erfassen-wahl-dunkel', 'erfassen-wahl', 'dunkel', D], ['erfassen-papier-dunkel', 'erfassen-papier', 'dunkel', D], ['erfassen-ipad', 'erfassen-ipad', 'hell', P], ['erfassen-ipad-dunkel', 'erfassen-ipad', 'dunkel', P],
   ['erfassen-papier', 'erfassen-papier', 'hell', D], ['erfassen-pruefen', 'erfassen-pruefen', 'hell', D], ['erfassen-pruefen-dunkel', 'erfassen-pruefen', 'dunkel', D],
   ['nachzeichnen-ecken', 'nachzeichnen-ecken', 'dunkel', D], ['nachzeichnen-ergebnis', 'nachzeichnen-ergebnis', 'dunkel', D], ['nachzeichnen-ergebnis-hell', 'nachzeichnen-ergebnis', 'hell', D],
   ['export-simulation', 'export', 'dunkel', D], ['export-simulation-hell', 'export', 'hell', D], ['export-gesperrt', 'export', 'dunkel+gesperrt', D], ['export-gesperrt-hell', 'export', 'hell+gesperrt', D],
   ['startseite-1', 'startseite', 'hell+halt35', D], ['startseite-2', 'startseite', 'hell+halt100', D], ['startseite-dunkel', 'startseite', 'dunkel+halt70', D], ['startseite-ganz', 'startseite', 'hell+halt100', D, { ganz: true }], ['startseite-ruhig', 'startseite', 'hell', D, { ruhig: true }],
   ...['startseite', 'einfach-start', 'einfach-text', 'erfassen-papier'].flatMap(s => [['telefon', TE], ['ipadhoch', HK]].flatMap(([g, m]) => ['hell', 'dunkel'].map(t => [`${s}-${g}${t === 'hell' ? '' : '-dunkel'}`, s, t + (s === 'startseite' ? '+halt100' : ''), m, { ganz: true }]))),
+  ['platzieren', 'platzieren', 'hell', D], ['platzieren-dunkel', 'platzieren', 'dunkel', D], ['rahmen', 'platzieren', 'hell+rahmen', D], ['rahmen-dunkel', 'platzieren', 'dunkel+rahmen', D],
+  ...['brief', 'umschlag', 'postkarte', 'klappkarte', 'etikett'].map((a, i) => ['anlass-' + a, 'anlass', (i % 2 ? 'dunkel' : 'hell') + '+a-' + a, D]), ['anlass-brief-dunkel', 'anlass', 'dunkel+a-brief', D],
+  ['platte', 'platte', 'hell', D], ['platte-dunkel', 'platte', 'dunkel', D], ['platte-ecken', 'platte', 'dunkel+ecken', D], ['platte-ecken-hell', 'platte', 'hell+ecken', D], ['platte-unsicher', 'platte', 'hell+unsicher', D], ['platte-unsicher-dunkel', 'platte', 'dunkel+unsicher', D], ['einmessen', 'einmessen', 'hell', D], ['einmessen-dunkel', 'einmessen', 'dunkel', D],
   ['generatoren', 'generatoren', 'hell', D], ['generatoren-dunkel', 'generatoren', 'dunkel', D], ['generator-3d', 'generator-3d', 'hell', D], ['generator-3d-dunkel', 'generator-3d', 'dunkel+stil-kreuz', D], ['ansichtenblatt', 'generator-3d', 'hell+blatt', D], ['ansichtenblatt-dunkel', 'generator-3d', 'dunkel+blatt', D], ['drehfolge', 'generator-3d', 'hell+folge', D],
   ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
@@ -24,10 +27,11 @@ for (const [name, datei, hash, [w, h], o = {}] of LISTE) {
   const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: o.ruhig ? 'reduce' : 'no-preference', hasTouch: w < 1200 }), p = await c.newPage();
   const m = []; p.on('console', e => e.type() === 'error' && m.push('Konsole: ' + e.text())); p.on('pageerror', e => m.push('Fehler: ' + e.message)); p.on('request', r => /^https?:/.test(r.url()) && m.push('Netz: ' + r.url()));
   await p.goto(url.href + '#' + hash); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(o.ruhig ? 600 : 250);
+  if (o.ganz) { const hh = await p.evaluate(() => document.documentElement.scrollHeight); if (hh > h) await p.setViewportSize({ width: w, height: hh }); await p.waitForTimeout(80); }
   if (w < 1200) m.push(...await p.evaluate(() => [...document.querySelectorAll('button,a[href],input,select,.f,.r,[role=slider]')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.f>*')).map(e => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width && (q.width < 43.5 || q.height < 43.5)).map(([e, q]) => `Ziel ${Math.round(q.width)}×${Math.round(q.height)}: ${e.className || e.tagName} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)}`)));
   m.push(...await p.evaluate(({ ganz }) => {
     const r = [], de = document.documentElement, name = e => e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') + ' „' + (e.textContent || '').trim().slice(0, 32) + '“';
-    for (const e of document.querySelectorAll('textarea')) { const c = getComputedStyle(e), n = (e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight); if (e.clientHeight && Math.abs(n - Math.round(n)) > .03) r.push('Textfeld schneidet die Zeile: ' + n.toFixed(2)); }
+    for (const e of document.querySelectorAll('textarea')) { const c = getComputedStyle(e), n = (e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight); if (e.clientHeight && (Math.abs(n - Math.round(n)) > .03 || (e.scrollHeight > e.clientHeight + 1 && parseFloat(c.paddingBottom) > 3))) r.push('Textfeld schneidet die Zeile: ' + n.toFixed(2)); }
     if (!document.fonts.check('13px "Source Sans 3"')) r.push('Schrift nicht geladen');
     if (de.scrollWidth > innerWidth) r.push('Seite scrollt waagerecht ' + de.scrollWidth); if (!ganz && de.dataset.lang !== 'ja' && de.scrollHeight > innerHeight && !document.body.dataset.scrollt) r.push('Seite scrollt senkrecht ' + de.scrollHeight);
     for (const e of document.querySelectorAll('body *')) {

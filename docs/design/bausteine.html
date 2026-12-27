@@ -128,6 +128,33 @@ body.einfach{--color-flaeche:var(--color-flaeche-einfach);--color-tisch:var(--co
 
 @media (pointer:coarse){.k,.f,.r,.sch,.menue>button,.u>button{min-height:44px}.k.nur,.mb .m>button,.u>button{min-width:44px}.u{padding:0!important}.s>.bahn{height:44px;margin:-8px 0}}
 
+/* Seitenspalte im einfachen Modus */
+.arbeit{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr)/minmax(0,1fr) 368px;height:100%;overflow:hidden}
+.arbeit>.kopf{grid-area:k}.arbeit>.buehne{grid-area:v;background:var(--color-tisch);position:relative;min-width:0;min-height:0}
+.spalte{grid-area:s;border-left:1px solid var(--color-linie);display:flex;flex-direction:column;min-height:0;background:var(--color-flaeche)}
+.spalte>.inn{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:22px 24px 16px;display:flex;flex-direction:column;gap:20px}
+.spalte>.fuss2{border-top:1px solid var(--color-linie);padding:16px 24px 20px;display:grid;gap:10px}
+.spalte h1{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;text-wrap:balance}.spalte p{text-wrap:pretty}
+.gt{display:block;font-weight:500;margin-bottom:8px}
+.klein{font-size:var(--text-sm);line-height:var(--lh-sm)}
+.leiste-unten{position:absolute;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}.leiste-unten>*{pointer-events:auto}
+.zoomer{display:flex;background:var(--color-flaeche);border-radius:var(--radius-md);padding:2px;align-items:center;box-shadow:0 0 0 1px var(--color-linie)}.zoomer .k{height:36px;width:36px}.zoomer span{width:52px;text-align:center}
+.linie-o{border-top:1px solid var(--color-linie);padding-top:18px}
+/* Textfeld: Der Rand sitzt außen, der Text scrollt innen in ganzen Zeilen */
+.trahmen{border-radius:var(--radius-md);background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);padding:10px 0}.trahmen:focus-within{box-shadow:inset 0 0 0 2px var(--color-akzent-text)}
+/* Schmal: Vorschau oben, Einstellungen darunter, Hauptknopf bleibt stehen */
+.zurueck-zeile{display:flex;align-items:center;gap:2px;margin:-8px 0 -6px -12px}
+@media (max-width:1000px){
+body.arbeit{height:auto;min-height:100%;overflow:visible;grid-template:"k" auto "v" auto "s" 1fr/minmax(0,1fr)}
+.arbeit>.buehne{height:620px}.spalte{border-left:0;border-top:1px solid var(--color-linie)}
+.spalte>.inn{overflow:visible;padding:24px 32px 28px}.spalte>.fuss2{position:sticky;bottom:0;background:var(--color-flaeche);z-index:3;padding:14px 32px 18px}
+}
+@media (max-width:640px){
+.kopf{gap:8px;padding:0 12px}.kopf .marke-z,.kopf .modus-z{display:none}
+.arbeit>.buehne{height:336px;overflow:hidden}.spalte>.inn{padding:22px 20px 26px}.spalte>.fuss2{padding:12px 20px 16px}
+.leiste-unten{left:0;right:0;bottom:0;padding:8px 12px;background:var(--color-flaeche);border-top:1px solid var(--color-linie)}.leiste-unten .zoomer{display:none}
+}
+
 
 
 html,body{height:auto}body{padding:28px 32px 36px}h1{font-size:var(--text-xl);line-height:var(--lh-xl);font-weight:600;margin-bottom:16px}h2{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;margin-bottom:10px}
@@ -139,7 +166,7 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-weight:500;
 .ber{background:var(--color-flaeche);box-shadow:0 0 0 1px var(--color-rahmen);margin-bottom:16px}.ber>h3{font-size:var(--text-sm);font-weight:600;padding:5px 12px;border-bottom:1px solid var(--color-linie)}.ber>div{padding:14px 12px;display:grid;gap:10px;justify-items:start}
 .ger{height:25px;width:100%;display:flex;gap:8px;align-items:center}.ger i{height:10px;border-radius:var(--radius-sm);background:var(--color-fuellung);flex:1}.ger i:first-child{height:25px;flex:0 0 36px}
 .farb{display:grid;grid-template-columns:repeat(11,1fr);gap:8px;margin-top:6px}.farb i{display:block;height:28px;border-radius:var(--radius-sm);box-shadow:inset 0 0 0 1px var(--color-linie-stark)}.farb span{font-size:11px;line-height:14px;color:var(--color-leise);display:block;margin-top:3px;overflow-wrap:anywhere}</style></head>
-<body>
+<body class=" ">
 <h1>Bausteine und Zustände</h1><div class="g"><div><table><thead><tr><th></th><th scope="col">Ruhe</th><th scope="col">Zeiger darüber</th><th scope="col">Gedrückt</th><th scope="col">Fokus</th><th scope="col">Deaktiviert</th></tr></thead><tbody>
 <tr><th scope="row">Hauptknopf</th><td><button class="k haupt "  >Exportieren</button></td><td><button class="k haupt ist-schwebe"  >Exportieren</button></td><td><button class="k haupt ist-gedrueckt"  >Exportieren</button></td><td><button class="k haupt ist-fokus"  >Exportieren</button></td><td><button class="k haupt " disabled >Exportieren</button></td></tr><tr><th scope="row">Nebenknopf</th><td><button class="k rand "  ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>Neu erkennen</button></td><td><button class="k rand ist-schwebe"  ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>Neu erkennen</button></td><td><button class="k rand ist-gedrueckt"  ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>Neu erkennen</button></td><td><button class="k rand ist-fokus"  ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>Neu erkennen</button></td><td><button class="k rand " disabled ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg>Neu erkennen</button></td></tr><tr><th scope="row">Ohne Rand</th><td><button class="k ohne "  >Abbrechen</button></td><td><button class="k ohne ist-schwebe"  >Abbrechen</button></td><td><button class="k ohne ist-gedrueckt"  >Abbrechen</button></td><td><button class="k ohne ist-fokus"  >Abbrechen</button></td><td><button class="k ohne " disabled >Abbrechen</button></td></tr>
 <tr><th scope="row">Symbolknopf</th><td><button class="k nur ohne " aria-label="Links ausrichten" title="Links ausrichten" ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg></button></td><td><button class="k nur ohne ist-schwebe" aria-label="Links ausrichten" title="Links ausrichten" ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg></button></td><td><button class="k nur ohne ist-gedrueckt" aria-label="Links ausrichten" title="Links ausrichten" ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg></button></td><td><button class="k nur ohne ist-fokus" aria-label="Links ausrichten" title="Links ausrichten" ><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg></button></td><td><button class="k nur ohne " aria-label="Links ausrichten" title="Links ausrichten" disabled><svg class="sym" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg></button></td></tr>

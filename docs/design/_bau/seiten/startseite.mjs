@@ -30,7 +30,7 @@ h1{font-size:40px;line-height:46px;font-weight:600;letter-spacing:-.015em;text-w
 .bogen .blatt{position:absolute;inset:0;width:100%;height:100%;overflow:visible;box-shadow:var(--shadow-bogen)}
 .schl{fill:var(--color-flaeche);stroke:var(--color-rahmen);stroke-width:.3}.sch-d{stroke:var(--color-linie-stark);stroke-width:.4}
 .ste{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:10px;margin-top:22px;position:relative}
-.ste textarea{height:56px;border:0;outline:0;resize:none;border-radius:var(--radius-md);padding:6px 16px;line-height:22px;background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);overflow:auto}
+.ste textarea{height:56px;border:0;outline:0;resize:none;border-radius:var(--radius-md);padding:6px 16px 0;border-bottom:6px solid transparent;background-clip:border-box;line-height:22px;background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);overflow:auto}
 .ste textarea:focus{box-shadow:inset 0 0 0 2px var(--color-akzent-text)}
 .ste .f.gross{height:56px;background:var(--color-feld);position:relative}.ste .k.gross{height:56px;padding:0 24px}
 .ste select{appearance:none;border:0;background:none;width:100%;height:100%;outline:0}.ste .f>.sym{position:absolute;right:14px;pointer-events:none}
