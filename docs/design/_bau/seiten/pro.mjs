@@ -1,5 +1,5 @@
 import { seite, ic, marke, tinte, T, regler, feld, wahl, schalter, knopf, nurSym, pfad } from '../teile.mjs';
-import { E, STIFTE, alle, summe, blatt } from '../dokument.mjs';
+import { abschnitte, E, STIFTE, alle, summe, blatt } from '../dokument.mjs';
 import { zahl, zeit } from '../striche.mjs';
 
 const L = 18, f = E.haus.h;
@@ -156,7 +156,7 @@ ${schalter('An Kreuzungen durchlaufen', true)}${schalter('Foto darunter zeigen',
 <ul class="ebenen" aria-label="Ebenen">${ebene(E.gruss)}${ebene(E.dach)}${ebene(E.haus, { an: true })}${ebene(E.brief)}${ebene(E.datum, { zu: true })}${ebene({ name: 'haus.jpg' }, { aus: true, zu: true })}</ul>
 <div class="fuss">${nurSym('plus', 'Neue Ebene')}${nurSym('ordner', 'Gruppieren')}${nurSym('kopie', 'Duplizieren')}<span style="margin-left:auto">${nurSym('papierkorb', 'Löschen')}</span></div></section>
 <section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-tab="stifte">Stifte</button><button class="tab" role="tab" aria-selected="false" data-tab="verlauf">Verlauf</button></div>
-<ul class="stifte" style="min-height:98px">${[1, 2, 3].map(n => `<li><span class="tusche" style="--f:${pf(n)}"></span><span>${STIFTE[n][0]} <span class="leise zahl">${zahl(STIFTE[n][2], 1)} mm</span></span><span class="leise zahl">${zahl(alle[n - 1].laenge / 1000, 1)} m</span><span class="leise zahl">${zeit(alle[n - 1].dauer)}</span></li>`).join('')}</ul>
+<ul class="stifte" style="min-height:98px">${[1, 2, 3].map(n => `<li><span class="tusche" style="--f:${pf(n)}"></span><span>${STIFTE[n][0]} <span class="leise zahl">${zahl(STIFTE[n][2], 1)} mm</span></span><span class="leise zahl">${zahl(alle[n - 1].laenge / 1000, 1)} m</span><span class="leise zahl">${zeit(abschnitte[n - 1][1] - abschnitte[n - 1][0])}</span></li>`).join('')}</ul>
 <ul class="stifte verlauf" style="min-height:98px"><li>Nachgezeichnet: haus.jpg <span class="leise zahl">14:21</span></li><li>Dachziegel auf Ziegelrot <span class="leise zahl">14:26</span></li><li class="an">Haus verschoben <span class="leise zahl">14:32</span></li></ul></section>
 </aside>
 
