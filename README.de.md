@@ -3,6 +3,16 @@
 🇬🇧 **[English version](README.md)** · Live: **https://handschrift.art**
 
 
+> **Auf diesem Zweig entsteht Version 2.** Die unten beschriebene App ist v1 und liegt zum Vergleich unter
+> `legacy/`. Verbindlich für v2 ist [`docs/SPEC.md`](docs/SPEC.md), die Schnittstellen stehen in
+> [`docs/ENGINE.md`](docs/ENGINE.md), die Messwerte in [`docs/PRUEFSTAND.md`](docs/PRUEFSTAND.md).
+>
+> ```bash
+> pnpm install && pnpm dev      # entwickeln
+> pnpm build && pnpm test       # Typen, Build, Tests in Node
+> pnpm e2e                      # Chromium und WebKit gegen den Build
+> ```
+
 **Handschrift** ist eine Webapp-Suite, die Text und Bilder in `.lac`-Projektdateien für die Bambu Suite umwandelt —
 zum Schreiben mit dem Pen Holder des A2L. Zentrale Oberfläche ist das
 **Layer-Studio** (`app/studio.html`): eine Photoshop-artige Ebenen-Werkstatt, in

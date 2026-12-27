@@ -5,7 +5,7 @@ const HARNESS = 4311;
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 60_000,
+  timeout: process.env.CI ? 120_000 : 60_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 4,

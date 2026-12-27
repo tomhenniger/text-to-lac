@@ -17,6 +17,6 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts', 'tests/unit/**/*.test.ts'],
-    testTimeout: 30_000,
+    testTimeout: process.env.CI ? 120_000 : 30_000,
   },
 });
