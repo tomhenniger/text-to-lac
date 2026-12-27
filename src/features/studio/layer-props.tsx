@@ -92,8 +92,8 @@ const Locked = () => {
   );
 };
 
-/** Steht in der Kopfzeile, damit die Regler darunter beim Zeichnen nicht wegrutschen. */
-function Drawing({ id }: { id: string }) {
+/** Steht in der festen Titelzeile: immer erreichbar, und die Regler rutschen beim Zeichnen nicht weg. */
+export function Drawing({ id }: { id: string }) {
   const t = useTexts(propTexts);
   const progress = useDrawings((s) => (s.byLayer.get(id)?.state === 'busy' ? (s.byLayer.get(id)!.progress ?? 0) : null));
   return progress === null ? null : <Busy inline label={t.drawing} value={progress} onCancel={() => cancelDrawing(id)} />;
@@ -111,7 +111,6 @@ function Head({ layer }: { layer: Layer }) {
       <Icon name={SIGNS.get(layer.type)!} size={16} />
       <h2 className="ui-truncate font-semibold">{layer.name}</h2>
       <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] text-xs">{detail}</span>
-      <Drawing id={layer.id} />
     </div>
   );
 }

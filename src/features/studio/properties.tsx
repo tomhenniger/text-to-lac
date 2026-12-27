@@ -16,6 +16,7 @@ import { paperTexts } from './texts.ts';
 
 // Die Felder der Ebenen brauchen Generatoren und Nachzeichnen; ein leeres Blatt kommt ohne aus.
 const LayerProps = lazy(() => import('./layer-props.tsx'));
+const Drawing = lazy(() => import('./layer-props.tsx').then((m) => ({ default: m.Drawing })));
 
 /** Menü „⋯“ im Kopf: dieselben Befehle wie „Ebene“. */
 export function PropertiesMenu() {
@@ -23,9 +24,12 @@ export function PropertiesMenu() {
   const c = useCommandContext();
   if (!c.layers.length) return null;
   return (
-    <Menu align="end" items={menuEntries('layer', commandsFor(c), c)}>
-      <IconButton icon="mehr" label={t.more} />
-    </Menu>
+    <>
+      <Suspense fallback={null}>{c.layers.length === 1 && <Drawing key={c.layers[0]!.id} id={c.layers[0]!.id} />}</Suspense>
+      <Menu align="end" items={menuEntries('layer', commandsFor(c), c)}>
+        <IconButton icon="mehr" label={t.more} />
+      </Menu>
+    </>
   );
 }
 
@@ -38,7 +42,6 @@ export function Properties() {
     </Suspense>
   );
 }
-
 
 const setPaper = (part: Partial<Paper> | ((p: Paper) => Paper), merge = ''): void => edit({ de: 'Papier geändert', en: 'Changed paper' }, (d) => ({ ...d, paper: typeof part === 'function' ? part(d.paper) : { ...d.paper, ...part } }), merge);
 
