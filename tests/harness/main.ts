@@ -1,5 +1,6 @@
 import * as generators from '../../src/engine/generators/index.ts';
 import * as papers from '../../src/engine/papers.ts';
+import * as plate from '../../src/engine/plate/index.ts';
 import * as document_ from '../../src/engine/plot/document.ts';
 import * as defaults from '../../src/engine/text/defaults.ts';
 import * as build from '../../src/engine/font/build.ts';
@@ -12,6 +13,6 @@ import * as start from '../../src/store/start.ts';
 import * as client from '../../src/workers/client.ts';
 
 /** Alles, was die Oberfläche später benutzt, von den Browser-Tests aus aufrufbar. */
-const hs = { build, client, db, defaults, document: document_, editor, fonts, generators, imports, library, papers, start };
+const hs = { build, client, db, defaults, document: document_, editor, fonts, generators, imports, library, papers, plate, start };
 export type Harness = typeof hs;
 Object.assign(window, { hs });

@@ -81,6 +81,10 @@ nächste Auftrag startet ihn neu.
 | `draw` | Ebene, Papier | Striche je Farbe, `missing` (fehlende Zeichen), `unavailable` (Schrift, Bild oder Datei fehlt) |
 | `scan` | Foto einer Vorlage | `ScannedPage` |
 | `detectSheet` | Bild | vier Ecken (0..1) oder `null` |
+| `plate` | Foto der Platte, auf Wunsch Ecken und Rückseite | `PlateReading`: Lage, Blätter, Plätze, offene Fragen |
+| `plateSheet`, `turnSheet` | nachgezogene Blattecken, Vierteldrehung | `PlateSheet`, neu gelesen |
+| `plateImage` | Bild, `lens` | Platte entzerrt als PNG für die Unterlage |
+| `looseSheet` | Foto nur vom Blatt, Ecken, Papier | `lens` und Blatt mit Plätzen, Lage aus dem Papier |
 | `palette` | Bild, Anzahl | Hex-Farben für `ImageStyleLayer.palette` |
 | `preview` | Bild, längste Kante | verkleinertes RGBA, richtig gedreht |
 | `route` | Gruppen | Gruppen mit kurzen Leerfahrten |
@@ -152,6 +156,62 @@ await addFont(merged.font);
 `confidence` und `issues` (`empty`, `faint`, `spills`, `size`, `position`, `messy`). Sätze vom Bildschirm gehen
 als `applyStyle(font, [{ text, strokes }], now())` in das Profil, Striche in Font-Einheiten. Eine schon
 gespeicherte Schrift änderst du mit `changeFont(id, (f) => …)`.
+
+### Minimum zuerst
+
+```ts
+import { nextStep } from './engine/font/next.ts';
+import { textTasks } from './engine/font/build.ts';
+import { supplements } from './engine/font/supplement.ts';
+import { isPrintable } from './engine/template/charset.ts';
+
+const starter = openTasks(font, 'minimum', 'de', false);   // 31 Kästchen, englisch 30; danach ist die Schrift benutzbar
+const step = nextStep(font, 'de', 'Liebe Grüße');   // { kind, tasks, seconds, label, duration } oder null: nichts lohnt mehr
+const face = (await loadFont(font.id))!;            // eigene Schrift, Lücken schon ergänzt
+const added = supplements(face);                    // [{ key: 'ä', source: 'derived' }, { key: '7', source: 'borrowed' }]
+
+const mine = textTasks(font, 'Liebe Grüße');        // „Nur was ich brauche“: Zeichen und Verbindungen dieses Textes
+const sheet = await tasks.run('template', { extent: 'text', text: 'Liebe Grüße', lang: 'de', format: 'A4', positions: false });
+```
+
+- Stufen: `minimum`, `basic` (Einfach), `detailed`, dazu `text`. Die Vorlage `basic` ist eine Seite: oben das
+  Minimum, dann eine Trennlinie. Leere Kästchen sind kein Fehler, `mergeScan` übergeht sie.
+- `derived` heißt aus eigenen Zeichen gebaut (ä aus a und Punkten, S aus s), `borrowed` aus der ähnlichsten eingebauten
+  Schrift, an Höhe und Neigung angepasst. Beides gibt es nur beim Setzen, nie in der gespeicherten Schrift oder in
+  `coverage`. Zeig es in der Übersicht als „ergänzt“ / “filled in”; wer das Zeichen schreibt, ersetzt es.
+- Zeichen, die `isPrintable` nicht kennt, kommen nicht auf die Papiervorlage, am Bildschirm gehen sie.
+
+## Platte fotografieren
+
+```ts
+import { paperFrom, PLATE_QUESTIONS, placeOn, plateUnderlay, SHEET_DOUBTS, sheetCorners } from './engine/plate/index.ts';
+
+const imageId = await addImage(file);
+let r = await tasks.run('plate', { imageId });
+if (r.ask.length) r = await tasks.run('plate', { imageId, corners, turn });   // Fragen: PLATE_QUESTIONS[r.ask[0]!]
+const sheet = r.sheets[0]!;                         // größtes zuerst; SHEET_DOUBTS[…] für sheet.doubts anzeigen
+const png = await tasks.run('plateImage', { imageId, lens: r.lens! });
+const underId = await addImage(new File([png], 'platte.png'));
+edit('Foto der Platte', (d) => {
+  const paper = paperFrom(sheet, d.paper);          // Größe, Lage, Drehung und Liniatur des Blatts
+  return { ...d, paper, underlay: plateUnderlay(underId, paper) };
+});
+const place = sheet.places[0]!;                     // angetippt: { kind: 'line' | 'box', x, y, w, h, baseline }
+const transform = placeOn(sheet.pose, [place.x, place.baseline ?? place.y], doc.paper);
+```
+
+- `ask` leer heißt: Raster und Umriss bestätigen einander. Sonst erst fragen, dann vertrauen. `corners`: vier Punkte
+  ziehen, Start `r.corners`. `turn`: Bildkante antippen, an der hinten liegt (0 oben, 1 rechts, 2 unten, 3 links).
+  `mat` bleibt auch nach Handarbeit stehen, wenn kein Raster zu sehen ist: Lage nur ungefähr.
+- `sheet.error` ist die geschätzte Abweichung in mm und gehört neben das Blatt. Blattecken nachziehen: Start
+  `sheetCorners(lens, sheet)`, Ergebnis an `plateSheet`; auf dem Kopf oder quer: `turnSheet` mit 1, 2 oder 3.
+- Keine Blätter gefunden (`sheets: []`) ist kein Fehler. Sehr dunkles Papier im Schatten kann fehlen: Ecken anbieten.
+- Nur das Blatt im Bild: Ecken aus `detectSheet`, dann `looseSheet` mit dem gewählten Papier. Die Lage bleibt die des
+  Papiers (Anlegeecke).
+- `Paper.rotation` dreht das Blatt im Uhrzeigersinn um seine obere linke Ecke `matX`/`matY`; `placeLayers` rechnet es ein.
+  Die Vorschau der Matte muss es ebenso drehen.
+- Blatt mit durchgehender Liniatur: `ruling` ist gesetzt und `places` leer, der Text folgt den Linien des Papiers.
+- Genauigkeit und Grenzen: `PRUEFSTAND-PLATTE.md`.
 
 ## Nachzeichnen, Foto, SVG, Generatoren
 
