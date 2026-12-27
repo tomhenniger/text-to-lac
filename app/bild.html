@@ -277,7 +277,8 @@ function loadImage(file) {
     S.gw = c.width; S.gh = c.height;
     S.aspect = c.height / c.width;
     $("dropHint").classList.add("has");
-    $("dropHint").innerHTML = `✓ ${file.name}<br>${img.width}×${img.height}px — ${UI.t("anderes Bild: klicken", "click for another image")}`;
+    $("dropHint").replaceChildren(`✓ ${file.name}`, document.createElement("br"),
+      `${img.width}×${img.height}px — ${UI.t("anderes Bild: klicken", "click for another image")}`);
     $("inpFname").value = file.name.replace(/\.[^.]+$/, "");
     $("rowImgRemove").style.display = "flex";
     clampImgPos();
