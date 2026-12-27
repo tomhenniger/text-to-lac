@@ -24,4 +24,4 @@ const rows = result.words.flatMap((w, j) =>
     return t ? [{ t, right: check(l.pieces, l.char).right, char: l.char }] : [];
   }),
 );
-parentPort!.postMessage({ c, ms, rounds, score: score(page, result), rows, atoms: a.ink.atoms.length, lines: [page.baselines.length, result.lines.length], xh: result.xHeight / page.xHeight });
+parentPort!.postMessage({ c, ms, rounds, score: score(page, result), rows, page: a.pageShape, atoms: a.ink.atoms.length, lines: [page.baselines.length, result.lines.length], xh: result.xHeight / page.xHeight });

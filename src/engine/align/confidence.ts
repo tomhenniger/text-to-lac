@@ -21,8 +21,37 @@ export interface Traits {
   mark: number;
 }
 
-export const SURE = 0.9;
+/** Eingänge der logistischen Funktion. */
+export function inputs(t: Traits, page: number): number[] {
+  const p = Math.min(0.999, Math.max(0.001, t.prob));
+  return [
+    Math.log(p / (1 - p)),
+    p > 0.95 ? 1 : 0,
+    t.shape,
+    Math.max(0, t.shape - 0.25),
+    Math.min(0.3, Math.max(-0.2, t.lead)),
+    t.word,
+    t.near,
+    Math.log1p(Math.max(0, Math.min(20, t.margin))),
+    Math.min(3, t.faults),
+    t.free,
+    t.free === 2 ? 1 : 0,
+    t.learned,
+    Math.log(t.ink + 0.1),
+    t.mark,
+    page,
+  ];
+}
 
-export function confidenceOf(t: Traits): number {
-  return t.prob * Math.max(0, 1 - t.shape);
+/** Geeicht mit tools/pruefstand/textprobe-eichen.ts auf der Abstimmmenge, nicht von Hand ändern. */
+const BIAS = 4.139;
+const WEIGHTS: readonly number[] = [0.228, -0.227, -11.249, 7.446, 0.26, 2.553, -2.425, -0.088, -0.342, 0.228, 0.6, -0.899, 0.545, -1.611, -17.876];
+
+/** Ab hier wird ohne Nachfrage übernommen. */
+export const SURE = 0.97;
+
+export function confidenceOf(t: Traits, page: number): number {
+  let z = BIAS;
+  inputs(t, page).forEach((v, i) => (z += v * WEIGHTS[i]!));
+  return 1 / (1 + Math.exp(-z));
 }

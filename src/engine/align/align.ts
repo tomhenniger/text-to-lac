@@ -1,4 +1,4 @@
-import { bbox, resample } from '../geometry.ts';
+import { bbox, clamp, resample } from '../geometry.ts';
 import type { HandFont, Point, Stroke } from '../types.ts';
 import { confidenceOf, SURE, type Traits } from './confidence.ts';
 import { findFrame, type Frame, slantOf } from './frame.ts';
@@ -19,6 +19,8 @@ const PLAN = [
   { place: true, skip: 0.62, heat: 0.3 },
   { place: false, skip: 0.6, heat: 0.25 },
   { place: true, skip: 0.55, heat: 0.22 },
+  { place: false, skip: 0.5, heat: 0.18 },
+  { place: false, skip: 0.5, heat: 0.18 },
   { place: false, skip: 0.5, heat: 0.18 },
   { place: false, skip: 0.5, heat: 0.18 },
   { place: true, skip: 0.5, heat: 0.18 },
@@ -97,6 +99,9 @@ export class Aligner {
   private learned: Template[][][] = [];
   private letters: Letter[] = [];
   private queries: Letter[][] = [];
+  /** Mittlerer Formabstand der Seite: Passt die ganze Schrift schlecht, ist auch der einzelne Treffer weniger wert. */
+  pageShape = 0;
+  private joined: number;
 
   constructor(input: AlignInput) {
     this.input = input;
@@ -118,8 +123,17 @@ export class Aligner {
     const list = [...chars];
     this.alpha = { chars: list, id: new Map(list.map((c, i) => [c, i])), start: list.map((c) => start.get(c) ?? []) };
     this.learned = Array.from({ length: FOLDS }, () => list.map(() => []));
-    this.frame = findFrame(this.strokes, input.baselines);
+    const { id, start: forms } = this.alpha;
+    let expected = 0;
+    for (const t of this.tokens)
+      for (const c of t.chars) {
+        const f = forms[id.get(bodyOf(c)) ?? -1];
+        expected += f?.length ? f.reduce((s, x) => s + x.len, 0) / f.length : 2;
+      }
+    this.frame = findFrame(this.strokes, input.baselines, expected);
     this.ink = buildInk(this.strokes, this.frame);
+    // Erste Schätzung aus der Zahl der Striche je Buchstabe, danach wird gezählt.
+    this.joined = 1 - new Set(this.ink.atoms.map((a) => a.stroke)).size / (1.25 * this.tokens.reduce((s, t) => s + t.chars.length, 1));
   }
 
   *run(): Generator<AlignProgress, AlignResult> {
@@ -146,6 +160,7 @@ export class Aligner {
       }
       this.state = placed.map((p, j) => this.settle(j, p, p?.margin ?? 0, r + 1 === PLAN.length));
       this.placeMarks();
+      this.pageShape = this.meanShape();
       if (r + 1 < PLAN.length) this.learn();
       yield { phase: 'learn', done: at() };
     }
@@ -154,7 +169,7 @@ export class Aligner {
     return result;
   }
 
-  private setup(plan: Costs): void {
+  private setup(plan: Omit<Costs, 'joined'>): void {
     const { alpha } = this;
     const sets = this.learned.map((fold) =>
       fold.map((own, c) => {
@@ -164,14 +179,14 @@ export class Aligner {
         return [...own, ...alpha.start[c]!.map((t) => ({ ...t, handicap: t.handicap + handicap }))];
       }),
     );
-    this.letters = alpha.chars.map((_, id) => {
+    this.letters = alpha.chars.map((char, id) => {
       const all = sets.flatMap((s) => s[id]!).filter((t) => t.handicap < 0.05);
       const use = all.length ? all : alpha.start[id]!;
       const mean = (f: (t: Template) => number, none: number): number => (use.length ? use.reduce((s, t) => s + f(t), 0) / use.length : none);
-      return { id, marks: 0, len: mean((t) => t.len, 2.2), width: mean((t) => t.width, 0.7) };
+      return { id, minor: !/[\p{L}\p{N}]/u.test(char), marks: 0, len: mean((t) => t.len, 2.2), width: mean((t) => t.width, 0.7) };
     });
     this.queries = this.tokens.map((t) => t.chars.filter((_, i) => t.slots[i]! >= 0).map((c) => ({ ...this.letters[alpha.id.get(bodyOf(c))!]!, marks: marksOf(c) })));
-    this.matcher = new Matcher(this.ink, sets, alpha.chars.length, this.tokens.length, plan);
+    this.matcher = new Matcher(this.ink, sets, alpha.chars.length, this.tokens.length, { ...plan, joined: clamp(this.joined, 0.04, 0.9) });
   }
 
   private settle(j: number, span: Span | null, margin: number, last = true): WordState {
@@ -222,6 +237,15 @@ export class Aligner {
   /** Sichere Treffer werden Vorlagen für die Zeilen der anderen Gruppen. */
   private learn(): void {
     const m = this.matcher;
+    let edges = 1;
+    let joints = 0.5;
+    for (const s of this.state)
+      s.fit?.spans.forEach((p, k) => {
+        if (!k || p.from < 0 || p.prob < 0.5) return;
+        edges++;
+        if (m.ink.joints[p.from]) joints++;
+      });
+    this.joined = joints / edges;
     const found = this.alpha.chars.map((): { from: number; to: number; line: number; score: number }[] => []);
     this.state.forEach((s, j) =>
       s.fit?.spans.forEach((p, k) => {
@@ -260,6 +284,11 @@ export class Aligner {
         return out;
       }),
     );
+  }
+
+  private meanShape(): number {
+    const all = this.state.flatMap((s) => s.traits.flatMap((t) => (t ? [t.shape] : [])));
+    return all.reduce((a, b) => a + b, 0) / (all.length || 1);
   }
 
   /** Oberer Teil des Stücks: Über ihm sitzen die Punkte, auch bei j mit Schleife. */
@@ -330,8 +359,8 @@ export class Aligner {
           else if (last.to === from) last.to = to;
           else last.from = from;
         }
-        for (const m of s.dots[k]?.marks ?? []) pieces.push({ stroke: m.stroke, from: m.from, to: m.to });
-        const confidence = confidenceOf(traits);
+        for (const m of s.dots[k]?.marks ?? []) pieces.push(...m.pieces);
+        const confidence = confidenceOf(traits, this.pageShape);
         const next = s.fit?.spans[k + 1];
         return { ...base, status: confidence >= SURE ? 'sure' : 'check', confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0 };
       });
@@ -342,7 +371,7 @@ export class Aligner {
       lines: frame.lines.map((l) => ({ y: l.y, slope: l.slope })),
       xHeight: frame.xh,
       slantDeg: (Math.atan(frame.slant) * 180) / Math.PI,
-      unused: [...ink.atoms.filter((_, i) => !used[i]), ...ink.marks.filter((m) => !dotted.has(m))].map(({ stroke, from, to }) => ({ stroke, from, to })),
+      unused: [...ink.atoms.filter((_, i) => !used[i]), ...ink.marks.filter((m) => !dotted.has(m)).flatMap((m) => m.pieces)].map(({ stroke, from, to }) => ({ stroke, from, to })),
     };
   }
 }

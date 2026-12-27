@@ -1,4 +1,4 @@
-import { bbox, resample } from '../geometry.ts';
+import { bbox, clamp, resample, strokeLength } from '../geometry.ts';
 import type { Point, Stroke } from '../types.ts';
 
 export interface Line {
@@ -95,12 +95,15 @@ export function slantOf(strokes: readonly Stroke[], step: number): number {
   return Math.tan(((best - 50) * Math.PI) / 180);
 }
 
-export function findFrame(strokes: readonly Stroke[], known?: readonly Line[]): Frame {
+/** `expected`: Weglänge des ganzen Texts in x-Höhen laut Vorlagen; hält die Schätzung der x-Höhe auf Kurs. */
+export function findFrame(strokes: readonly Stroke[], known?: readonly Line[], expected = 0): Frame {
 
   const all = strokes.map((s) => ({ s, e: extrema(s, 0.35) }));
   const lifts = all.flatMap((a) => a.e.lifts).filter((l) => l > 0.6);
   const big = lifts.sort((a, b) => a - b)[Math.floor(lifts.length * 0.9)] ?? 3;
-  const guess = median(lifts.filter((l) => l > big * 0.3)) || 2.5;
+  const byInk = expected ? strokes.reduce((s, p) => s + strokeLength(p), 0) / expected : 0;
+  const byLift = median(lifts.filter((l) => l > big * 0.3)) || 2.5;
+  const guess = byInk ? Math.sqrt(byInk * clamp(byLift, byInk * 0.7, byInk * 1.4)) : byLift;
 
   const pts = strokes.flatMap((s) => resample(s, guess / 6));
   let lines: Line[];
@@ -164,7 +167,7 @@ export function findFrame(strokes: readonly Stroke[], known?: readonly Line[]): 
     const i = nearestLine(lines, p, guess);
     return i < 0 ? [] : [lines[i]!.y + lines[i]!.slope * p[0] - p[1]];
   });
-  const xh = mode(above.filter((v) => v > guess * 0.4 && v < guess * 2), guess * 0.55, guess * 1.6, guess * 0.09) || guess;
+  const xh = mode(above.filter((v) => v > guess * 0.4 && v < guess * 2), guess * 0.55, guess * 1.6, guess * 0.09, (v) => Math.exp(-(Math.log(v / guess) ** 2) / 0.1)) || guess;
   return { lines, xh, slant: slantOf(strokes, xh / 8) };
 }
 

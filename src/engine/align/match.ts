@@ -8,12 +8,16 @@ export interface Letter {
   /** Mittlere Weglänge und Breite, begrenzen die Suche. */
   len: number;
   width: number;
+  /** Satzzeichen. */
+  minor: boolean;
 }
 export interface Costs {
   /** Kosten je x-Höhe ausgelassener Tinte oder fehlenden Buchstabens. */
   skip: number;
   /** Temperatur der Wahrscheinlichkeiten. */
   heat: number;
+  /** Anteil der Buchstabengrenzen, über die der Stift ohne Absetzen läuft. */
+  joined: number;
 }
 export interface Fit {
   /** Je Buchstabe das Stück [from, to) der Atome, from = −1 wenn ausgelassen. */
@@ -27,6 +31,7 @@ export interface Span {
 
 const MAX_ATOMS = 14;
 const EDGE = 1.2;
+const JOIN = 0.45;
 
 /** Kosten, Dynamische Programmierung im Wort und über die Seite. Vorlagen je Gruppe von Zeilen (`fold`). */
 export class Matcher {
@@ -69,10 +74,12 @@ export class Matcher {
     this.inside = new Float64Array(n + 1);
     this.between = new Float64Array(n + 1);
     this.breaks = new Uint8Array(n + 1);
+    // Bei Druckschrift ist ein Schnitt mitten im Strich verdächtig.
+    const cut = JOIN * Math.max(0, Math.log((1 - costs.joined) / costs.joined));
     for (let b = 0; b <= n; b++) {
       const g = b === 0 || b === n ? Infinity : ink.gap[b]!;
       const rel = g / this.theta;
-      this.inside[b] = g === Infinity ? 1.2 : ink.joints[b] ? 0.12 * (ink.joints[b]! - 1) : EDGE * Math.max(0, rel - 0.75);
+      this.inside[b] = g === Infinity ? 1.2 : ink.joints[b] ? cut + 0.12 * (ink.joints[b]! - 1) : EDGE * Math.max(0, rel - 0.75);
       this.between[b] = g === Infinity ? 0 : EDGE * Math.max(0, 1.25 - rel);
       this.breaks[b] = g === Infinity || (!ink.joints[b] && rel > 0.45) ? 1 : 0;
     }
@@ -164,7 +171,9 @@ export class Matcher {
   skipInk = (i: number): number => (this.ink.atoms[i]!.struck ? 0.01 : this.costs.skip * this.ink.atoms[i]!.len + 0.05);
   /** Im Wort gehört fast jede Tinte zu einem Buchstaben, auch ein Schnörkel, den keine Vorlage kennt. */
   private dropInk = (i: number): number => (this.ink.atoms[i]!.struck ? 0.01 : 1.1 * this.ink.atoms[i]!.len + 0.1);
-  skipLetter = (l: Letter): number => this.costs.skip * l.len + 0.5;
+  /** Satzzeichen fehlen leicht, Buchstaben selten. */
+  private skipLetter = (l: Letter): number => (l.minor ? this.costs.skip * l.len + 0.35 : l.len + 0.8);
+  skipWord = (w: readonly Letter[]): number => w.reduce((s, l) => s + this.costs.skip * l.len + 0.5, 0) * 0.8 + 0.8;
 
   /**
    * Vorwärtslauf eines Worts ab Grenze `start`. best[k][p]: k Buchstaben gelesen, Tinte bis p verbraucht.
@@ -350,7 +359,7 @@ export function* placeWords(m: Matcher, text: readonly (readonly Letter[])[], hi
   const lens = text.map((w) => w.reduce((s, l) => s + l.len, 0) + 0.01);
   const totalLen = lens.reduce((a, b) => a + b, 0);
   const totalInk = ink.sum[n]! || 1;
-  const missing = text.map((w) => w.reduce((s, l) => s + m.skipLetter(l), 0) * 0.8 + 0.8);
+  const missing = text.map(m.skipWord);
   const relax = (row: Float64Array): void => {
     for (let i = 0; i + 1 < S; i++) row[i + 1] = Math.min(row[i + 1]!, row[i]! + waste[i]!);
   };

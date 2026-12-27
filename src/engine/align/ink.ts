@@ -13,14 +13,16 @@ export interface Atom extends Piece {
   u0: number;
   u1: number;
   len: number;
+  /** Platz in der Leserichtung. */
+  order: number;
   /** Gestrichen: darf in keinen Buchstaben. */
   struck: boolean;
 }
-export interface Mark extends Piece {
+export interface Mark {
+  pieces: Piece[];
   line: number;
   u: number;
   v: number;
-  used: boolean;
 }
 export interface Ink {
   atoms: Atom[];
@@ -52,6 +54,27 @@ export function marksAmong(strokes: readonly Stroke[]): boolean[] {
       (o, k) => k === i || small[k] || o.every(([x, y]) => x < b.minX - 0.1 || x > b.maxX + 0.1 || y < b.minY - 0.1 || y > b.maxY + 0.1 || p.every((q) => Math.hypot(q[0] - x, q[1] - y) > 0.09)),
     );
   });
+}
+
+/**
+ * Leserichtung: nach der Mitte in x, aber nie gegen den Zug des Strichs. So gehört der Ausschwung unter einem L
+ * zum L, auch wenn er schon unter dem nächsten Buchstaben liegt (monotone Ausgleichsrechnung, gewichtet nach Länge).
+ */
+function readingOrder(run: Atom[], leftward: boolean): void {
+  const blocks: { sum: number; w: number; n: number }[] = [];
+  const list = leftward ? [...run].reverse() : run;
+  for (const a of list) {
+    blocks.push({ sum: ((a.u0 + a.u1) / 2) * a.len, w: a.len, n: 1 });
+    for (let k = blocks.length - 1; k > 0 && blocks[k - 1]!.sum / blocks[k - 1]!.w > blocks[k]!.sum / blocks[k]!.w; k--) {
+      const b = blocks.pop()!;
+      const c = blocks[k - 1]!;
+      c.sum += b.sum;
+      c.w += b.w;
+      c.n += b.n;
+    }
+  }
+  let i = 0;
+  for (const b of blocks) for (let k = 0; k < b.n; k++) list[i]!.order = b.sum / b.w + i++ * 1e-6;
 }
 
 /** Schnittstellen im Strich: Mitte jedes waagerechten Laufs, dort verlaufen Verbindungen. */
@@ -141,7 +164,13 @@ export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readon
     const hand = extra.filter((c) => c.stroke === id);
     const strike = struckBy.has(id);
     if (!hand.length && isMark.has(id)) {
-      marks.push({ stroke: id, from: 0, to: mm, line, u: (b.minX + b.maxX) / 2, v: (b.minY + b.maxY) / 2, used: false });
+      const u = (b.minX + b.maxX) / 2;
+      const v = (b.minY + b.maxY) / 2;
+      const piece = { stroke: id, from: 0, to: mm };
+      // Ein Punkt aus einem Scan kann in mehrere Stückchen zerfallen sein.
+      const near = marks.find((m) => m.line === line && Math.hypot(m.u - u, m.v - v) < 0.16);
+      if (near) near.pieces.push(piece);
+      else marks.push({ pieces: [piece], line, u, v });
       continue;
     }
     const at = [0];
@@ -160,6 +189,7 @@ export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readon
       cuts.add(i);
     }
     const ends = [0, ...[...cuts].sort((x, y) => x - y), p.length - 1];
+    const run0 = atoms.length;
     for (let k = 1; k < ends.length; k++) {
       const part = p.slice(ends[k - 1], ends[k]! + 1);
       const q = bbox([part])!;
@@ -173,11 +203,13 @@ export function buildInk(strokes: readonly Stroke[], frame: Frame, extra: readon
         u0: q.minX,
         u1: q.maxX,
         len: at[ends[k]!]! - at[ends[k - 1]!]!,
+        order: 0,
         struck: strike || crossed.some((c) => c.line === line && mid > c.b.minX - 0.1 && mid < c.b.maxX + 0.1),
       });
     }
+    readingOrder(atoms.slice(run0), p.at(-1)![0] < p[0]![0]);
   }
-  atoms.sort((a, b) => a.line - b.line || a.u0 + a.u1 - b.u0 - b.u1 || a.stroke - b.stroke || a.from - b.from);
+  atoms.sort((a, b) => a.line - b.line || a.order - b.order || a.stroke - b.stroke || a.from - b.from);
   return { atoms, marks: marks.sort((a, b) => a.line - b.line || a.u - b.u), ...boundaries(atoms) };
 }
 

@@ -14,6 +14,7 @@ interface Outcome {
   rounds: number[];
   score: Score;
   rows: { t: Traits; right: boolean; char: string }[];
+  page: number;
   atoms: number;
   lines: number[];
   xh: number;
@@ -38,7 +39,7 @@ await Promise.all(
 results.sort((a, b) => cases.indexOf(cases.find((c) => label(c) === label(a.c))!) - cases.indexOf(cases.find((c) => label(c) === label(b.c))!));
 
 const pct = (a: number, b: number): string => (b ? `${((100 * a) / b).toFixed(1).replace('.', ',')} %` : '–');
-console.log('| Fall | richtig gelegt | übernommen | davon richtig | falsch | Runden | Zeit |\n|---|---|---|---|---|---|---|');
+if (!args.includes('--kurz')) console.log('| Fall | richtig gelegt | übernommen | davon richtig | falsch | Runden | Zeit |\n|---|---|---|---|---|---|---|');
 for (const r of results) {
   const s = r.score;
   const odd = r.lines[0] !== r.lines[1] || Math.abs(r.xh - 1) > 0.15 ? ` (Zeilen ${r.lines.join('/')}, xh ${r.xh.toFixed(2)})` : '';
@@ -53,4 +54,4 @@ for (const [g, list] of [...groups].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   console.log(`| ${g} | ${list.length} | ${pct(sum((s) => s.foundRight), sum((s) => s.written))} | ${pct(sum((s) => s.sure), sum((s) => s.written))} | ${pct(sum((s) => s.sureRight), sum((s) => s.sure))} |`);
 }
 const file = opt('--rows');
-if (file) writeFileSync(file, JSON.stringify(results.map((r) => ({ case: label(r.c), joined: r.c.joined, rows: r.rows }))));
+if (file) writeFileSync(file, JSON.stringify(results.map((r) => ({ case: label(r.c), joined: r.c.joined, page: r.page, rows: r.rows }))));

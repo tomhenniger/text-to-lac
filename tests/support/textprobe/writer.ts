@@ -258,7 +258,7 @@ function asScan(strokes: InkStroke[], r: Rng): InkStroke[] {
     let at = 0;
     const n = s.points.length;
     const cut = (to: number): void => {
-      if (to - at < 3) return;
+      if (to - at < 3 && (at || to < n - 1)) return;
       const part = { points: s.points.slice(at, to + 1).map(([x, y]): Point => [x + spread(r) * 0.03, y + spread(r) * 0.03]), owner: s.owner.slice(at, to + 1) };
       if (r() < 0.5) {
         part.points.reverse();
@@ -275,7 +275,7 @@ function asScan(strokes: InkStroke[], r: Rng): InkStroke[] {
     cut(n - 1);
   }
   return out
-    .filter((s) => strokeLength(s.points) > 0.1)
+    .filter((s) => strokeLength(s.points) > 0.05)
     .map((s) => ({ s, k: r() }))
     .sort((a, b) => a.k - b.k)
     .map(({ s }) => s);
