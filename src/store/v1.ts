@@ -7,7 +7,7 @@ import { defaults, type Param, type ParamValue, resolveParams } from '../engine/
 import { drawLayer } from '../engine/plot/document.ts';
 import type { Doc, Drawing, Glyph, HandFont, Layer, LayerBase, LayerContent, PathItem, Point, ProcessKind, Resolution, Stroke, TextLayer } from '../engine/types.ts';
 import { newId, now } from './ids.ts';
-import { check, type Check, FormatError, glyphKey, isRecord, list, num, stroke, text } from './schema.ts';
+import { check, type Check, FormatError, glyphKey, isRecord, isV1Layout, list, num, stroke, text } from './schema.ts';
 
 /** Schriften und Layouts aus v1. Fehlerhafte Einzelteile fallen weg, damit der Rest nicht verloren geht. */
 
@@ -29,8 +29,6 @@ const numberOr = (v: unknown, fallback: number, min = -1e5, max = 1e5): number =
   return typeof n === 'number' && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 };
 
-export const isV1Font = (v: unknown): boolean => isRecord(field(v, 'glyphsVar'));
-export const isV1Layout = (v: unknown): boolean => field(v, 'format') === 'handschrift-studio';
 
 export function fontFromV1(v: unknown, id: string = newId()): HandFont {
   return check((raw, at, n): HandFont => {

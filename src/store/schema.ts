@@ -23,6 +23,9 @@ export class FormatError extends EngineError {
 export const check = <T>(c: Check<T>, v: unknown, at = 'Datei'): T => c(v, at, { points: MAX_POINTS });
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Dateien der alten Anwendung. Ihr Umbau (`v1.ts`) wird erst geladen, wenn es eine ist. */
+export const isV1Font = (v: unknown): boolean => isRecord(v) && isRecord(v.glyphsVar);
+export const isV1Layout = (v: unknown): boolean => isRecord(v) && v.format === 'handschrift-studio';
 
 export const num = (min: number, max: number): Check<number> => (v, at) => {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new FormatError(at, 'keine Zahl');

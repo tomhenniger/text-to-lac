@@ -107,14 +107,15 @@ function grouped(rows: { at: number; group: number; entry: MenuEntry }[]): MenuE
 }
 
 const typing = (el: Element | null): boolean => el instanceof HTMLElement && (el.matches('input, textarea, select, [role="textbox"]') || el.isContentEditable);
-/** Offene Menüs, Dialoge und Auswahllisten behalten ihre Tasten. */
-const busy = (el: Element | null): boolean => el?.closest('[role="menu"], [role="menubar"], [role="dialog"]') != null;
+/** Offene Menüs, Dialoge und Auswahllisten behalten ihre Tasten, ein sich schließendes Menü nicht mehr. */
+const busy = (el: Element | null): boolean => el?.closest('[role="menu"]:not([data-state="closed"]), [role="dialog"]:not([data-state="closed"])') != null;
 
 /** Findet den Befehl zu einem Tastendruck. In Feldern gelten nur Kürzel mit ⌘, die das Feld nicht selbst braucht. */
 export function commandForKey(e: KeyboardEvent, c: Context = context(), commands: readonly Command[] = commandsFor(c)): Command | null {
   const target = e.target instanceof Element ? e.target : null;
   if (e.isComposing || e.defaultPrevented || busy(target)) return null;
-  const field = typing(target);
+  // Nach einem Menü liegt der Fokus auf der Menüleiste: Kürzel mit ⌘ gelten dort weiter.
+  const field = typing(target) || target?.closest('[role="menubar"]') != null;
   const control = target?.closest('button, a, [role="row"]') != null;
   return (
     commands.find((x) => {

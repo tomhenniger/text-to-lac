@@ -4,7 +4,6 @@ import { flush, openDoc, useEditor } from './editor.ts';
 import { loadFont } from './fonts.ts';
 import { loadDoc, refresh, store, useLibrary } from './library.ts';
 import { isRecord } from './schema.ts';
-import { docFromV1, fontFromV1 } from './v1.ts';
 
 export interface Taken {
   fonts: string[];
@@ -25,6 +24,10 @@ export async function takeOverV1(storage: Pick<Storage, 'getItem'>): Promise<Tak
   };
   const taken: Taken = { fonts: [], layout: false, failed: [] };
   const old = parse('hw_fonts');
+  const layout = parse('ttl_studio_layout');
+  if (!isRecord(old) && !isRecord(layout)) return null;
+  // Außerhalb der Fehlerfänger: Lädt der Umbau nicht, bleibt die Übernahme für den nächsten Start offen.
+  const { docFromV1, fontFromV1 } = await import('./v1.ts');
   const known = new Set(await ids('fonts'));
   const fonts: HandFont[] = [];
   for (const [id, raw] of isRecord(old) ? Object.entries(old) : []) {
@@ -39,7 +42,6 @@ export async function takeOverV1(storage: Pick<Storage, 'getItem'>): Promise<Tak
     }
   }
   await store({ fonts, docs: [], assets: [] });
-  const layout = parse('ttl_studio_layout');
   let doc: Doc | null = null;
   if (isRecord(layout)) {
     try {

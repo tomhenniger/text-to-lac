@@ -67,7 +67,7 @@ function Frame({ leaving, fades, look, how, onGone, children }: { leaving: boole
     };
   }, [leaving, how]);
   return (
-    <div ref={ref} className="ui-screen" data-state={leaving || !ready ? 'out' : 'in'} data-how={how} data-fades={fades || undefined} data-look={look} inert={leaving}>
+    <div ref={ref} className="ui-screen" data-state={leaving || !ready ? 'out' : 'in'} data-how={how} data-fades={fades || undefined} data-mode={look} inert={leaving}>
       <LiveContext value={!leaving}>{children}</LiveContext>
     </div>
   );

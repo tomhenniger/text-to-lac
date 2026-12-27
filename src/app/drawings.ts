@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { LayerDrawing } from '../engine/plot/document.ts';
-import { layerSignature } from '../engine/plot/document.ts';
+import { layerSignature } from '../engine/plot/signature.ts';
 import type { Doc, Label, Layer, Paper } from '../engine/types.ts';
 import { holdStep, useEditor } from '../store/editor.ts';
 import { useLibrary } from '../store/library.ts';

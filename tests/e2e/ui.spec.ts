@@ -81,6 +81,7 @@ test('Menüs, Liste und Dialog gehen ganz mit der Tastatur', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitemradio', { name: /^A4/ })).toBeFocused();
   await page.keyboard.type('Po');
+  await expect(page.getByRole('menuitemradio', { name: /^Postkarte/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(paper).toContainText('Postkarte');
   await pro.getByRole('button', { name: 'Dialog' }).click();

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect } from 'react';
+import { Suspense, useDeferredValue, useEffect, useLayoutEffect } from 'react';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { keepData, start } from '../store/start.ts';
 import { useEditor } from '../store/editor.ts';
@@ -51,8 +51,9 @@ export function App() {
 function Shell() {
   const t = useTexts(texts);
   const label = useLabel();
-  const mode = useSettings((s) => s.mode);
-  const view = useRoute((s) => s.view);
+  // Aufgeschoben bleibt der alte Bildschirm stehen, bis der neue geladen ist; erst dann beginnt der Wechsel.
+  const mode = useDeferredValue(useSettings((s) => s.mode));
+  const view = useDeferredValue(useRoute((s) => s.view));
   const name = useEditor((s) => s.doc.name);
   const now = resolve(view, mode);
   const pro = now === PRO;
@@ -64,20 +65,20 @@ function Shell() {
   return (
     <div className="ui-app">
       <AppSheet />
-      <Screens
-        screen={{
-          key: pro ? PRO : now.id || 'start',
-          look,
-          canvas: pro || (now.canvas ?? false),
-          node: (
-            <Boundary>
-              <Suspense fallback={<div aria-busy="true" aria-label={t.sheet} role="status" />}>
+      <Suspense fallback={<div aria-busy="true" aria-label={t.sheet} role="status" />}>
+        <Screens
+          screen={{
+            key: pro ? PRO : now.id || 'start',
+            look,
+            canvas: pro || (now.canvas ?? false),
+            node: (
+              <Boundary>
                 <View />
-              </Suspense>
-            </Boundary>
-          ),
-        }}
-      />
+              </Boundary>
+            ),
+          }}
+        />
+      </Suspense>
       <Overlays />
     </div>
   );

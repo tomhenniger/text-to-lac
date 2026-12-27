@@ -5,11 +5,14 @@ import type { Rgba } from '../imaging/raster.ts';
 import type { PlotGroup } from '../output/guard.ts';
 import { itemStroke } from '../edit.ts';
 import { svgStrokes } from '../svg/index.ts';
-import { layoutText, type RulingContext } from '../text/layout.ts';
+import { layoutText } from '../text/layout.ts';
 import { traceImage } from '../trace/auto.ts';
 import { photoStrokes } from '../trace/styles.ts';
 import type { Doc, Drawing, Layer, Paper, Point, StrokeGroup } from '../types.ts';
 import { chain, orderStrokes } from './order.ts';
+import { rulingFor } from './signature.ts';
+
+export { layerSignature, rulingFor } from './signature.ts';
 
 /** Was Ebenen außer sich selbst brauchen. Fehlt etwas, bleibt die Ebene leer. */
 export interface Sources {
@@ -29,12 +32,6 @@ export interface LayerDrawing extends Drawing {
 }
 
 const EMPTY: LayerDrawing = { groups: [], w: 0, h: 0, missing: [], unavailable: null };
-
-/** Linien des Papiers in den Koordinaten einer Ebene; nur sinnvoll, solange sie nicht gedreht ist. */
-export function rulingFor(layer: Layer, paper: Paper): RulingContext | null {
-  if (paper.ruling === 'none' || layer.transform.rotation % 360 !== 0) return null;
-  return { spacing: paper.rulingSpacing / layer.transform.scale, offset: (paper.rulingTop - layer.transform.y) / layer.transform.scale };
-}
 
 /** Zeichnet eine Ebene in ihren eigenen Koordinaten (mm, ohne Lage, Drehung und Größe). */
 export function drawLayer(layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing {
@@ -78,12 +75,6 @@ export function drawLayer(layer: Layer, paper: Paper, src: Sources, onProgress?:
 }
 
 const one = (strokes: StrokeGroup['strokes']): StrokeGroup[] => (strokes.length ? [{ name: '', color: null, strokes }] : []);
-
-/** Alles, wovon die Zeichnung einer Ebene abhängt. Lage und Name gehören nicht dazu: Verschieben zeichnet nicht neu. */
-export function layerSignature(layer: Layer, paper: Paper): string {
-  const content = { ...layer, id: '', name: '', visible: true, locked: false, transform: null, process: null, pen: null };
-  return JSON.stringify([content, layer.type === 'generator' ? layer.pen.width : 0, layer.type === 'text' && layer.onRuling ? rulingFor(layer, paper) : null]);
-}
 
 /** Größte Abweichung in mm je Auflösungsstufe (1 = grob, 5 = jeder Punkt), wie in v1. */
 export const RESOLUTION_EPS = [0.3, 0.1, 0.03, 0.01, 0] as const;

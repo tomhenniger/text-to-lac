@@ -1,5 +1,5 @@
 /* Zeichenfläche: Tisch, Papier, Tinte, Auflage. Lage und Größe setzt view.ts. */
-.ui-canvas-slot { position: relative; overflow: hidden; background: var(--color-tisch); }
+.ui-canvas-slot { position: relative; overflow: hidden; background: var(--color-tisch); transition: background-color var(--dauer-lang) var(--ease-ruhig); }
 .ui-canvas { position: absolute; inset: 0; overflow: hidden; outline-offset: -2px !important; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; contain: strict; }
 .ui-sheet { position: absolute; left: 0; top: 0; background: var(--color-papier) var(--korn, none); box-shadow: var(--shadow-blatt); }
 .ui-ink-layer { position: absolute; inset: 0; pointer-events: none; }

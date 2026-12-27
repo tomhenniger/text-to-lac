@@ -20,7 +20,7 @@ interface Frame {
   transform: Transform;
 }
 type Gesture =
-  | { kind: 'move'; from: Point; start: Map<string, Transform>; box: Box; lines: SnapLines; moved: boolean; clicked: string; last: Snapped }
+  | { kind: 'move'; from: Point; start: Map<string, Transform>; box: Box; lines: SnapLines; moved: boolean; clicked: string; double: boolean; last: Snapped }
   | { kind: 'scale'; handle: Handle; start: Map<string, Transform>; frame: Frame; grab: Point; lines: SnapLines; item: SceneItem | null }
   | { kind: 'rotate'; start: Map<string, Transform>; frame: Frame; from: number; by: number }
   | { kind: 'marquee'; from: Point; to: Point; keep: readonly string[] };
@@ -202,10 +202,6 @@ export function createSelectTool(): CanvasTool {
       }
       const hit = itemAt(p.items, e.point, (e.pointer === 'touch' ? 12 : 4) / view.camera.scale);
       if (hit) {
-        if (e.double && p.onActivate) {
-          p.onActivate(hit.id);
-          return true;
-        }
         const was = p.selection;
         if (e.shift || e.mod) {
           p.onSelect?.(was.includes(hit.id) ? was.filter((id) => id !== hit.id) : [...was, hit.id]);
@@ -219,7 +215,7 @@ export function createSelectTool(): CanvasTool {
         if (!box || !p.onTransform) return true;
         view.hold(items.map((i) => i.id));
         const others = p.items.filter((i) => !ids.includes(i.id)).flatMap((i) => sheetBox(i) ?? []);
-        g = { kind: 'move', from: e.point, start: new Map(items.map((i) => [i.id, i.transform])), box, moved: false, clicked: hit.id, last: { dx: 0, dy: 0, x: null, y: null }, lines: snapLines(p.paper, others, p.showGuides && p.guides ? p.guides : { x: [], y: [] }) };
+        g = { kind: 'move', from: e.point, start: new Map(items.map((i) => [i.id, i.transform])), box, moved: false, clicked: hit.id, double: e.double, last: { dx: 0, dy: 0, x: null, y: null }, lines: snapLines(p.paper, others, p.showGuides && p.guides ? p.guides : { x: [], y: [] }) };
         return true;
       }
       if (e.pointer === 'touch') return false;
@@ -231,8 +227,10 @@ export function createSelectTool(): CanvasTool {
     move: (e, view) => move(e, view, 'move'),
     up(e, view) {
       if (g?.kind === 'move' && !g.moved) {
+        // Erst beim Loslassen, denn auch auf den zweiten Druck darf ein Ziehen folgen.
+        if (g.double) view.props!.onActivate?.(g.clicked);
         // Klick auf eine von mehreren ausgewählten Ebenen wählt nur sie.
-        if (view.props!.selection.length > 1) view.props!.onSelect?.([g.clicked]);
+        else if (view.props!.selection.length > 1) view.props!.onSelect?.([g.clicked]);
       } else move(e, view, 'end');
       showLines(null, null);
       g = null;

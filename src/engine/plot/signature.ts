@@ -1,0 +1,16 @@
+import type { RulingContext } from '../text/layout.ts';
+import type { Layer, Paper } from '../types.ts';
+
+// Eigene Datei, damit die Oberfläche vergleichen kann, ohne alle Generatoren zu laden.
+
+/** Linien des Papiers in den Koordinaten einer Ebene; nur sinnvoll, solange sie nicht gedreht ist. */
+export function rulingFor(layer: Layer, paper: Paper): RulingContext | null {
+  if (paper.ruling === 'none' || layer.transform.rotation % 360 !== 0) return null;
+  return { spacing: paper.rulingSpacing / layer.transform.scale, offset: (paper.rulingTop - layer.transform.y) / layer.transform.scale };
+}
+
+/** Alles, wovon die Zeichnung einer Ebene abhängt. Lage und Name gehören nicht dazu: Verschieben zeichnet nicht neu. */
+export function layerSignature(layer: Layer, paper: Paper): string {
+  const content = { ...layer, id: '', name: '', visible: true, locked: false, transform: null, process: null, pen: null };
+  return JSON.stringify([content, layer.type === 'generator' ? layer.pen.width : 0, layer.type === 'text' && layer.onRuling ? rulingFor(layer, paper) : null]);
+}

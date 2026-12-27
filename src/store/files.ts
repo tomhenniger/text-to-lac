@@ -2,8 +2,8 @@ import { EngineError } from '../engine/errors.ts';
 import type { Doc, HandFont, Layer } from '../engine/types.ts';
 import type { Asset, AssetKind } from './db.ts';
 import { contentId, newId, now } from './ids.ts';
-import { check, type Check, document, FormatError, handFont, isRecord, list, object, oneOf, text } from './schema.ts';
-import { docFromV1, fontFromV1, type FontLookup, isV1Font, isV1Layout } from './v1.ts';
+import { check, type Check, document, FormatError, handFont, isRecord, isV1Font, isV1Layout, list, object, oneOf, text } from './schema.ts';
+import type { FontLookup } from './v1.ts';
 
 /** Inhalt einer gelesenen Datei, geprüft und mit eigenen Kennungen. */
 export interface Bundle {
@@ -59,8 +59,8 @@ export async function readFile(file: Blob, fonts: FontLookup): Promise<Bundle> {
   } catch {
     throw new FormatError('Datei', 'kein lesbares JSON');
   }
-  if (isV1Layout(raw)) return { kind: 'project', docs: [await docFromV1(raw, fonts)], fonts: [], assets: [] };
-  if (isV1Font(raw)) return { kind: 'font', docs: [], fonts: [fontFromV1(raw)], assets: [] };
+  if (isV1Layout(raw)) return { kind: 'project', docs: [await (await import('./v1.ts')).docFromV1(raw, fonts)], fonts: [], assets: [] };
+  if (isV1Font(raw)) return { kind: 'font', docs: [], fonts: [(await import('./v1.ts')).fontFromV1(raw)], assets: [] };
   const format = isRecord(raw) ? raw.format : undefined;
   if (format === 'handschrift-font') return { kind: 'font', docs: [], fonts: [check(handFont, raw, 'Schrift')], assets: [] };
   if (format !== 'handschrift-project' && format !== 'handschrift-backup') throw new FormatError('Datei', 'unbekanntes Format');

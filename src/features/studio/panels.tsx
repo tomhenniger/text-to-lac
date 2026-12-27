@@ -89,7 +89,7 @@ function LayerRow({ layer }: { layer: Layer }) {
       )}
       {drawn?.state === 'busy' && !renaming && <span className="ui-quiet text-xs">{t.busy}</span>}
       {drawn?.state === 'failed' && <IconButton icon="fehler" label={t.retry} onClick={() => redraw(layer.id)} />}
-      <InkChip color={layer.pen.color} />
+      <InkChip color={drawn?.drawing?.groups[0]?.color ?? layer.pen.color} />
       <button type="button" className="ui-row-btn" data-quiet={!layer.locked || undefined} aria-label={layer.locked ? t.unlock : t.lock} aria-pressed={layer.locked} onClick={() => setLocked([layer.id], !layer.locked)}>
         <Icon name={layer.locked ? 'schloss' : 'schlossAuf'} size={13} />
       </button>

@@ -16,9 +16,12 @@
   --shadow-*: initial;
   --text-*: initial;
 
-  --color-tisch: #b4bab7;
+  --color-tisch-pro: #b4bab7;
+
+  --color-tisch: var(--color-tisch-pro);
   --color-rahmen: #a3aaa6;
-  --color-flaeche: #eceeed;
+  --color-flaeche-pro: #eceeed;
+  --color-flaeche: var(--color-flaeche-pro);
   --color-flaeche-hoch: #f8f9f8;
   --color-feld: #fbfcfb;
   --color-fuellung: #d5dad7;
@@ -105,9 +108,11 @@
 
 [data-theme="dunkel"] {
   color-scheme: dark;
-  --color-tisch: #191b1a;
+  --color-tisch-pro: #191b1a;
+  --color-tisch: var(--color-tisch-pro);
   --color-rahmen: #111312;
-  --color-flaeche: #2a2d2b;
+  --color-flaeche-pro: #2a2d2b;
+  --color-flaeche: var(--color-flaeche-pro);
   --color-flaeche-hoch: #343836;
   --color-feld: #1f2120;
   --color-fuellung: #3f4441;
@@ -145,7 +150,11 @@
   --shadow-bogen: 0 1px 1px rgb(0 0 0 / .5), 0 5px 10px -3px rgb(0 0 0 / .4), 0 26px 40px -18px rgb(0 0 0 / .6);
 }
 
-/* Einfacher Modus: gleiche Bausteine, andere Tonstufen. Steht an <html>, damit auch Menüs und Dialoge es erben. */
+/* Einfacher Modus: gleiche Bausteine, andere Tonstufen. Steht an <html>, damit auch Menüs und Dialoge es erben,
+   und an jedem Bildschirm: Beim Umbau sind kurz beide zu sehen und behalten ihre Farben. */
+[data-mode="pro"] { --color-flaeche: var(--color-flaeche-pro); --color-tisch: var(--color-tisch-pro); }
+.ui-screen { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+.ui-screen[data-mode="simple"] { font-size: var(--text-base); line-height: var(--text-base--line-height); }
 [data-mode="simple"] {
   --color-flaeche: var(--color-flaeche-einfach);
   --color-tisch: var(--color-tisch-einfach);
