@@ -16,6 +16,7 @@ import type { Trial, TrialRequest } from '../engine/font/trial.ts';
 import type { SheetRequest } from '../engine/template/sheet.ts';
 import type { Quad } from '../engine/trace/sheet.ts';
 import type { Layer, Paper, Stroke } from '../engine/types.ts';
+import type { Bundle } from '../store/files.ts';
 
 /** Aufträge an den Worker: Eingabe, Ergebnis. Bilder und Schriften holt er sich selbst aus der Datenbank. */
 export interface Jobs {
@@ -57,13 +58,19 @@ export interface Jobs {
    * Baupläne, `fonts` die Kennungen der Startvorlagen.
    */
   proofReview: [{ file: Blob; plans: readonly ProofPlan[]; fonts: readonly string[] }, { plan: ProofPlan; lines: Stroke[][]; review: ProofReview }];
+  /** Projekt, Schrift oder Sicherung lesen und prüfen. Im Worker, weil präparierte Dateien sehr lange rechnen lassen können. */
+  readFile: [{ file: Blob }, Bundle];
+  /** Prüft, ob sich eine SVG lesen lässt. */
+  checkSvg: [{ source: string }, null];
+  /** Prüft eine TTF oder OTF. */
+  checkFont: [{ data: ArrayBuffer; name: string }, null];
   /** Prüft ein Modell (STL, OBJ, 3MF) vor dem Ablegen und nennt Dreiecke und Schäden. */
   checkMesh: [{ data: ArrayBuffer; name: string }, MeshReport];
 }
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, trial: 20, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, proofSheet: 30, proofReview: 120, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { readFile: 120, checkSvg: 15, checkFont: 15, draw: 60, scan: 90, trial: 20, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, proofSheet: 30, proofReview: 120, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

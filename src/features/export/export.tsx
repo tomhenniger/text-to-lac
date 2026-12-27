@@ -11,7 +11,7 @@ import { PAPERS } from '../../engine/papers.ts';
 import type { Label } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
-import { edit, flush, useEditor } from '../../store/editor.ts';
+import { edit, flush, markCopied, useEditor } from '../../store/editor.ts';
 import { fileName } from '../../store/files.ts';
 import { exportProject } from '../../store/library.ts';
 import { activePrinter, usePrinters } from '../../store/printers.ts';
@@ -97,6 +97,7 @@ function Ready({ routed, waiting, failed, middle }: { routed: Routed; waiting: b
       if (format === 'handschrift') {
         await flush();
         download(await exportProject(doc), file);
+        markCopied(doc);
       } else {
         const made = await build(format, title, parts ? parts.map((s) => ({ name: nameOf(s), groups: s.groups })) : [{ name: '', groups: plan.groups }], paper, offset, mine.signal);
         file = made.name;

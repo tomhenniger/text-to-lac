@@ -51,6 +51,9 @@ function open(): Promise<IDBDatabase> {
   return opening;
 }
 
+/** Falsch, wenn der Browser gar keine Ablage öffnet. */
+export const available = (): Promise<boolean> => open().then(() => true, () => false);
+
 function storageError(cause: DOMException | null): EngineError {
   const full = cause?.name === 'QuotaExceededError';
   const e = full

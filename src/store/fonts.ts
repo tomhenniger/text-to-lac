@@ -35,7 +35,7 @@ export async function loadFont(id: string): Promise<FontFace | null> {
   const known = outlines.get(id);
   if (known) return known;
   const a = await read('assets', assetId);
-  if (!a) return null;
+  if (a?.kind !== 'font') return null;
   // opentype.js wird erst geladen, wenn eine TTF gebraucht wird.
   const face = import('../engine/font/outline.ts').then((m) => m.loadOutlineFont(a.data, id, a.name));
   outlines.set(id, face);

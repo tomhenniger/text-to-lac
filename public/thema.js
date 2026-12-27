@@ -1,3 +1,15 @@
+// Nach dem Ausrollen kann eine zwischengespeicherte Seite nach Dateien fragen, die es nicht mehr gibt: einmal frisch laden.
+addEventListener('error', function (e) {
+  var tag = e.target && e.target.tagName;
+  if (tag !== 'SCRIPT' && tag !== 'LINK') return;
+  try {
+    if (Date.now() - Number(sessionStorage.getItem('handschrift-frisch')) < 60000) return;
+    sessionStorage.setItem('handschrift-frisch', String(Date.now()));
+  } catch (x) {
+    return; // Ohne Gedächtnis drohte eine Schleife.
+  }
+  location.reload();
+}, true);
 // Setzt Thema und Sprache, bevor die Seite zum ersten Mal gezeichnet wird. Den Rest übernimmt src/store/settings.ts.
 (function () {
   var root = document.documentElement, saved = {};

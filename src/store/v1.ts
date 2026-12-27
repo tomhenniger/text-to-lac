@@ -7,7 +7,7 @@ import { defaults, type Param, type ParamValue, resolveParams } from '../engine/
 import { drawLayer } from '../engine/plot/document.ts';
 import type { Doc, Drawing, Glyph, HandFont, Layer, LayerBase, LayerContent, PathItem, Point, ProcessKind, Resolution, Stroke, TextLayer } from '../engine/types.ts';
 import { newId, now } from './ids.ts';
-import { check, type Check, FormatError, glyphKey, isRecord, isV1Layout, list, num, stroke, text } from './schema.ts';
+import { check, type Check, FormatError, glyphKey, isRecord, isV1Layout, list, name, num, plainName, stroke } from './schema.ts';
 
 /** Schriften und Layouts aus v1. Fehlerhafte Einzelteile fallen weg, damit der Rest nicht verloren geht. */
 
@@ -38,7 +38,7 @@ export function fontFromV1(v: unknown, id: string = newId()): HandFont {
     if (chars.length > 5000) throw new FormatError(at, 'zu viele Zeichen');
     // v1 rechnete fest mit 1000 Einheiten; andere Werte stammen aus fremden Dateien.
     const k = 1000 / numberOr(field(raw, 'upem'), 1000, 1, 1e5);
-    const base = newFont(id, text(300)(field(raw, 'name') ?? 'Handschrift', at, n).trim() || 'Handschrift', 'detailed', now());
+    const base = newFont(id, name(field(raw, 'name') ?? 'Handschrift', at, n).trim() || 'Handschrift', 'detailed', now());
     const glyphs = new Map<string, Glyph[]>();
     let space: number | null = null;
     for (const [char, variants] of chars) {
@@ -89,7 +89,7 @@ export async function docFromV1(v: unknown, fonts: FontLookup): Promise<Doc> {
   const paper = known && known.id !== 'none' ? newPaper(known.id) : newPaper('none');
   // v1 legte das Blatt mittig auf seine Matte. Bei anderer Mattengröße gilt deren Mitte.
   if (paper.preset !== 'none') Object.assign(paper, { matX: (matW - paper.w) / 2, matY: (matH - paper.h) / 2 });
-  const doc = newDoc(newId(), text(300)(field(v, 'fname') ?? 'Projekt', 'Layout', { points: 0 }) || 'Projekt', paper);
+  const doc = newDoc(newId(), name(field(v, 'fname') ?? 'Projekt', 'Layout', { points: 0 }) || 'Projekt', paper);
   doc.resolution = Math.round(numberOr(field(v, 'quality'), 3, 1, 5)) as Resolution;
   const count = { points: 5_000_000 };
   for (const l of layers) {
@@ -112,7 +112,7 @@ async function layerFromV1(l: unknown, doc: Doc, fonts: FontLookup, count: { poi
   };
   const base = (color: string | null): LayerBase => ({
     id: newId(),
-    name: String(field(l, 'name') ?? field(l, 'label') ?? 'Ebene').slice(0, 300),
+    name: plainName(String(field(l, 'name') ?? field(l, 'label') ?? 'Ebene')).slice(0, 300),
     visible: field(l, 'visible') !== false,
     locked: false,
     transform: { x: 0, y: 0, scale: place.scale, rotation: place.rotation },

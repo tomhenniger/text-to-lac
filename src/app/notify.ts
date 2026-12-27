@@ -20,5 +20,7 @@ export const errorLabel = (e: unknown): Label => (e instanceof EngineError ? e.l
 export function report(e: unknown): void {
   if (isAbort(e)) return;
   if (!(e instanceof EngineError)) console.error(e);
-  notify({ tone: 'error', title: errorLabel(e) });
+  // Wer hier nicht weiterkommt, braucht den Ausweg gleich daneben.
+  const rescue = e instanceof EngineError && e.code === 'unsaved' && { action: { label: { de: 'Als Datei sichern', en: 'Save as a file' }, run: () => void import('./files.ts').then((m) => m.saveCopy()).catch(report) } };
+  notify({ tone: 'error', title: errorLabel(e), ...rescue });
 }

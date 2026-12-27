@@ -24,7 +24,8 @@ import { texts } from './texts.ts';
 /** Verbindet Speicher, Worker, Tasten und Zwischenablage mit der Seite. */
 function connect(): () => void {
   const off = [watchDrawings(), watchGuides(), watchTravel(), watchSummary(), listenKeys(), listenClipboard()];
-  start().then((taken) => {
+  start().then(({ taken, skipped }) => {
+    if (skipped) notify({ tone: 'warning', title: { de: texts.skipped.de(skipped), en: texts.skipped.en(skipped) } });
     if (taken) notify({ tone: taken.failed.length ? 'warning' : 'info', title: { de: texts.taken.de(taken.fonts.length), en: texts.taken.en(taken.fonts.length) }, ...(taken.failed.length && { text: { de: texts.takenFailed.de(taken.failed.join(', ')), en: texts.takenFailed.en(taken.failed.join(', ')) } }) });
   }, report).then(arrive).catch(report);
   // Nach der ersten eigenen Arbeit bitten, die Daten zu behalten. Vorher wäre die Frage grundlos.
@@ -33,7 +34,10 @@ function connect(): () => void {
     once();
     void keepData().catch(() => undefined);
   });
-  return () => [once, ...off].forEach((f) => f());
+  const branched = useEditor.subscribe((s, old) => {
+    if (s.branched && s.branched !== old.branched) notify({ tone: 'warning', title: { de: texts.branched.de(s.branched), en: texts.branched.en(s.branched) } });
+  });
+  return () => [once, branched, ...off].forEach((f) => f());
 }
 
 export function App() {

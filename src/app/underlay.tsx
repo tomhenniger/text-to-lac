@@ -1,8 +1,16 @@
 import { type ReactNode, useEffect, useState } from 'react';
+import { MAX_IMAGE_PIXELS, readImageHeader } from '../engine/imaging/header.ts';
 import type { Underlay } from '../engine/types.ts';
-import { read } from '../store/db.ts';
+import { type Asset, read } from '../store/db.ts';
 import { report } from './notify.ts';
 import { useObjectUrl } from './photo.ts';
+
+/** Art und Größe sagt der Inhalt. Der gespeicherte Typ stammt womöglich aus einer fremden Projektdatei. */
+function picture(a: Asset): Blob | null {
+  const head = a.kind === 'image' ? readImageHeader(new Uint8Array(a.data)) : null;
+  if (!head || (head.size && head.size.w * head.size.h > MAX_IMAGE_PIXELS)) return null;
+  return new Blob([a.data], { type: `image/${head.type}` });
+}
 
 /** Ein abgelegtes Bild als Adresse; null, solange es lädt oder fehlt. */
 export function useAsset(id: string | null): string | null {
@@ -10,7 +18,10 @@ export function useAsset(id: string | null): string | null {
   useEffect(() => {
     if (!id) return;
     let live = true;
-    read('assets', id).then((a) => live && a && setFound({ id, blob: new Blob([a.data], { type: a.mime }) }), report);
+    read('assets', id).then((a) => {
+      const blob = a && picture(a);
+      if (live && blob) setFound({ id, blob });
+    }, report);
     return () => void (live = false);
   }, [id]);
   return useObjectUrl(found && found.id === id ? found.blob : null);

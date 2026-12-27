@@ -73,7 +73,11 @@ export const id: Check<string> = (v, at, n) => {
   if (!s) throw new FormatError(at, 'leer');
   return s;
 };
-const name = text(300);
+/** Richtungs- und Steuerzeichen täuschen in Dateinamen und Listen etwas anderes vor („gnp.exe“). */
+// eslint-disable-next-line no-control-regex
+const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+export const plainName = (s: string): string => s.replace(HIDDEN, '');
+export const name: Check<string> = (v, at, n) => plainName(text(300)(v, at, n));
 const hex: Check<string> = (v, at) => {
   if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw new FormatError(at, 'keine Farbe');
   return v.toLowerCase();

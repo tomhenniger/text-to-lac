@@ -1,7 +1,8 @@
+import { MAX_OFFSET } from '../calibration.ts';
 import { EngineError } from '../errors.ts';
 import { bbox } from '../geometry.ts';
 import { A2L_CONFIG, PROCESS_TYPE } from '../machine/a2l.ts';
-import { presetFor } from '../pens.ts';
+import { PEN_SPEED, presetFor } from '../pens.ts';
 import type { Stroke } from '../types.ts';
 import { applyOffset, ExportBlockedError, findViolations, NO_OFFSET, type Offset, type PlotGroup } from './guard.ts';
 import { makeZip, type ZipEntry } from './zip.ts';
@@ -32,6 +33,16 @@ const RELS = `<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`;
 const APP = { Application: 'Bambu Suite', FileVersion: '01.03.00.00' };
 
+/** Alles, was außer den Strichen aus dem Projekt in die Datei geht. Hier noch einmal geprüft, damit kein Weg an der Sperre vorbeiführt. */
+function checkValues(groups: readonly PlotGroup[], { dx, dy }: Offset): void {
+  const within = (v: number, min: number, max: number): boolean => v >= min && v <= max;
+  const ok =
+    within(dx, -MAX_OFFSET, MAX_OFFSET) &&
+    within(dy, -MAX_OFFSET, MAX_OFFSET) &&
+    groups.every((g) => /^#[0-9a-f]{6}$/i.test(g.color) && Object.hasOwn(PROCESS_TYPE, g.process) && (g.pen?.speed === undefined || within(g.pen.speed, PEN_SPEED.min, PEN_SPEED.max)));
+  if (!ok) throw new EngineError('export-values', { de: 'Stift, Tempo oder Versatz liegen außerhalb der erlaubten Werte. Es wurde keine Datei erzeugt.', en: 'Pen, speed or offset are outside the allowed range. No file was created.' });
+}
+
 /**
  * Baut die `.lac`-Datei. Das ist die Sperre vor der Maschine: Liegt etwas außerhalb des Bereichs oder ist
  * eine Zahl nicht endlich, entsteht keine Datei. Vorher `clipToMachine` oder `shiftIntoMachine` anwenden.
@@ -40,6 +51,7 @@ const APP = { Application: 'Bambu Suite', FileVersion: '01.03.00.00' };
 export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array | null = null, offset: Offset = NO_OFFSET): Uint8Array<ArrayBuffer> {
   const drawn = input.map((g) => ({ ...g, strokes: g.strokes.filter((s) => s.length >= 2) })).filter((g) => g.strokes.length);
   if (!drawn.length) throw new EngineError('export-empty', { de: 'Es gibt nichts zu zeichnen.', en: 'There is nothing to draw.' });
+  checkValues(drawn, offset);
   const violations = findViolations(drawn, offset);
   if (violations.length) throw new ExportBlockedError(violations);
   const groups = applyOffset(drawn, offset);

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Handschrift – 404</title>
+    <script src="/thema.js"></script>
+    <style>
+      :root { color-scheme: light; --grund: #f6f7f6; --schrift: #1b1f1d; --akzent: #007a30; }
+      :root[data-theme='dunkel'] { color-scheme: dark; --grund: #1c1f1e; --schrift: #eceeed; --akzent: #3ecb74; }
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; background: var(--grund); color: var(--schrift); font: 17px/1.5 system-ui, sans-serif; }
+      h1 { font-size: 24px; margin: 0 0 8px; }
+      p { margin: 0 0 16px; max-width: 46ch; }
+      a { color: var(--akzent); }
+      a + a { margin-left: 16px; }
+      :root[lang='de'] [lang='en'], :root[lang='en'] [lang='de'] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main lang="de">
+      <h1>Diese Seite gibt es nicht.</h1>
+      <p>Deine Schriften und Projekte liegen weiter in diesem Browser.</p>
+      <a href="/app/">Zur Anwendung</a><a href="/">Startseite</a>
+    </main>
+    <main lang="en">
+      <h1>This page does not exist.</h1>
+      <p>Your styles and projects are still in this browser.</p>
+      <a href="/app/">Open the app</a><a href="/">Home</a>
+    </main>
+  </body>
+</html>

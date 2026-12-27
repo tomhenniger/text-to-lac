@@ -1,8 +1,9 @@
 import { EngineError } from '../engine/errors.ts';
+import { BUILTIN_FONTS } from '../engine/font/builtin.ts';
 import type { Doc, HandFont, Layer } from '../engine/types.ts';
 import type { Asset, AssetKind } from './db.ts';
 import { contentId, newId, now } from './ids.ts';
-import { check, type Check, document, FormatError, handFont, isRecord, isV1Font, isV1Layout, list, object, oneOf, text } from './schema.ts';
+import { check, type Check, document, FormatError, handFont, isRecord, isV1Font, isV1Layout, list, name, object, oneOf, plainName, text } from './schema.ts';
 import type { FontLookup } from './v1.ts';
 
 /** Inhalt einer gelesenen Datei, geprüft und mit eigenen Kennungen. */
@@ -31,7 +32,7 @@ const toBase64 = (data: ArrayBuffer): string => {
   for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return btoa(s);
 };
-const asset = object<Asset>({ id: text(100), kind: oneOf(...ASSET_KINDS), name: text(300), mime: text(100), data: base64 });
+const asset = object<Asset>({ id: text(100), kind: oneOf(...ASSET_KINDS), name, mime: text(100), data: base64 });
 const bundle = object<{ docs: Doc[]; fonts: HandFont[]; assets: Asset[] }>({ docs: list(document, 5000), fonts: list(handFont, 1000), assets: list(asset, 5000) });
 
 const encode = (kind: 'project' | 'backup', b: Omit<Bundle, 'kind'>): Blob =>
@@ -45,9 +46,9 @@ export const backupFile = (docs: Doc[], fonts: HandFont[], assets: Asset[]): Blo
 
 /** Dateiname ohne Zeichen, an denen Betriebssysteme scheitern. */
 export const fileName = (name: string, extension: string): string => {
-  // eslint-disable-next-line no-control-regex
-  const safe = name.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
-  return `${safe || 'Handschrift'}.${extension}`;
+  const safe = [...plainName(name).replace(/[\\/:*?"<>|\s]+/g, ' ').replace(/^[. ]+/, '')].slice(0, 80).join('').replace(/[. ]+$/, '');
+  // Unter Windows sind das Geräte, keine Dateien.
+  return `${/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(safe) ? '_' : ''}${safe || 'Handschrift'}.${extension}`;
 };
 
 /** Liest `.handschrift`, `.handschrift.json` und Sicherungen, auch die aus v1. */
@@ -118,14 +119,16 @@ export function renameRefs(doc: Doc, asset: (id: string) => string, font: (id: s
 export function resolveConflicts(b: Bundle, existing: readonly HandFont[], docIds: ReadonlySet<string>): Bundle {
   const same = (f: HandFont): string => JSON.stringify([f.name, f.metrics, f.spaceWidth, f.glyphs, f.style]);
   const known = new Map(existing.map((f) => [f.id, f]));
+  // Eigene Schriften gehen beim Laden vor. Mit einer eingebauten Kennung änderte eine fremde Datei vorhandene Projekte.
+  const reserved = (id: string): boolean => outlineAsset(id) !== null || BUILTIN_FONTS.some((b) => b.id === id);
   const renamed = new Map<string, string>();
   const fonts: HandFont[] = [];
   for (const f of b.fonts) {
     const old = known.get(f.id);
-    if (!old) {
+    if (!old && !reserved(f.id)) {
       fonts.push(f);
       known.set(f.id, f);
-    } else if (same(old) !== same(f)) {
+    } else if (!old || same(old) !== same(f)) {
       const id = newId();
       renamed.set(f.id, id);
       fonts.push({ ...f, id });
