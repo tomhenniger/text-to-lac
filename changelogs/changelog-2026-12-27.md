@@ -43,6 +43,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Gleiche Buchstaben werden weich verformt und sind auch bei nur einer Form keine Kopien.
 - **Platte fotografieren** (Engine): Lage auf der Matte, gedrehte und mehrere Blätter, Linien, Kästchen und Liniatur aus
   einem Handyfoto. Ist die Lage unsicher, fragt die App nach. Blätter dürfen gedreht auf der Matte liegen.
+- **Platte sicher erkennen:** auch mit Schutzfolie, Magneten, gemustertem Untergrund und Papier, das über die Platte ragt, in jeder
+  Drehung. An zwei echten Fotos geprüft, eins davon mit Folie und Magneten. Grob gesetzte Ecken richtet das Raster. Zahlen: `docs/PRUEFSTAND-PLATTE.md`.
 - **Neue Oberfläche:** einfacher Modus mit Startbildschirm und Pro-Modus mit Werkzeugen, Ebenen, Stiften und Verlauf. Umschalten behält Blatt und Arbeit.
 - **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
 - **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.

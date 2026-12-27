@@ -41,6 +41,12 @@ describe('Raster aus Kreuzen', () => {
     }
   });
 
+  it('hält bei schräg liegender Platte nicht jedes zweite Kreuz für das Raster', () => {
+    const [c, s] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const turned = (i: number, j: number): Point => [500 + 34 * ((i - 10) * c - (j - 10) * s), 550 + 34 * ((i - 10) * s + (j - 10) * c)];
+    expect(findLattices(crosses(turned, () => false))[0]).toMatchObject({ cols: 21, rows: 21 });
+  });
+
   it('erfindet in bloßem Rauschen kein Raster', () => {
     expect(findLattices(crosses(tilted, () => true)).every((l) => l.nodes.length < 25)).toBe(true);
   });

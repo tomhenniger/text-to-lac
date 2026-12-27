@@ -59,7 +59,9 @@ describe('Foto mit englischem Formular, quer aufgenommen', () => {
   it('Blatt, Unterlage und Plätze liegen im Dokument deckungsgleich', () => {
     const sheet = r.sheets[0]!;
     const paper = paperFrom(sheet, newPaper());
-    expect(paper).toMatchObject({ w: 165, h: 215.9, ruling: 'none' });
+    expect(paper.ruling).toBe('none');
+    // Kein genormtes Format: Es gilt das gemessene Maß, bei diesem Foto (0,3 mm je Pixel) auf wenige Zehntel genau.
+    expect(near([paper.w, paper.h], [165, 215.9])).toBeLessThan(0.4);
     const onMat = transformer({ x: paper.matX, y: paper.matY, scale: 1, rotation: paper.rotation });
     const at = (t: Parameters<typeof transformer>[0], p: Point): Point => onMat(transformer(t)(p));
     const under = plateUnderlay('bild', paper);
@@ -80,7 +82,7 @@ describe('Foto mit englischem Formular, quer aufgenommen', () => {
     sheet.corners.forEach((c, i) => expect(near(snapped.corners[i]!, c)).toBeLessThan(0.3));
     expect(snapped.places).toHaveLength(5);
     const side = turnSheet(image, r.lens!, sheet, 1);
-    expect([side.pose.w, side.pose.h]).toEqual([215.9, 165]);
+    expect([side.pose.w, side.pose.h]).toEqual([sheet.pose.h, sheet.pose.w]);
     expect(near([side.pose.matX, side.pose.matY], sheet.corners[1])).toBeLessThan(0.5);
     const back = turnSheet(image, r.lens!, side, 3);
     expect(near([back.pose.matX, back.pose.matY], [sheet.pose.matX, sheet.pose.matY])).toBeLessThan(1e-6);

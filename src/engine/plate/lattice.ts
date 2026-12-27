@@ -123,7 +123,7 @@ export function findLattices(f: Field): Lattice[] {
   for (const deg of [0, 14, -14, 28, -28, 43]) {
     const marks = findMarks(f, (deg * Math.PI) / 180);
     out.push(...grow(marks, (deg * Math.PI) / 180));
-    if (out.some((l) => l.nodes.length >= 40)) break;
+if (out.some((l) => l.nodes.length >= 40)) break;
   }
   return out.sort((a, b) => b.nodes.length - a.nodes.length).slice(0, 4);
 }
@@ -212,12 +212,28 @@ function extend(index: Index, start: Nodes): Lattice | null {
   }
   trim(nodes);
   const list = [...nodes.values()];
+  if (coarse(index, nodes)) return null;
   const [li, lj] = [list.map((n) => n.i), list.map((n) => n.j)];
   const [i0, j0] = [Math.min(...li), Math.min(...lj)];
   const [cols, rows] = [Math.max(...li) - i0 + 1, Math.max(...lj) - j0 + 1];
   // Kreuze in nur wenigen Reihen legen die Perspektive nicht fest.
   if (list.length < 16 || cols < 3 || rows < 3 || cols * rows < 24) return null;
   return { cols, rows, nodes: list.map((n) => ({ at: [n.mark.x + 0.5, n.mark.y + 0.5], i: n.i - i0, j: n.j - j0 })) };
+}
+
+/** Jedes zweite Kreuz bildet auch ein Gitter, schräg oder doppelt so weit. Dann liegen in den Zellen dazwischen weitere Kreuze. */
+function coarse(index: Index, nodes: Nodes): boolean {
+  let cells = 0;
+  let filled = 0;
+  for (const { mark, i, j } of nodes.values()) {
+    const [a, b, c] = [nodes.get(id(i + 1, j)), nodes.get(id(i, j + 1)), nodes.get(id(i + 1, j + 1))];
+    if (!a || !b || !c) continue;
+    cells++;
+    const r = Math.hypot(a.mark.x - mark.x, a.mark.y - mark.y) * 0.08;
+    const between = (p: Mark, q: Mark): boolean => index.nearest((p.x + q.x) / 2, (p.y + q.y) / 2, r) !== null;
+    if (between(mark, c.mark) || between(mark, a.mark) || between(mark, b.mark)) filled++;
+  }
+  return filled > cells * 0.4;
 }
 
 /** Einzelne Treffer jenseits des Rands gehören nicht dazu. */
