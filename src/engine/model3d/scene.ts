@@ -1,6 +1,6 @@
 import type { Job } from '../job.ts';
 import { linkStrokes } from '../linking.ts';
-import { dist, simplify, strokeLength } from '../geometry.ts';
+import { bbox, dist, simplify, strokeLength } from '../geometry.ts';
 import type { Point, Stroke } from '../types.ts';
 import { type Camera, center, projectPoints, type Vec3 } from './camera.ts';
 import { InkMap } from './dash.ts';
@@ -218,13 +218,14 @@ export function* traceLines(s: Scene, o: LineOptions): Job<LineWork> {
   const inner: Stroke[] = [];
   const folds: Stroke[] = [];
   const hidden: Stroke[] = [];
-  const emit = (ax: number, ay: number, bx: number, by: number, gone: readonly Interval[], into: Stroke[]): void => {
+  const hiddenFolds: Stroke[] = [];
+  const emit = (ax: number, ay: number, bx: number, by: number, gone: readonly Interval[], into: Stroke[], under = hidden): void => {
     const cut = ([from, to]: Interval): Stroke => [
       [ax + (bx - ax) * from, ay + (by - ay) * from],
       [ax + (bx - ax) * to, ay + (by - ay) * to],
     ];
     for (const part of visibleParts(gone)) into.push(cut(part));
-    if (o.hidden) for (const part of gone) hidden.push(cut(part));
+    if (o.hidden) for (const part of gone) under.push(cut(part));
   };
   for (let e = 0; e < a.length; e++) {
     if ((e & 0x3ff) === 0) yield (0.8 * e) / a.length;
@@ -259,7 +260,7 @@ export function* traceLines(s: Scene, o: LineOptions): Job<LineWork> {
     // Kleines Loch im Netz statt echter Rand: nur zeigen, wo es den Umriss bildet.
     if (rim && !sharp && !outer) continue;
     if (!sharp && !outer && !full && !stepsBack(s, ax, ay, bx, by, l, (p[i + 2]! + p[j + 2]!) / 2, o.pen)) continue;
-    emit(ax, ay, bx, by, gone, outer ? contour : sharp ? inner : folds);
+    emit(ax, ay, bx, by, gone, outer ? contour : sharp ? inner : folds, sharp ? hidden : hiddenFolds);
   }
   if (o.edges)
     for (const [e, f] of smooth) {
@@ -274,7 +275,29 @@ export function* traceLines(s: Scene, o: LineOptions): Job<LineWork> {
   // Weiche Umrisse im Inneren zerfallen an unruhigen Netzen in Krümel, die keine Form zeigen.
   const inside = [...withoutLooseBits(tidy(inner, o.pen), lines, o.pen), ...tidy(folds, o.pen).filter((f) => strokeLength(f) > o.pen * 7)];
   yield 0.97;
-  return { contour: lines, inner: inside, hidden: o.hidden ? tidy(mergeCollinear(hidden), o.pen) : [] };
+  if (!o.hidden) return { contour: lines, inner: inside, hidden };
+  const edges = tidy(mergeCollinear(hidden), o.pen);
+  return { contour: lines, inner: inside, hidden: [...edges, ...withoutCrumbs(tidy(mergeCollinear(hiddenFolds), o.pen), [...lines, ...inside, ...edges], o.pen)] };
+}
+
+/** Weiche Umrisse verdeckter Freiformen zerfallen genauso. Kurze Stücke bleiben, wenn sie eine Kante oder einen langen Zug fortsetzen. */
+function withoutCrumbs(folds: readonly Stroke[], edges: readonly Stroke[], pen: number): Stroke[] {
+  const ink = new InkMap(pen);
+  for (const s of edges) ink.add(s);
+  const ends = (s: Stroke): [Point, Point] => [s[0]!, s[s.length - 1]!];
+  const open = (s: Stroke): boolean => dist(...ends(s)) > pen * 2;
+  const span = (s: Stroke): number => {
+    const b = bbox([s])!;
+    return Math.hypot(b.maxX - b.minX, b.maxY - b.minY);
+  };
+  const kept = folds.filter((s) => span(s) > pen * 24 || (open(s) && ends(s).some((p) => ink.has(p))));
+  let rest = folds.filter((s) => !kept.includes(s) && open(s));
+  for (let i = 0; i < kept.length && rest.length; i++) {
+    const near = rest.filter((s) => ends(s).some((p) => ends(kept[i]!).some((q) => dist(p, q) < pen * 5)));
+    kept.push(...near);
+    rest = rest.filter((s) => !near.includes(s));
+  }
+  return kept;
 }
 
 /** Liegt neben der Kante der Hintergrund? */
