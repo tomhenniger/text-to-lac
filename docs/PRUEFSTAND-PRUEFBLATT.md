@@ -19,8 +19,8 @@ Rot ist, was die Engine auf dem simulierten Foto als eigene Schrift erkannt hat:
 ## Ergebnis (Prüfmenge)
 
 „Dieselbe Hand“ schreibt mit den Formen der Schrift und natürlicher Schwankung. „Andere Hand“ hat zusätzlich feste Eigenheiten
-je Buchstabe; ihre mittlere Neigung, Weite und ihr Abstand weichen dadurch selbst etwas von der vorgegebenen Wahrheit ab. 1000
-Einheiten beim Buchstabenabstand sind bei der üblichen Größe rund 3,3 bis 4,6 mm.
+je Buchstabe; ihre mittlere Neigung, Weite und ihr Abstand weichen dadurch selbst etwas von der vorgegebenen Wahrheit ab. 100
+Einheiten beim Buchstabenabstand sind bei 3,25 mm Versalhöhe knapp 0,5 mm.
 
 ### Werte, dieselbe Hand, 25 Blätter; falsche Vorschläge für andere Formen: 0, nach dem Übernehmen 1
 
