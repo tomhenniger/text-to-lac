@@ -18,7 +18,7 @@ const zuletzt = [
   ['Dankeskarte', '19. Dezember', mini(148, 105, tinte(karte, T.schwarz, 1.4))],
   ['Einkaufszettel', '12. Dezember', mini(105, 148, tinte(liste, T.blau, 1.2))],
 ];
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Einfacher Modus, Start',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:flex;flex-direction:column;min-height:100%}

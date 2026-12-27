@@ -20,7 +20,7 @@ const zelle = (c, i, br = 1) => { const b = 52 * br, st = zeichen(c, 500 + i * 1
 let z = 0;
 const gruppe = (t, l, br) => `<section><h2>${t}</h2><div class="bogen">${l.map(c => zelle(c, z++, br)).join('')}</div></section>`;
 const probe = setze('Der Fuchs springt über den\nBach. Schöne Grüße!', { ...schriftart, versal: 6, x: 9, y: 9, zeile: 15, saat: 6 });
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Handschrift prüfen',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}

@@ -4,7 +4,7 @@ const TEXT = 'Hallo Frau Brandt,\n\nder Ersatzschlüssel liegt wie besprochen be
 const w = 148, h = 210, st = setze(TEXT, { ...schriftart, versal: 4, x: 16, y: 26, breite: 112, zeile: 9.4, saat: 31 }), z = zahlen(ordne(st));
 if (huelle(st).x + huelle(st).w > w - 8 || huelle(st).y + huelle(st).h > h - 12) throw new Error('Text passt nicht aufs Blatt');
 const schriften = [['Meine Handschrift', 'selbst erfasst', 'EMSFelix', .8], ['Schwungvoll', 'eingebaut', 'EMSAllure', .3], ['Schreibschrift', 'eingebaut', 'HersheyScript1', 0], ['Druckschrift', 'eingebaut', 'EMSTech', .3]];
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Einfacher Modus, Text schreiben',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "s v" minmax(0,1fr)/var(--mass-spalte-einfach) minmax(0,1fr);overflow:hidden}

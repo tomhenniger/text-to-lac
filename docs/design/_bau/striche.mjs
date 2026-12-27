@@ -9,6 +9,20 @@ export const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.
 // glattes Rauschen: 1-D, -1..1
 export const rauschen = saat => { const r = zufall(saat), g = Array.from({ length: 256 }, () => r() * 2 - 1); return x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return g[i & 255] * (1 - u) + g[i + 1 & 255] * u; }; };
 
+/** Winzige geschlossene Umrisse (Raute, Quadrat als Punkt) und kurze Tupfer werden ein kleiner Kreis, den der Stift wirklich fährt. */
+export const rund = (s, cap) => {
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of s) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+  const gr = Math.max(c - a, d - b), zu = Math.hypot(s[0][0] - s.at(-1)[0], s[0][1] - s.at(-1)[1]) < cap * .02;
+  if (!(zu && gr < cap * .21) && !(s.length < 4 && gr < cap * .1)) return s;
+  const r = cap * .034, x = (a + c) / 2, y = (b + d) / 2; return Array.from({ length: 11 }, (_, i) => [x + r * Math.cos(i * .628), y + r * Math.sin(i * .628)]);
+};
+/** Für große Schrift: gleichmäßig abtasten, mitteln, wieder ausdünnen. Enden bleiben fest. */
+export const glaette = (st, schritt = .3, runden = 6) => st.map(s => {
+  if (s.length < 3) return s; const o = [s[0]];
+  for (let i = 1; i < s.length; i++) { const k = Math.max(1, Math.round(Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]) / schritt)); for (let j = 1; j <= k; j++) o.push([s[i - 1][0] + (s[i][0] - s[i - 1][0]) * j / k, s[i - 1][1] + (s[i][1] - s[i - 1][1]) * j / k]); }
+  let q = o; for (let r = 0; r < runden; r++) q = q.map((p, i) => i === 0 || i === q.length - 1 ? p : [(q[i - 1][0] + 2 * p[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * p[1] + q[i + 1][1]) / 4]);
+  return q.filter((p, i) => i % 3 === 0 || i === q.length - 1);
+});
 /** Text setzen. leben 0..1 streut Grundlinie, Größe, Neigung und verformt jeden Buchstaben ein wenig. */
 export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breite = Infinity, zeile = 9, leben = .5, saat = 1, richten = 'links', wort = 1 } = {}) {
   const f = FONTS[font], k = versal / f.capheight, r = zufall(saat), n1 = rauschen(saat + 7), n2 = rauschen(saat + 13);
@@ -27,7 +41,7 @@ export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breit
     const grund = y + versal + zi * zeile, drift = (r() - .5) * leben * .006;
     for (const c of z) {
       const g = f.glyphs[c], gr = 1 + (r() - .5) * .13 * leben, dy = (r() - .5) * .16 * leben * versal, nei = (r() - .5) * .12 * leben, ab = (r() - .5) * .07 * leben * versal, ph = r() * 200;
-      for (const s of g.strokes) strokes.push(s.map(([px, py]) => {
+      for (const s of g.strokes) strokes.push(rund(s, f.capheight).map(([px, py]) => {
         const u = px * k * gr, v = py * k * gr, am = .034 * leben * versal;
         const xx = cx + u + v * nei + n1(ph + py / 210 + px / 400) * am, yy = grund - v + dy + (cx - x) * drift + n2(ph + px / 210) * am;
         return [xx, yy];

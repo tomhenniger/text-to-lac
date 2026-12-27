@@ -143,7 +143,7 @@ body>*{background:var(--color-flaeche)}
 <div class="g" style="margin-left:auto">${nurSym('zurueck', 'Widerrufen')}${nurSym('vor', 'Wiederholen', '', 16, 'disabled')}</div></div>
 
 <div class="wl" role="toolbar" aria-orientation="vertical" aria-label="Werkzeuge">${WERKZEUGE.map(w => w ? `<button aria-pressed="${w[0] === 'auswahl'}" aria-label="${w[1]}" title="${w[1]} (${w[2]})" ${['formen', 'stift', 'nachzeichnen'].includes(w[0]) ? 'data-mehr' : ''}>${ic(w[0], 18)}</button>` : '<hr>').join('')}
-<div class="aktiv-stift" title="Aktiver Stift: Schwarz, 0,4 mm"><i></i><span class="zahl leise" style="font-size:11px;line-height:12px">0,4</span></div></div>
+<div class="aktiv-stift" title="Aktiver Stift: Fine Point 0,3, Schwarz"><i></i><span class="zahl leise" style="font-size:11px;line-height:12px">0,3</span></div></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(E).map(([k, e]) => `<g id="e-${k}" class="t" stroke="${pf(e.stift)}"><path d="${pfad(e.st)}"/></g>`).join('')}</defs></svg><main class="ti" data-darf aria-label="Zeichenfläche">
 ${flaeche(85, 1440, 900, 'weit')}${flaeche(62, 1180, 820, 'schmal', [52, 100, 44])}</main>
@@ -152,7 +152,7 @@ ${flaeche(85, 1440, 900, 'weit')}${flaeche(62, 1180, 820, 'schmal', [52, 100, 44
 <section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Eigenschaften</button><span style="margin-left:auto">${nurSym('mehr', 'Mehr')}</span></div>
 <div class="eig"><div class="kopfz">${ic('nachzeichnen', 16)}<span class="stark kurz">Fachwerkhaus</span><span class="leise neben" style="margin-left:auto">aus haus.jpg</span></div>
 <div class="zwei">${feld('X', zahl(f.x, 1) + ' mm')}${feld('Y', zahl(f.y, 1) + ' mm')}<span></span>${feld('B', zahl(f.w, 1) + ' mm')}${feld('H', zahl(f.h, 1) + ' mm')}${nurSym('kette', 'Seitenverhältnis halten', 'an')}${feld('Winkel', '0,0°')}${feld('Größe', '97 %')}<span></span></div>
-${wahl('Schwarz <span class="leise">0,4 mm</span>', `<span class="tusche" style="--f:${T.schwarz}"></span>`)}
+${wahl('Schwarz <span class="leise">0,3 mm</span>', `<span class="tusche" style="--f:${T.schwarz}"></span>`)}
 <h3>Nachzeichnung</h3>${regler('Empfindlichkeit', '62 %', .62)}${regler('Entstören', '1,2 mm', .3)}${regler('Glätten', '35 %', .35)}${regler('Lücken schließen', '0,8 mm', .27)}
 ${schalter('An Kreuzungen durchlaufen', true)}${schalter('Foto darunter zeigen', false)}</div></section>
 <section class="eb"><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Ebenen</button><span class="leise neben" style="margin-left:auto;padding-right:8px">6</span></div>
@@ -160,7 +160,7 @@ ${schalter('An Kreuzungen durchlaufen', true)}${schalter('Foto darunter zeigen',
 <div class="fuss">${nurSym('plus', 'Neue Ebene')}${nurSym('ordner', 'Gruppieren')}${nurSym('kopie', 'Duplizieren')}<span style="margin-left:auto">${nurSym('papierkorb', 'Löschen')}</span></div></section>
 <section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-tab="stifte">Stifte</button><button class="tab" role="tab" aria-selected="false" data-tab="verlauf">Verlauf</button></div>
 <ul class="stifte" style="min-height:98px">${[1, 2, 3].map(n => `<li><span class="tusche" style="--f:${pf(n)}"></span><span>${STIFTE[n][0]} <span class="leise zahl">${zahl(STIFTE[n][2], 1)} mm</span></span><span class="leise zahl">${zahl(alle[n - 1].laenge / 1000, 1)} m</span><span class="leise zahl">${zeit(abschnitte[n - 1][1] - abschnitte[n - 1][0])}</span></li>`).join('')}</ul>
-<ul class="stifte verlauf" style="min-height:98px"><li>Nachgezeichnet: haus.jpg <span class="leise zahl">14:21</span></li><li>Dachziegel auf Ziegelrot <span class="leise zahl">14:26</span></li><li class="an">Haus verschoben <span class="leise zahl">14:32</span></li></ul></section>
+<ul class="stifte verlauf" style="min-height:98px"><li>Nachgezeichnet: haus.jpg <span class="leise zahl">14:21</span></li><li>Dachziegel auf Rot <span class="leise zahl">14:26</span></li><li class="an">Haus verschoben <span class="leise zahl">14:32</span></li></ul></section>
 </aside>
 
 <footer class="sl"><button style="border:0;width:62px;white-space:nowrap" title="Zoom"><span class="z85">85 %</span><span class="z62" style="display:none">62 %</span>${ic('runter', 12).replace('class="sym"', 'class="sym" style="color:inherit"')}</button><span>A4 quer, 297 × 210 mm</span><span>X ${zahl(214.3, 1)}&ensp;Y ${zahl(96, 1)} mm</span><span>${zahl(summe.striche)} Striche</span><span>${zahl(summe.laenge / 1000, 1)} m Stiftweg</span><span>etwa ${zeit(summe.dauer)}</span><span class="re">${ic('haken', 14)}Alles im Zeichenbereich</span><span>A2L</span></footer>

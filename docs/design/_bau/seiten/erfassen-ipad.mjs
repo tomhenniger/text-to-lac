@@ -8,7 +8,7 @@ const kasten = c => {
   const e = ist ? st.at(-1).at(-1) : null;
   return `<li class="${ist ? 'ist' : da ? 'da' : ''}" aria-label="${c}, ${ist ? 'wird geschrieben' : da ? 'gespeichert' : 'leer'}"><svg width="${B}" height="${HO}" viewBox="0 0 ${B} ${HO}" aria-hidden="true"><path class="t" d="M10 ${G}.5H${B - 10}" stroke="#a9c3d6" stroke-width="1"/><path class="t" d="M10 ${G - Math.round(V * .6)}.5H${B - 10}" stroke="var(--color-papier-linie)" stroke-dasharray="3 4"/>${st.length ? tinte(st, T.schwarz, 2.6) : ''}${e ? `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="5" fill="none" stroke="var(--color-akzent)" stroke-width="1.500"/>` : ''}</svg><span class="vz">${c}</span>${n === fertig - 1 ? `<button class="weg" aria-label="${c} noch einmal schreiben">${ic('zurueck', 18)}</button>` : ''}</li>`;
 };
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Übungsblatt auf dem iPad',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template-rows:60px minmax(0,1fr) 64px;overflow:hidden;background:var(--color-tisch);touch-action:none;user-select:none}

@@ -13,7 +13,7 @@ const drau = rez.filter(s => s.some(q => q[1] < GR)), drin = rez.filter(s => !s.
 const platz = 297 - (hr.y + hr.h), schieb = Math.ceil(GR - hr.y), pro = Math.floor(255 / 297 * 100);
 const schraff = Array.from({ length: 64 }, (_, i) => `M${i * 4 - 42} 0l42 -42`).join('');
 const bereich = (aktiv) => `<section class="sp"><div class="oben">${aktiv}</div></section>`;
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Ausgeben', thema: 'dunkel',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr) "z s" auto/minmax(0,1fr) 368px;overflow:hidden}.kopf{grid-area:k}

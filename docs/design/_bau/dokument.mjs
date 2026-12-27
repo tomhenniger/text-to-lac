@@ -11,7 +11,7 @@ export const E = {
   datum: { name: 'Datum', art: 'text', stift: 1, st: setze('Freiburg, 27. Dezember', { ...schriftart, versal: 3.6, x: 196, y: 22, breite: 80, richten: 'rechts', saat: 21 }) },
 };
 for (const e of Object.values(E)) { e.h = huelle(e.st); e.z = zahlen(ordne(e.st)); }
-export const STIFTE = { 1: ['Tintenblau', 'blau', .5], 2: ['Schwarz', 'schwarz', .4], 3: ['Ziegelrot', 'rot', .5] };
+export const STIFTE = { 1: ['Blau', 'blau', .5, 'Fine Point'], 2: ['Schwarz', 'schwarz', .3, 'Fine Point'], 3: ['Rot', 'rot', .5, 'Gel'] };
 export const jeStift = n => { const st = ordne(Object.values(E).filter(e => e.stift === n).flatMap(e => e.st)); return { st, ...zahlen(st) }; };
 export const alle = [1, 2, 3].map(jeStift);
 // Ablauf: jeder Strich mit Anfangs- und Endzeit, 20 s je Stiftwechsel

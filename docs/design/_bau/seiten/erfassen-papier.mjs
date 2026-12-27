@@ -5,7 +5,7 @@ const m = abbild(210, 297, ECKEN_BOGEN4), M = [[8, 8], [202, 8], [8, 289], [202,
 const f = n => n.toFixed(1);
 const winkel = (x, y, r) => `M${f(x - r)} ${f(y - r + 7)}v-7h7M${f(x + r - 7)} ${f(y - r)}h7v7M${f(x + r)} ${f(y + r - 7)}v7h-7M${f(x - r + 7)} ${f(y + r)}h-7v-7`;
 const zeile = (bild, titel, text, { an, art, p, akt = '' } = {}) => `<li class="z ${art || ''}${an ? ' an' : ''}"><button class="kl"><span class="bi">${bild ? `<img src="${bildDaten(bild)}" alt="">` : ''}</span><span style="min-width:0"><span class="stark kurz" style="display:block">${titel}</span><span class="tx">${text}</span>${p ? `<span class="balken" style="--p:${p};display:block;margin-top:8px" role="progressbar" aria-valuenow="${p * 100}"><i></i></span>` : ''}</span></button>${akt}</li>`;
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Papier einlesen',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}

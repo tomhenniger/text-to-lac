@@ -28,6 +28,12 @@ export const farben = {
   'tinte-blau':   ['#23408f', '#23408f', 'Tinte'],
   'tinte-schwarz':['#24272b', '#24272b', 'Tinte'],
   'tinte-rot':    ['#a63a26', '#a63a26', 'Tinte'],
+  'tinte-gruen':  ['#2c6a4a', '#2c6a4a', 'Tinte'],
+  'tinte-tuerkis':['#1a6d7f', '#1a6d7f', 'Tinte'],
+  'tinte-ocker':  ['#93600f', '#93600f', 'Tinte'],
+  'tinte-rosa':   ['#b03d66', '#b03d66', 'Tinte'],
+  'tisch-einfach':   ['#191b1a', '#d6d9d7', 'Einfacher Modus: Tisch. Ersetzt dort `tisch`'],
+  'flaeche-einfach': ['#272a28', '#f5f6f5', 'Einfacher Modus: Leisten und Spalten. Ersetzt dort `flaeche`'],
 };
 export const schrift = {
   '2xs': [11, 14, 'Lineale, Kürzel, Statusleiste'],
@@ -44,13 +50,18 @@ export const schatten = {
   menue:  ['0 0 0 1px #111312, 0 10px 28px rgb(0 0 0 / .45)', '0 0 0 1px #a3aaa6, 0 10px 28px rgb(20 30 25 / .20)', 'Menü, Aufklappliste'],
   dialog: ['0 0 0 1px #111312, 0 24px 64px rgb(0 0 0 / .55)', '0 0 0 1px #a3aaa6, 0 24px 64px rgb(20 30 25 / .28)', 'Befehlssuche, Dialog'],
   blatt:  ['0 1px 2px rgb(0 0 0 / .5), 0 8px 24px rgb(0 0 0 / .38)', '0 1px 2px rgb(20 30 25 / .25), 0 8px 24px rgb(20 30 25 / .18)', 'Papier auf dem Tisch'],
+  bogen:  ['0 1px 1px rgb(0 0 0 / .5), 0 5px 10px -3px rgb(0 0 0 / .4), 0 26px 40px -18px rgb(0 0 0 / .6)', '0 0 1px rgb(20 25 22 / .3), 0 1px 1px rgb(20 25 22 / .12), 0 5px 10px -3px rgb(20 25 22 / .14), 0 26px 40px -18px rgb(20 25 22 / .34)', 'Papier als Material im einfachen Modus: Auflage und Raum'],
 };
 export const masse = {
   menueleiste: 36, optionsleiste: 40, werkzeugleiste: 44, bereiche: 288, lineal: 18, statusleiste: 26,
   'kopf-einfach': 60, 'spalte-einfach': 392,
 };
+/** Bewegung. Federn sind gerechnet (Masse 1), als linear()-Kurve abgetastet. */
+export const dauer = { druck: [80, 'Druck auf Knopf, Werkzeug, Schalter'], kurz: [120, 'Farbe, Zeiger darüber, Ausblenden'], mittel: [200, 'Aufklappen, Verschieben, Überblenden'], lang: [240, 'Umbau Einfach/Pro, Bereich öffnen'], feder: [420, 'Ausschwingen nach dem Loslassen, darf jederzeit abgebrochen werden'], buchstabe: [520, 'Ein erfasster Buchstabe schreibt sich nach'], bild: [1600, 'Obergrenze, bis eine Nachzeichnung ganz steht'] };
+const feder = (zeta, omega, n = 28) => { const wd = omega * Math.sqrt(1 - zeta * zeta), T = dauer.feder[0] / 1000; return 'linear(' + Array.from({ length: n + 1 }, (_, i) => { const t = i / n * T; return i === n ? '1' : +(1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + zeta * omega / wd * Math.sin(wd * t))).toFixed(3); }).join(', ') + ')'; };
+export const kurven = { ruhig: ['cubic-bezier(0.2, 0.7, 0.2, 1)', 'Ankommen: was erscheint oder antwortet'], hin: ['cubic-bezier(0.5, 0, 0.15, 1)', 'Umbau: was von einem Ort zum anderen zieht'], weg: ['cubic-bezier(0.4, 0, 1, 1)', 'Verlassen: was verschwindet'], feder: [feder(.66, 21), 'Loslassen: schwingt einmal rund 6 % über'], 'feder-fest': [feder(.92, 21), 'Nachrücken: sitzt ohne sichtbares Überschwingen'] };
 const i = d => Object.entries(farben).map(([k, v]) => `--color-${k}:${v[d]};`).join('') + Object.entries(schatten).map(([k, v]) => `--shadow-${k}:${v[d]};`).join('');
-export const css = () => `:root{${i(1)}color-scheme:light;${Object.entries(schrift).map(([k, v]) => `--text-${k}:${v[0]}px;--lh-${k}:${v[1]}px;`).join('')}${Object.entries(radius).map(([k, v]) => `--radius-${k}:${v[0]}px;`).join('')}${Object.entries(masse).map(([k, v]) => `--mass-${k}:${v}px;`).join('')}--ease-ruhig:cubic-bezier(.2,.7,.2,1);--dauer-kurz:120ms;--dauer-mittel:200ms}
+export const css = () => `:root{${i(1)}color-scheme:light;${Object.entries(schrift).map(([k, v]) => `--text-${k}:${v[0]}px;--lh-${k}:${v[1]}px;`).join('')}${Object.entries(radius).map(([k, v]) => `--radius-${k}:${v[0]}px;`).join('')}${Object.entries(masse).map(([k, v]) => `--mass-${k}:${v}px;`).join('')}${Object.entries(kurven).map(([k, v]) => `--ease-${k}:${v[0]};`).join('')}${Object.entries(dauer).map(([k, v]) => `--dauer-${k}:${v[0]}ms;`).join('')}}
 :root[data-theme=dunkel]{${i(0)}color-scheme:dark}`;
 export const themeBlock = () => {
   const z = d => [...Object.entries(farben).map(([k, v]) => `  --color-${k}: ${v[d]};`), ...Object.entries(schatten).map(([k, v]) => `  --shadow-${k}: ${v[d]};`)].join('\n');
@@ -78,15 +89,14 @@ ${Object.entries(schrift).map(([k, v]) => `  --text-${k}: ${v[0] / 16}rem;\n  --
   --spacing: 0.25rem;
 ${Object.entries(radius).map(([k, v]) => `  --radius-${k}: ${v[0]}px;`).join('\n')}
 
-  --ease-ruhig: cubic-bezier(0.2, 0.7, 0.2, 1);
+${Object.entries(kurven).map(([k, v]) => `  --ease-${k}: ${v[0]};`).join('\n')}
 }
 
 /* feste Bereiche: h-(--mass-menueleiste), w-(--mass-bereiche) … */
 :root {
   color-scheme: light;
 ${Object.entries(masse).map(([k, v]) => `  --mass-${k}: ${v}px;`).join('\n')}
-  --dauer-kurz: 120ms;
-  --dauer-mittel: 200ms;
+${Object.entries(dauer).map(([k, v]) => `  --dauer-${k}: ${v[0]}ms;`).join('\n')}
 }
 
 [data-theme="dunkel"] {
@@ -102,6 +112,8 @@ export const paare = [
   ['auf-akzent', 'akzent', 4.5], ['auf-akzent', 'akzent-hoch', 4.5], ['auf-akzent', 'akzent-tief', 4.5], ['akzent-text', 'flaeche', 4.5], ['akzent-text', 'feld', 4.5], ['akzent-text', 'flaeche-hoch', 4.5], ['akzent-text', 'akzent-sanft', 4.5],
   ['warnung', 'flaeche', 4.5], ['warnung', 'feld', 4.5], ['fehler', 'flaeche', 4.5], ['fehler', 'feld', 4.5], ['fehler', 'fehler-sanft', 4.5], ['schrift', 'fehler-sanft', 4.5],
   ['linie-stark', 'flaeche', 3], ['linie-stark', 'feld', 3], ['akzent-text', 'tisch', 3],
+  ['schrift', 'tisch-einfach', 4.5], ['leise', 'tisch-einfach', 4.5], ['leise', 'flaeche-einfach', 4.5], ['akzent-text', 'flaeche-einfach', 4.5], ['linie-stark', 'flaeche-einfach', 3], ['fehler', 'flaeche-einfach', 4.5],
+  ...['gruen', 'tuerkis', 'ocker', 'rosa'].map(f => ['tinte-' + f, 'papier', 4.5]),
   ['tinte-blau', 'papier', 4.5], ['tinte-schwarz', 'papier', 4.5], ['tinte-rot', 'papier', 4.5],
 ];
 if (process.argv[1]?.endsWith('tokens.mjs')) for (const [a, b, min] of paare) for (const d of [0, 1]) { const k = kontrast(farben[a][d], farben[b][d]); if (k < min) console.log('ZU WENIG', d ? 'hell' : 'dunkel', a, 'auf', b, k.toFixed(2), '<', min); }

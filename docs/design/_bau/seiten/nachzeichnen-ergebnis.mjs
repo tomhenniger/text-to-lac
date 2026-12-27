@@ -2,7 +2,7 @@ import { seite, kopf, schritte, ic, knopf, bildDaten, schieber, schalter, nurSym
 import { ordne, zahl, zeit } from '../striche.mjs';
 import { SCHRITTE_N } from './nachzeichnen-ecken.mjs';
 const s = verschiebe([...H.haus, ...H.baum], 14, 14), r = verschiebe(H.dach, 14, 14), zs = zahlen(ordne(s)), zr = zahlen(ordne(r));
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Nachzeichnen, Ergebnis', thema: 'dunkel',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr)/minmax(0,1fr) 336px;overflow:hidden}.kopf{grid-area:k}

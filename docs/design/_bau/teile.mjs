@@ -5,7 +5,7 @@ import { css, masse } from './tokens.mjs';
 const lies = p => fs.readFileSync(new URL(p, import.meta.url));
 const SYM = JSON.parse(lies('symbole.json'));
 export const ic = (n, g = 16, w) => { if (!SYM[n]) throw new Error('Symbol fehlt: ' + n); return `<svg class="sym" width="${g}" height="${g}" viewBox="0 0 24 24" stroke-width="${w ?? +(1.5 * 24 / g).toFixed(2)}" aria-hidden="true">${SYM[n]}</svg>`; };
-export const T = { blau: 'var(--color-tinte-blau)', schwarz: 'var(--color-tinte-schwarz)', rot: 'var(--color-tinte-rot)' };
+export const T = { blau: 'var(--color-tinte-blau)', schwarz: 'var(--color-tinte-schwarz)', rot: 'var(--color-tinte-rot)', gruen: 'var(--color-tinte-gruen)', tuerkis: 'var(--color-tinte-tuerkis)', ocker: 'var(--color-tinte-ocker)', rosa: 'var(--color-tinte-rosa)' };
 export const tinte = (st, farbe = T.blau, b = .5, extra = '') => `<path class="t" ${extra} d="${pfad(st)}" stroke="${farbe}" stroke-width="${b}"/>`;
 /** Marke: Ein-Linien-Schriftzug */
 const wm = setze('Handschrift', { font: 'HersheyScript1', versal: 21, leben: 0 }), wh = huelle(wm);
@@ -27,15 +27,17 @@ export const schriftart = { font: 'EMSFelix', leben: .8 };
 
 const SCHRIFT = `@font-face{font-family:"Source Sans 3";src:url(data:font/woff2;base64,${lies('schrift/source-sans-3-latin-wght-normal.woff2').toString('base64')}) format("woff2");font-weight:200 900}`;
 const BASIS = lies('basis.css').toString();
-export function seite({ titel, stil = '', inhalt, skript = '', thema = 'hell' }) {
+const KORN = `:root{--korn:url(data:image/png;base64,${lies('korn.png').toString('base64')})}`;
+export function seite({ titel, stil = '', inhalt, skript = '', thema = 'hell', einfach = false }) {
   return `<!doctype html>
 <html lang="de" data-theme="${thema}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titel} – Handschrift 2.0, Entwurf</title>
 <style>${SCHRIFT}
 ${css()}
 ${BASIS}
+${einfach ? KORN : ''}
 ${stil}</style></head>
-<body>
+<body${einfach ? ' class="einfach"' : ''}>
 ${inhalt}
 <script>
 // Entwurf: #hell, #dunkel und Zustände per Adresse, z. B. pro.html#hell+suche

@@ -8,7 +8,7 @@ const SW = 320, SH = 118;
 const streifen = (vb, inh, l) => `<svg class="bl" viewBox="${vb}" role="img" aria-label="${l}">${inh}</svg>`;
 const brief = setze('Liebe Nachbarn,\nam Samstag wird es bei uns etwas\nlauter. Kommt gern dazu!', { ...schriftart, versal: 6, x: 12, y: 12, zeile: 14, saat: 15 });
 const kasten = ['a', 'a', 'a', 'sch', 'und', 'die'].map((c, i) => { const x = 8 + i * 29; return `<path d="M${x} 9h26v42h-26zM${x + 3} 37h20" class="t" stroke="var(--color-papier-linie)" stroke-width=".5"/>` + tinte(verschiebe(zeichen(c, 70 + i * 3, { b: 26, g: 28, v: c.length > 1 ? 8.2 : 15 }), x, 9), T.schwarz, .8); }).join('');
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Startseite',
   stil: `
 html,body{height:auto}body{font-size:var(--text-base);line-height:var(--lh-base)}

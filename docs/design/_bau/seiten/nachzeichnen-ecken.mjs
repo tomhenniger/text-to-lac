@@ -1,7 +1,7 @@
 import { seite, kopf, schritte, ic, knopf, bildDaten, wahl, nurSym } from '../teile.mjs';
 import { ECKEN_HAUS } from '../vorlagen.mjs';
 export const SCHRITTE_N = ['Foto', 'Blatt ausrichten', 'Linien', 'Ausgeben'];
-export default () => seite({
+export default () => seite({ einfach: true,
   titel: 'Nachzeichnen, Blatt ausrichten', thema: 'dunkel',
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:grid;grid-template:"k k" auto "v s" minmax(0,1fr)/minmax(0,1fr) 336px;overflow:hidden}.kopf{grid-area:k}
