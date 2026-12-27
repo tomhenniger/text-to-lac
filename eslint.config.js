@@ -9,7 +9,7 @@ const forbiddenSinks = [
 ];
 
 export default tseslint.config(
-  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', 'test-results', 'playwright-report'] },
+  { ignores: ['legacy', 'dist', 'node_modules', 'public', '.pruefstand', '.harness', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -18,6 +18,8 @@ export default tseslint.config(
       // Bildpuffer werden im Kern per Index gelesen; die Grenzen sichern die Schleifen.
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Node übersetzt outline.ts ohne tsconfig; die Typen von opentype.js hängen deshalb an der Datei.
+      '@typescript-eslint/triple-slash-reference': ['error', { path: 'always' }],
       'no-eval': 'error',
       'no-implied-eval': 'error',
       'no-new-func': 'error',

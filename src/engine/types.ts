@@ -1,4 +1,3 @@
-import type { TraceParams } from './trace/auto.ts';
 import type { ParamValues } from './params.ts';
 
 export type Point = [x: number, y: number];
@@ -116,8 +115,9 @@ export interface Variation {
   /** Die folgenden Werte relativ zur Versalhöhe. */
   baseline: number;
   spacing: number;
-  drift: number;
   wobble: number;
+  /** Größte Steigung einer Zeile (0,01 = 1 mm auf 100 mm). */
+  drift: number;
   /** ± Grad. */
   slant: number;
 }
@@ -157,7 +157,7 @@ export interface TraceLayer {
   width: number;
   /** Blattecken im Bild (0..1), Reihenfolge oben links, oben rechts, unten rechts, unten links. */
   corners: [Point, Point, Point, Point] | null;
-  params: TraceParams;
+  params: ParamValues;
 }
 
 export interface ImageStyleLayer {
