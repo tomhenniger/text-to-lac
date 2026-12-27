@@ -186,6 +186,8 @@ test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, üb
   await (await chooser).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(font)) }]);
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Meine Hand');
 
+  // Erst wenn die Probe steht, ist der Worker geladen. WebKit meldet einen abgebrochenen Ladevorgang als Fehler.
+  await expect(page.locator('.cap-fonts .cap-proof path').first()).toBeVisible();
   await page.goto(`${APP}/app/?ansicht=erfassen&schritt=wahl&font=hand&umfang=sample`);
   await expect(page.getByText(/reichen ein paar Zeilen/)).toBeVisible();
   await expect(page.getByText(/Der Text hat 19\d Zeichen/)).toBeVisible();
@@ -252,8 +254,6 @@ test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, üb
   await page.getByRole('button', { name: 'In die Schrift übernehmen' }).click();
   await expect(page).toHaveURL(/schritt=pruefen&?.*font=hand|font=hand.*schritt=pruefen/);
   await expect(page.getByRole('button', { name: /^e, \d+ Formen/ })).toBeVisible();
-  // WebKit meldet sonst einen Fehler, wenn der Wechsel ein nachladendes Skript abbricht.
-  await page.waitForLoadState('networkidle');
   await page.goto(`${APP}/app/?ansicht=erfassen&schritt=zuordnen&quelle=screen`);
   await expect(page.getByText(/Hier liegt keine Textprobe/)).toBeVisible();
 });
