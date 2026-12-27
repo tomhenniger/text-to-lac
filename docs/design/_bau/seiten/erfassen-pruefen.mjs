@@ -29,7 +29,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 424px;min-height:0}
 h1{font-size:var(--text-xl);line-height:var(--lh-xl);font-weight:600;margin-bottom:4px}
 .auff{display:grid;grid-template-columns:repeat(5,1fr);border-radius:var(--radius-lg);border:1px solid var(--color-linie-stark);overflow:hidden;margin:16px 0 20px;background:var(--color-feld)}
 .auff button{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;padding:10px;min-width:0}.auff button+button{border-left:1px solid var(--color-linie)}
-.auff button:hover{background:var(--color-schwebe)}.auff button[aria-pressed=true]{background:var(--color-akzent-sanft)}
+.auff button:hover{background:var(--color-schwebe)}.auff button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--color-akzent-text)}.auff button:first-child{border-radius:6px 0 0 6px}
 .auff svg{border-radius:var(--radius-sm)}.auff .c{font-weight:600;font-size:var(--text-lg)}.auff .w{font-size:var(--text-sm);line-height:var(--lh-sm);color:var(--color-leise);display:block}
 h2{font-size:var(--text-sm);line-height:var(--lh-sm);font-weight:500;color:var(--color-leise);margin:0 0 6px}
 section+section{margin-top:14px}
