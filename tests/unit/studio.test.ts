@@ -14,7 +14,7 @@ import type { Glyph, Layer, Stroke } from '../../src/engine/types.ts';
 import { flipLayer } from '../../src/features/studio/edit.ts';
 import { GROUPS } from '../../src/features/studio/gallery.tsx';
 import { type Bezier, curveOf, insertAnchor, isSmooth, nearest, removeAnchors, setHandle, toggleSmooth } from '../../src/features/studio/nodes.ts';
-import { fieldIndex } from '../../src/features/studio/pens.ts';
+import { fieldIndex } from '../../src/features/studio/text-pens.ts';
 import { moveStop, stopAt, stopsOf } from '../../src/features/studio/text-layout.ts';
 
 const glyph = (id: string): Glyph => ({ id, advance: 500, position: 'any', source: 'screen', strokes: [[[50, 0], [250, 480], [450, 0]]] });

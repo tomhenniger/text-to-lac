@@ -149,6 +149,7 @@ test('Stifte: Pipette holt, Umschalt gibt, Kopieren und überall ersetzen', asyn
   await row(page, /Dachziegel/).click();
   await page.keyboard.press('i');
   await expect(page.getByText(/^Klick die Ebene an/)).toBeVisible();
+  await expect(page.getByRole('application')).toHaveAttribute('data-tool', 'pipette');
   await page.mouse.click(700, 600);
   await expect(page.getByText(/^Klick die Ebene an/)).toHaveCount(0);
   await expect(pens).toHaveCount(2);

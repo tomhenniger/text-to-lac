@@ -5,7 +5,6 @@ import { unwarp } from '../../engine/imaging/image.ts';
 import type { Rgba } from '../../engine/imaging/raster.ts';
 import { FULL_QUAD, type Quad, quadAspect } from '../../engine/trace/sheet.ts';
 import type { Label, Point } from '../../engine/types.ts';
-import { read } from '../../store/db.ts';
 import { tasks } from '../../workers/client.ts';
 
 /** Fotos zum Anzeigen: verkleinert vom Worker, weil nicht jeder Browser jedes Format selbst zeigt. */
@@ -68,19 +67,4 @@ export function usePhoto(imageId: string | null, corners: Quad | null): { photo:
     };
   }, [key]);
   return { photo: shown.photo, error: shown.key === key ? shown.error : null };
-}
-
-const names = new Map<string, string>();
-/** Dateiname zu einer Kennung, für „aus haus.jpg“. */
-export function useAssetName(id: string | null): string {
-  const [name, setName] = useState({ id, text: id ? (names.get(id) ?? '') : '' });
-  useEffect(() => {
-    let live = true;
-    if (id) void read('assets', id).then((a) => {
-      if (a) names.set(id, a.name);
-      if (live) setName({ id, text: a?.name ?? '' });
-    }, () => undefined);
-    return () => void (live = false);
-  }, [id]);
-  return name.id === id ? name.text : '';
 }

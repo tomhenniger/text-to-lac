@@ -14,7 +14,7 @@ import { errorLabel } from '../../app/notify.ts';
 import { generatorContent, insertGenerator, placeGenerator } from './place-tool.ts';
 import { usePreview } from './previews.ts';
 import { setStudio, useStudio } from './state.ts';
-import { shapeTexts } from './texts.ts';
+import { shapeTexts } from './layer-texts.ts';
 
 export const GROUPS = [
   ['picture', ['model', 'tsp', 'wave']],

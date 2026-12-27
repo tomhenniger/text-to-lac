@@ -20,10 +20,11 @@ import { Select } from '../../ui/menu.tsx';
 import { ParamControls } from '../../ui/params.tsx';
 import { SliderField } from '../../ui/slider.tsx';
 import { Skeleton } from '../../ui/status.tsx';
+import { Group } from './group.tsx';
 import { askFile } from './place-tool.ts';
 import { usePreview } from './previews.ts';
-import { change, Group, setParam } from './properties.tsx';
-import { modelTexts } from './texts.ts';
+import { change, setParam } from './layer-props.tsx';
+import { modelTexts } from './layer-texts.ts';
 import { useFonts } from './tool-options.tsx';
 
 type Gen = Extract<Layer, { type: 'generator' }>;

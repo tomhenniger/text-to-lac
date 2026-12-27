@@ -12,7 +12,7 @@ import { chooseTool, SELECT } from '../../app/tool.ts';
 import { dragStep, inLayer, layerOf } from './edit.ts';
 import { markedRange, setStudio, stopText, useStudio, useTextEdit } from './state.ts';
 import { isText, layoutOf, type LayerText, newFace, stopAt } from './text-layout.ts';
-import { editorTexts } from './texts.ts';
+import { editorTexts } from './layer-texts.ts';
 
 /** Text direkt auf dem Blatt: schreiben, markieren, einzelne Zeichen und Zeilen verschieben. */
 

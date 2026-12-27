@@ -22,7 +22,8 @@ import { CommandButton } from './select-options.tsx';
 import { setStudio, useDraft, useNodes, useStudio, useTextEdit } from './state.ts';
 import { isText, layoutOf, useFaces } from './text-layout.ts';
 import { nextVariant, resetParts } from './text-tool.ts';
-import { shapeTexts, toolTexts } from './texts.ts';
+import { shapeTexts, toolTexts } from './layer-texts.ts';
+import './layers.css';
 
 /** Optionsleisten der Werkzeuge. */
 

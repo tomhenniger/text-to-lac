@@ -16,8 +16,7 @@ import { InkChip } from '../../ui/ink.tsx';
 import { ReorderList } from '../../ui/reorder.tsx';
 import { Empty } from '../../ui/status.tsx';
 import './panels.css';
-import { useAssetName } from './photo.ts';
-import { dropper } from './pipette.ts';
+import { useAssetName } from './asset-name.ts';
 import { useStudio } from './state.ts';
 import { inkTexts, texts } from './texts.ts';
 
@@ -43,7 +42,7 @@ export function Layers() {
     );
   const pick = (id: string, how: 'only' | 'add' | 'range'): void => {
     if (useStudio.getState().pipette) {
-      dropper(id, how === 'range');
+      void import('./pipette.ts').then((m) => m.dropper(id, how === 'range'));
       return;
     }
     const order = shown.map((l) => l.id);

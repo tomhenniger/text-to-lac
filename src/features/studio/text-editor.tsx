@@ -9,8 +9,8 @@ import { Anchored, useZoom } from '../../ui/canvas/index.ts';
 import { useStudio, useTextEdit } from './state.ts';
 import { isText, layoutOf, moveStop, useFaces } from './text-layout.ts';
 import { caret, field, leaveText, outside } from './text-tool.ts';
-import { fieldIndex } from './pens.ts';
-import { editorTexts } from './texts.ts';
+import { fieldIndex } from './text-pens.ts';
+import { editorTexts } from './layer-texts.ts';
 
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', Home: 'start', End: 'end' } as const;
 

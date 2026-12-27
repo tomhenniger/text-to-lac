@@ -14,7 +14,8 @@ import { Busy, Notice } from '../../ui/status.tsx';
 import { tasks } from '../../workers/client.ts';
 import { usePhoto } from './photo.ts';
 import { setStudio, useStudio } from './state.ts';
-import { traceTexts } from './texts.ts';
+import { traceTexts } from './layer-texts.ts';
+import './layers.css';
 
 export const setCorners = (id: string, corners: Quad | null): void => editLayer(id, { de: 'Blattecken verschoben', en: 'Moved sheet corners' }, (l) => (l.type === 'trace' ? { ...l, corners } : l), 'corners');
 

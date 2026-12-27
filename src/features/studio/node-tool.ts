@@ -65,7 +65,7 @@ export function addNode(): void {
   useNodes.setState({ anchors: [i + 1] });
 }
 
-type Grab = { from: Point; work: Work; moved: boolean } & ({ kind: 'anchors' } | { kind: 'handle'; at: number; side: 'in' | 'out' });
+type Grab = { from: Point; work: Work; moved: boolean } & ({ kind: 'anchors'; twice: boolean } | { kind: 'handle'; at: number; side: 'in' | 'out' });
 let g: Grab | null = null;
 
 function apply(e: ToolEvent, view: SheetView, phase: 'move' | 'end'): void {
@@ -106,13 +106,9 @@ export const nodeTool: CanvasTool = {
         }
       const at = w.item.anchors.findIndex((a) => hits([a.x, a.y]));
       if (at >= 0) {
-        if (e.double && w.anchors.includes(at)) {
-          put(w, toggleSmooth(w.item, [at]), 'Knoten geändert', 'Changed node');
-          return true;
-        }
         const anchors = e.shift ? (w.anchors.includes(at) ? w.anchors.filter((i) => i !== at) : [...w.anchors, at]) : w.anchors.includes(at) ? w.anchors : [at];
         useNodes.setState({ anchors });
-        if (anchors.includes(at)) g = { kind: 'anchors', from: e.point, work: { ...w, anchors }, moved: false };
+        if (anchors.includes(at)) g = { kind: 'anchors', from: e.point, work: { ...w, anchors }, moved: false, twice: e.double && w.anchors.includes(at) };
         return true;
       }
       const n = nearest(w.item, inverseTransformer(w.layer.transform)(e.point));
@@ -137,6 +133,8 @@ export const nodeTool: CanvasTool = {
   move: (e, view) => apply(e, view, 'move'),
   up(e, view) {
     apply(e, view, 'end');
+    // Doppelklick wechselt zwischen Ecke und glatt, aber nur, wenn daraus kein Ziehen wurde.
+    if (g?.kind === 'anchors' && g.twice && !g.moved) put(g.work, toggleSmooth(g.work.item, g.work.anchors), 'Knoten geändert', 'Changed node');
     g = null;
   },
   cancel() {

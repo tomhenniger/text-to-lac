@@ -5,7 +5,8 @@ import { textsOf } from '../../i18n/index.ts';
 import { useEditor } from '../../store/editor.ts';
 import { pickInk } from '../../store/pens.ts';
 import { layerOf } from './edit.ts';
-import { markText, penShort } from './pens.ts';
+import { penShort } from './pens.ts';
+import { markText } from './text-pens.ts';
 import { markedRange, setStudio, useStudio, useTextEdit } from './state.ts';
 import { penTexts } from './texts.ts';
 
