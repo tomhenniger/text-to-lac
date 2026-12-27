@@ -63,6 +63,12 @@ export default function PlateView() {
     return () => void (live = false);
   }, [docId]);
   useEffect(() => () => stop.current?.abort(), []);
+  // Wer sofort zurückkommt, trifft noch denselben, gerade ausblendenden Bildschirm: Er zeigt dann das Ergebnis.
+  useEffect(() => useRoute.subscribe((now, was) => {
+    if (now.view !== 'platte' || was.view === 'platte') return;
+    setWork(null);
+    setFresh(false);
+  }), []);
 
   const run = async (imageId: string, input: { corners?: Quad; turn?: Turn } = {}): Promise<void> => {
     stop.current?.abort();
