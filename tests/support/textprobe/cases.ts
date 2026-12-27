@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { PROBE_TEXTS } from '../../../src/engine/align/texts.ts';
 import { type FontFace, faceOf } from '../../../src/engine/font/face.ts';
-import type { AlignInput } from '../../../src/engine/align/types.ts';
+import { type AlignInput, START_FONTS } from '../../../src/engine/align/types.ts';
 import type { Lang } from '../../../src/engine/types.ts';
 import type { Camera } from '../synth.ts';
 import { FLATBED, onPaper, PHONE } from './paper.ts';
@@ -26,7 +26,6 @@ export interface Case {
   paper?: Camera;
 }
 
-const ALL = ['EMSReadability', 'EMSTech', 'EMSElfin', 'EMSNixish', 'EMSOsmotron', 'HersheySans1', 'EMSAllure', 'EMSFelix', 'HersheyScript1'];
 const SETS = {
   abstimmen: { print: ['EMSReadability', 'EMSTech', 'EMSElfin'], cursive: ['EMSAllure', 'EMSFelix', 'EMSReadability'] },
   prüfen: { print: ['HersheySans1', 'EMSNixish', 'EMSOsmotron'], cursive: ['HersheyScript1', 'EMSNixish', 'HersheySans1'] },
@@ -90,7 +89,7 @@ export function build(c: Case): { page: Page; start: FontFace[]; baselines?: Ali
         ? [fontScript(LIKE[c.source]!)]
         : c.start === 'schlecht'
           ? [fontScript(BAD[c.source]!)]
-          : ALL.filter((n) => real || !n.includes(family)).map(fontScript);
+          : START_FONTS.filter((n) => real || !n.includes(family)).map(fontScript);
   const page = writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan });
   const read = c.paper ? onPaper(page, c.lang, c.paper, c.seed) : { page, kept: 1 };
   return { ...read, start: start.map((s) => faceOf(toHandFont([s], s.name))) };

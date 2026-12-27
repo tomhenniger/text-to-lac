@@ -14,6 +14,10 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - **Sperre vor dem Export**: Was außerhalb der Maschine liegt, wird gemeldet und nicht geschrieben.
 - Projekte, Schriften und Dateien liegen in IndexedDB, mit Verlauf und Gesamtsicherung. Daten aus v1 werden beim
   ersten Start übernommen und bleiben liegen.
+- **Textprobe (Engine).** Einen vorgegebenen oder eigenen Text schreiben, am Bildschirm oder auf einer linierten
+  Vorlage; die Striche werden den Buchstaben zugeordnet und nur sichere Treffer kommen in die Schrift. Im Prüfstand
+  stimmen davon 99 % bei Druckschrift und 98 % bei verbundener Schrift. Unsicheres lässt sich prüfen und verschieben. Doku:
+  `docs/ENGINE-TEXTPROBE.md`.
 - **3D-Modelle neu:** STL, OBJ und 3MF, mit Schraffur, Kreuzschraffur, Linien entlang der Oberfläche, Punkten und Schlagschatten. Dazu technische Zeichnungen mit Maßen und Schriftfeld, Schnitte und Drehfolgen.
 - **Neue Generatoren:** Höhenlinien, Strömungsfeld, Gebirgslinien, Truchet-Kacheln, Voronoi-Zellen, Mandala, Harmonograph, Pflanzen, Umschläge und Karten.
 - **QR-Codes** in vier Füllarten. Ist der Code für den Stift zu klein, nennt die App die Mindestgröße.

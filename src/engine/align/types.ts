@@ -65,3 +65,6 @@ export interface AlignProgress {
   /** 0..1 über alle Runden. */
   done: number;
 }
+
+/** Eingebaute Schriften, mit denen die Zuordnung ohne eigene Vorlagen startet; eine eigene Schrift gehört davor. */
+export const START_FONTS: readonly string[] = ['EMSReadability', 'EMSTech', 'EMSElfin', 'EMSNixish', 'EMSOsmotron', 'HersheySans1', 'EMSAllure', 'EMSFelix', 'HersheyScript1'];
