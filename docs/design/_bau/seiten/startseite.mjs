@@ -1,81 +1,99 @@
-import { seite, ic, marke, knopf, nurSym, tinte, T, H, verschiebe, setze, pfad, huelle, FONTS, schriftart, bildDaten } from '../teile.mjs';
-import { zufall, rauschen } from '../striche.mjs';
+import { seite, ic, marke, knopf, nurSym, tinte, T, H, verschiebe, setze, pfad, huelle, FONTS, schriftart, bildDaten, bunt } from '../teile.mjs';
+import { zufall, rauschen, rund, glaette } from '../striche.mjs';
 import { zeichen } from '../vorlagen.mjs';
+import { drei as D } from '../drei.mjs';
+import { kanneSatz, zeichne, generatoren as G } from '../muster.mjs';
 const klein = n => ({ capheight: FONTS[n].capheight, glyphs: Object.fromEntries(Object.entries(FONTS[n].glyphs).filter(([c]) => c.codePointAt(0) < 0x2100).map(([c, g]) => [c, { adv: Math.round(g.adv), strokes: g.strokes.map(s => s.map(p => p.map(Math.round))) }])) });
-const F = { EMSFelix: klein('EMSFelix'), EMSAllure: klein('EMSAllure'), HersheyScript1: klein('HersheyScript1') };
+const F = { EMSAllure: klein('EMSAllure'), HersheyScript1: klein('HersheyScript1'), EMSFelix: klein('EMSFelix') };
 const START = 'Schreib hier etwas.\nDer Stift schreibt mit.';
-const SW = 320, SH = 118;
-const streifen = (vb, inh, l) => `<svg class="bl" viewBox="${vb}" role="img" aria-label="${l}">${inh}</svg>`;
-const brief = setze('Liebe Nachbarn,\nam Samstag wird es bei uns etwas\nlauter. Kommt gern dazu!', { ...schriftart, versal: 6, x: 12, y: 12, zeile: 14, saat: 15 });
-const kasten = ['a', 'a', 'a', 'sch', 'und', 'die'].map((c, i) => { const x = 8 + i * 29; return `<path d="M${x} 9h26v42h-26zM${x + 3} 37h20" class="t" stroke="var(--color-papier-linie)" stroke-width=".5"/>` + tinte(verschiebe(zeichen(c, 70 + i * 3, { b: 26, g: 28, v: c.length > 1 ? 8.2 : 15 }), x, 9), T.schwarz, .8); }).join('');
-export default () => seite({ einfach: true,
-  titel: 'Startseite',
+const SW = 320, SH = 124;
+const bl = (vb, inh, l, k = '') => `<svg class="papier ${k}" viewBox="${vb}" role="img" aria-label="${l}">${inh}</svg>`;
+// Handschrift: oben die ausgefüllten Kästchen, darunter dieselbe Schrift als Text
+const abc = [...'abcdefghiklmnorstuw'].map((c, i) => { const x = 10 + i * 15.9; return `<path d="M${x} 9h14.400v19h-14.400zM${x + 1.5} 22.500h11.400" class="t" stroke="var(--color-papier-linie)" stroke-width=".35"/>` + tinte(verschiebe(zeichen(c, 70 + i * 3, { b: 14.4, g: 13.5, v: 7.4 }), x, 9), T.blau, .5); }).join('');
+const satz = glaette(setze('Liebe Nachbarn, am Samstag wird es bei uns\netwas lauter. Kommt gern dazu!', { ...schriftart, versal: 8.7, x: 11, y: 44, zeile: 21, saat: 15 }), .3, 3);
+// Mehrfarbig
+const FA = ['blau', 'rot', 'gruen', 'ocker', 'tuerkis', 'rosa'], neu = glaette(setze('Frohes neues Jahr', { font: 'EMSAllure', versal: 16.5, leben: .3, x: 60, y: 34, saat: 8 })), nq = huelle(neu);
+const funken = [[22, 22, 11], [299, 64, 14], [283, 20, 7], [40, 72, 7], [120, 17, 5], [206, 73, 5]].map(([x, y, r], i) => Array.from({ length: 14 }, (_, k) => { const a = k / 14 * Math.PI * 2 + i, w = k % 2 ? 1 : .62, m = x; return `<path class="t" stroke="${T[FA[(k + i) % 6]]}" stroke-width=".7" d="M${(m + Math.cos(a) * r * .32).toFixed(1)} ${(y + Math.sin(a) * r * .32).toFixed(1)}L${(m + Math.cos(a) * r * w).toFixed(1)} ${(y + Math.sin(a) * r * w).toFixed(1)}"/>`; }).join('')).join('');
+const ks = kanneSatz(170, 116, 'flaeche', { k: .5, f: .3 });
+export default () => seite({
+  titel: 'Startseite', einfach: true,
   stil: `
 html,body{height:auto}body{font-size:var(--text-base);line-height:var(--lh-base)}
-.k1{display:flex;align-items:center;gap:4px;height:72px;padding:0 max(24px,calc((100vw - 1240px)/2))}.k1 nav{margin-left:auto;display:flex;align-items:center;gap:4px}
-.k1 nav a{color:var(--color-schrift);text-decoration:none;padding:7px 14px;border-radius:var(--radius-md)}.k1 nav a:hover{background:var(--color-schwebe)}
 .in{width:min(1240px,100% - 48px);margin:0 auto}
-.auf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:24px 64px;align-items:end;padding:28px 0 36px}
-h1{font-size:var(--text-2xl);line-height:var(--lh-2xl);font-weight:600;letter-spacing:-.01em;text-wrap:balance;max-width:24ch}
+.k1{display:flex;align-items:center;gap:4px;height:68px}.k1 nav{margin-left:auto;display:flex;align-items:center;gap:4px}
+.k1 nav a{color:var(--color-schrift);text-decoration:none;padding:7px 14px;border-radius:var(--radius-md)}.k1 nav a:hover{background:var(--color-schwebe)}
+.auf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:16px 64px;align-items:end;padding:22px 0 30px}
+h1{font-size:40px;line-height:46px;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 .auf p{color:var(--color-leise);text-wrap:pretty}
-.bue{background:var(--color-tisch);position:relative;height:606px;overflow:hidden}
-.bue .bogen{position:absolute;left:50%;top:44px;width:min(1240px,100% - 48px);transform:translateX(-50%);aspect-ratio:${SW}/${SH}}
-.bogen .blatt{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bue{background:var(--color-tisch);position:relative;overflow:hidden;padding:36px 0 28px}
+.bogen{position:relative;aspect-ratio:${SW}/${SH}}
+.bogen .blatt{position:absolute;inset:0;width:100%;height:100%;overflow:visible;box-shadow:var(--shadow-bogen)}
 .schl{fill:var(--color-flaeche);stroke:var(--color-rahmen);stroke-width:.3}.sch-d{stroke:var(--color-linie-stark);stroke-width:.4}
-.ste{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(1240px,100% - 48px);display:grid;grid-template-columns:minmax(0,1fr) 232px auto;gap:10px}
-.ste .f.gross,.ste textarea{height:56px;background:var(--color-feld)}
-.ste textarea{border:0;outline:0;resize:none;border-radius:var(--radius-md);padding:6px 16px;line-height:22px;box-shadow:inset 0 0 0 1px var(--color-linie-stark);overflow:auto}
+.ste{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:10px;margin-top:22px;position:relative}
+.ste textarea{height:56px;border:0;outline:0;resize:none;border-radius:var(--radius-md);padding:6px 16px;line-height:22px;background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);overflow:auto}
 .ste textarea:focus{box-shadow:inset 0 0 0 2px var(--color-akzent-text)}
-.ste .k.gross{height:56px;padding:0 24px}
-.ste select{appearance:none;border:0;background:none;width:100%;height:100%;outline:0}.ste .f{position:relative}.ste .f>.sym{position:absolute;right:14px;pointer-events:none}
-.weg{padding:88px 0 40px}.weg h2,.wis h2{font-size:var(--text-xl);line-height:var(--lh-xl);font-weight:600;margin-bottom:16px}
-.weg li{display:grid;grid-template-columns:minmax(0,1fr) 740px;gap:64px;align-items:center;padding:36px 0;border-top:1px solid var(--color-linie)}
-.weg h3{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;margin-bottom:8px}.weg p{color:var(--color-leise);max-width:42ch;text-wrap:pretty}
-.weg .k{margin:14px 0 0 -14px;color:var(--color-akzent-text)}
-.bl{width:100%;height:auto;background:var(--color-papier);box-shadow:var(--shadow-blatt);display:block}
-.wis{display:grid;grid-template-columns:1fr 1fr;gap:64px;padding:48px 0 72px;border-top:1px solid var(--color-linie)}
-.wis dl{display:grid;grid-template-columns:140px 1fr;gap:10px 24px}.wis dt{font-weight:500}.wis dd{color:var(--color-leise);text-wrap:pretty}
-footer{border-top:1px solid var(--color-linie);padding:20px 0 28px;color:var(--color-leise);font-size:var(--text-sm)}footer .in{display:flex;gap:24px}
-@media (max-width:1100px){.auf,.weg li,.wis{grid-template-columns:1fr;gap:24px}}
-@media (max-width:640px){.k1 nav a{display:none}.ste{grid-template-columns:1fr}.bue{height:470px}.bue .bogen{top:24px}}`,
+.ste .f.gross{height:56px;background:var(--color-feld);position:relative}.ste .k.gross{height:56px;padding:0 24px}
+.ste select{appearance:none;border:0;background:none;width:100%;height:100%;outline:0}.ste .f>.sym{position:absolute;right:14px;pointer-events:none}
+main{padding:104px 0 0;display:grid;gap:128px}
+main h2{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin-bottom:10px}
+main p{color:var(--color-leise);max-width:46ch;text-wrap:pretty}
+.papier{width:100%;height:auto;box-shadow:var(--shadow-bogen)}
+main .k{margin:12px 0 0 -14px;color:var(--color-akzent-text)}
+.w1 .t0{display:grid;grid-template-columns:1fr auto;align-items:end;margin-bottom:26px}
+.w2{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:64px;align-items:end}
+.w3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:64px;align-items:center}
+.arten{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}.arten .papier{box-shadow:var(--shadow-blatt)}.arten span{display:block;font-size:var(--text-sm);line-height:var(--lh-sm);margin-top:8px;color:var(--color-leise)}
+.wis{background:var(--color-tisch);margin-top:128px;padding:56px 0 64px}.wis .in{display:grid;grid-template-columns:1fr 1fr;gap:48px 64px}.wis h2{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;margin-bottom:14px}
+.wis dl{display:grid;grid-template-columns:120px 1fr;gap:8px 24px}.wis dt{font-weight:500}.wis dd{color:var(--color-leise);text-wrap:pretty}
+footer{padding:18px 0 24px;color:var(--color-leise);font-size:var(--text-sm)}footer .in{display:flex;gap:8px 24px;flex-wrap:wrap;justify-content:space-between}
+@media (max-width:1000px){.auf{grid-template-columns:1fr}.auf p{max-width:60ch}.w2,.w3,.wis .in{grid-template-columns:1fr;gap:32px}.w3>div{order:-1}main{gap:96px;padding-top:80px}.ste{grid-template-columns:1fr 200px}.ste textarea{grid-column:1/-1}.arten{max-width:520px}.k1 nav a{display:none}}
+@media (max-width:640px){.in{width:calc(100% - 40px)}h1{font-size:32px;line-height:37px}.bogen{aspect-ratio:150/138}.bue{padding:24px 0 20px}.ste{grid-template-columns:1fr}.ste textarea{height:56px}main h2{font-size:24px;line-height:30px}.w1 .t0{grid-template-columns:1fr;justify-items:start}main{gap:72px;padding-top:64px}.wis{margin-top:72px}.breit{margin:0 -20px;width:calc(100% + 40px)}.wis dl{grid-template-columns:96px 1fr}}`,
   inhalt: `
-<header class="k1"><a href="#" aria-label="Handschrift, Startseite" style="color:inherit">${marke(34, 1.5)}</a><nav><a href="#wege">Was geht damit</a><a href="#brauchst">Was du brauchst</a><a href="https://github.com/">Quelltext</a>${nurSym('sprache', 'Sprache wählen', 'mittel', 18)}${nurSym('mond', 'Thema wechseln', 'mittel', 18, 'id="thema"')}<span style="width:8px"></span>${knopf('Öffnen', { extra: 'mittel' })}</nav></header>
-<div class="in auf"><h1>Text und Zeichnungen, mit&nbsp;echtem Stift aufs Papier</h1><p>Handschrift macht aus getipptem Text und fotografierten Zeichnungen Wege für den Stifthalter am Bambu Lab A2L. Läuft im Browser, ohne Konto und ohne Server.</p></div>
-<div class="bue" data-darf><div class="bogen"><svg class="blatt" viewBox="0 0 ${SW} ${SH}" role="img" aria-label="Blatt, auf dem dein Text geschrieben wird"><g id="t" class="t" stroke="${T.blau}" stroke-width=".85"></g>
+<header class="in k1"><a href="#" aria-label="Handschrift, Startseite" style="color:inherit;display:flex;align-items:center;min-height:44px">${marke(34, 1.5)}</a><nav><a href="#wege">Was geht damit</a><a href="#brauchst">Was du brauchst</a>${nurSym('sprache', 'Sprache wählen', 'mittel', 18)}${nurSym('mond', 'Thema wechseln', 'mittel', 18, 'id="thema"')}<span style="width:8px"></span>${knopf('Öffnen', { extra: 'mittel' })}</nav></header>
+<div class="in auf"><h1>Text und Zeichnungen, mit&nbsp;echtem&nbsp;Stift aufs&nbsp;Papier</h1><p>Handschrift macht daraus Wege für den Stifthalter am Bambu Lab A2L. Läuft im Browser, ohne Konto und ohne Server.</p></div>
+<div class="bue" data-darf><div class="in"><div class="bogen"><svg class="blatt" id="blatt" viewBox="0 0 ${SW} ${SH}" role="img" aria-label="Blatt, auf dem dein Text geschrieben wird"><g id="t" class="t" stroke="${T.blau}" stroke-width=".95"></g>
 <g id="halter"><rect class="schl" x="-240" y="23" width="700" height="4.500" id="schiene"/><rect class="schl" x="6" y="15" width="21" height="20" rx="1.200"/><path class="t sch-d" d="M10 31.500h13"/><g transform="rotate(-34)"><path d="M-1.700 6.500L0 0l1.700 6.500z" fill="#c9cfcc" stroke="#6f7773" stroke-width=".3"/><path d="M-.5 2L0 0l.5 2z" fill="#23408f"/><path d="M-2.600 11.500L-1.700 6.500h3.400l.9 5v20.500h-5.200z" fill="#23408f"/><rect class="schl" x="-4.200" y="20" width="8.400" height="6" rx=".8"/></g></g></svg></div>
 <form class="ste" onsubmit="return false"><label style="display:contents"><span class="nur-vorlesen">Dein Text</span><textarea id="ein" maxlength="90" spellcheck="false">${START}</textarea></label>
-<label class="f gross"><span class="nur-vorlesen">Schrift</span><select id="art"><option value="EMSFelix">Zügig</option><option value="EMSAllure">Schwungvoll</option><option value="HersheyScript1">Schreibschrift</option></select>${ic('runter', 16)}</label>${knopf('Damit weitermachen', { art: 'haupt', extra: 'gross' })}</form></div>
-<main class="in"><section class="weg" id="wege"><h2>Drei Wege aufs Blatt</h2><ul>
-<li><div><h3>Text schreiben</h3><p>Tipp einen Brief, einen Zettel oder eine Karte. Gleiche Buchstaben fallen jedes Mal etwas anders aus. Fehlt ein Zeichen, sagt dir das Programm Bescheid.</p><button class="k mittel ohne">Text schreiben${ic('pfeilR', 18)}</button></div>${streifen('0 0 185 60', tinte(brief, T.blau, .55), 'Einladung an die Nachbarn in Handschrift')}</li>
-<li><div><h3>Zeichnung nachzeichnen</h3><p>Fotografier ein Blatt und zieh das Bild hinein. Heraus kommt die Mitte jedes Strichs, damit der Stift ihn einmal nachfährt und nicht zweimal umrandet.</p><button class="k mittel ohne">Zeichnung nachzeichnen${ic('pfeilR', 18)}</button></div><svg class="bl" viewBox="0 0 320 120" role="img" aria-label="Links Foto, rechts Linien eines Fachwerkhauses"><image href="${bildDaten('haus')}" width="160" height="120"/>${tinte(verschiebe([...H.haus, ...H.baum], 171, 14, .95), T.schwarz, .5)}${tinte(verschiebe(H.dach, 171, 14, .95), T.rot, .5)}</svg></li>
-<li><div><h3>Eigene Handschrift erfassen</h3><p>In fünf Minuten einmal das Alphabet, auf dem Tablet oder auf Papier. Mit etwas mehr Zeit auch Verbindungen wie „sch“ und ganze Wörter.</p><button class="k mittel ohne">Handschrift erfassen${ic('pfeilR', 18)}</button></div>${streifen('0 0 185 60', kasten, 'Übungskästchen mit a, sch, und, die')}</li></ul></section>
-<section class="wis" id="brauchst"><div><h2>Was du brauchst</h2><dl><dt>Drucker</dt><dd>Bambu Lab A2L mit Stifthalter</dd><dt>Programm</dt><dd>Bambu Suite, sie öffnet die fertige .lac-Datei</dd><dt>Papier</dt><dd>bis 300 × 255 mm, A4 also quer</dd><dt>Stift</dt><dd>Gelstift oder Fineliner, 0,4 bis 0,7 mm</dd></dl></div>
-<div><h2>Wo deine Daten bleiben</h2><p class="leise" style="max-width:52ch">Auf deinem Gerät. Texte, Fotos und deine Handschrift werden nicht hochgeladen. Alles liegt im Speicher des Browsers, und du kannst es jederzeit als Datei sichern oder löschen.</p></div></section></main>
-<footer><div class="in"><span>Kein offizielles Produkt von Bambu Lab</span><span style="margin-left:auto">Schriften: Hershey und EMS, SIL OFL</span></div></footer>`,
+<label class="f gross"><span class="nur-vorlesen">Schrift</span><select id="art"><option value="EMSAllure">Schwungvoll</option><option value="HersheyScript1">Schreibschrift</option><option value="EMSFelix">Zügig</option></select>${ic('runter', 16)}</label>${knopf('Damit weitermachen', { art: 'haupt', extra: 'gross' })}</form></div></div>
+<main id="wege">
+<section class="in w1"><div class="t0"><div><h2>Deine eigene Handschrift</h2><p>Schreib einmal das Alphabet in Kästchen, auf dem Tablet oder auf Papier. Fünf Minuten später schreibt der Stift wie du, und kein a sieht aus wie das andere.</p></div><button class="k mittel ohne">Handschrift erfassen${ic('pfeilR', 18)}</button></div>${bl('0 0 320 92', abc + `<g class="zieht">${tinte(satz, T.blau, .6)}</g>`, 'Oben ausgefüllte Kästchen, darunter ein Satz in derselben Handschrift', 'breit')}</section>
+<section class="in w2"><div><h2>Gezeichnetes noch einmal zeichnen</h2><p>Fotografier ein Blatt, auch schräg und mit Schatten. Heraus kommt die Mitte jedes Strichs, damit der Stift ihn einmal nachfährt und nicht zweimal umrandet.</p><button class="k mittel ohne">Zeichnung nachzeichnen${ic('pfeilR', 18)}</button></div>${bl('0 0 300 113', `<image href="${bildDaten('haus')}" width="150.600" height="113"/><g class="zieht">${tinte(verschiebe([...H.haus, ...H.baum], 159, 12, .92), T.schwarz, .4)}${tinte(verschiebe(H.dach, 159, 12, .92), T.rot, .5)}</g>`, 'Links Foto, rechts Linien eines Fachwerkhauses', 'breit')}</section>
+<section class="in w3">${bl('-7 -5 184 126', `<g class="zieht">${zeichne(ks, 1)}</g>`, 'Teekanne aus einem 3D-Modell, mit Schraffur und Schatten')}<div><h2>3D-Modelle mit Licht und Schatten</h2><p>Zieh eine 3MF, STL oder OBJ hinein, dreh sie und stell die Lampe hin. Die Schraffur folgt der Form. Technische Zeichnungen mit Maßen gehen auch.</p><button class="k mittel ohne">Modell zeichnen${ic('pfeilR', 18)}</button>
+<div class="arten">${[['keine', 'Kanten'], ['kreuz', 'Kreuz'], ['p', 'Punkte']].map(([k, n]) => `<div>${bl('-5 -4 70 52', zeichne(k === 'p' ? G.punkte(60, 44) : kanneSatz(60, 44, k, { schatten: false, k: .55, f: .3 }), 1), n)}<span>${n}</span></div>`).join('')}</div></div></section>
+<section class="in w1"><div class="t0"><div><h2>Mehr als eine Farbe</h2><p>Gib Wörtern oder einzelnen Buchstaben einen anderen Stift. Der Drucker hält an, sagt dir, welcher dran ist, und wechselt so selten wie möglich.</p></div><button class="k mittel ohne">Text schreiben${ic('pfeilR', 18)}</button></div>${bl('0 0 320 88', funken + `<g class="zieht">${bunt(verschiebeM(neu, 160 - nq.x - nq.w / 2, 0), s => [FA[s.buchstabe % 6], .9])}</g>`, 'Frohes neues Jahr, jeder Buchstabe in einer anderen Farbe', 'breit')}</section></main>
+<section class="wis" id="brauchst"><div class="in"><div><h2>Was du brauchst</h2><dl><dt>Drucker</dt><dd>Bambu Lab A2L mit Stifthalter</dd><dt>Programm</dt><dd>Bambu Suite, sie öffnet die fertige .lac-Datei</dd><dt>Papier</dt><dd>bis 300 × 255 mm, A4 also quer</dd><dt>Stift</dt><dd>0,3 bis 2,5 mm, vom Fineliner bis zum Marker</dd></dl></div>
+<div><h2>Wo deine Daten bleiben</h2><p class="leise" style="max-width:52ch">Auf deinem Gerät. Texte, Fotos und deine Handschrift werden nicht hochgeladen. Alles liegt im Speicher des Browsers, und du kannst es jederzeit als Datei sichern oder löschen.</p></div></div></section>
+<footer><div class="in"><span>Kein offizielles Produkt von Bambu Lab</span><span>Schriften: Hershey und EMS, SIL OFL</span></div></footer>`,
   skript: `
 document.body.dataset.scrollt='1';
 (function(){
 const FONTS=${JSON.stringify(F)};
 const zufall=${zufall.toString()};
 const rauschen=${rauschen.toString()};
+const rund=${rund.toString()};
+const glaette=${glaette.toString()};
 ${setze.toString()}
 ${pfad.toString()}
-const g=i=>document.getElementById(i),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,halt=(location.hash.match(/halt(\\d+)/)||[])[1],W=${SW},HO=${SH},NS='http://www.w3.org/2000/svg';
+const g=i=>document.getElementById(i),ruhig=matchMedia('(prefers-reduced-motion: reduce)').matches,halt=(location.hash.match(/halt(\\d+)/)||[])[1],eng=innerWidth<641,W=eng?150:${SW},HO=eng?138:${SH},NS='http://www.w3.org/2000/svg';
+g('blatt').setAttribute('viewBox','0 0 '+W+' '+HO);
 let strich=[],i=0,q=0,stift=[60,40],letzt=0,laeuft=false;
 function saeubern(t,f){return [...t.replace(/[„“”]/g,'"').replace(/[‚‘’]/g,"'").replace(/\\t/g,' ')].filter(c=>c==='\\n'||FONTS[f].glyphs[c]).join('')}
-function satz(){const f=g('art').value,t=saeubern(g('ein').value,f);let v=17,s;for(;v>6;v-=1){s=setze(t||' ',{font:f,versal:v,x:26,y:0,breite:W-52,zeile:v*2.35,leben:f==='HersheyScript1'?.25:.75,saat:11});if(s.hoehe<HO-34&&s.breite<=W-50)break}const o=(HO-s.hoehe)/2-4;return s.map(a=>a.map(p=>[p[0],p[1]+o]))}
+function satz(){const f=g('art').value,t=saeubern(g('ein').value,f),r=eng?11:24;const roh=t.split('\\n').length;let v=eng?15:26,s,ganz=true;for(;v>5;v-=.5){if(ganz&&v<(eng?10:12)){ganz=false;v=eng?15:19}s=setze(t||' ',{font:f,versal:v,x:r,y:0,breite:W-2*r,zeile:v*(f==='EMSFelix'?2.2:1.98),leben:f==='EMSFelix'?.7:.3,saat:11});if(s.hoehe<HO-44&&s.breite<=W-2*r+2&&(!ganz||s.zeilen.length===roh))break}const o=(HO-s.hoehe)/2-3,m=(W-s.breite)/2-r;return glaette(s,.3,5).map(a=>a.map(p=>[p[0]+m,p[1]+o]))}
 function neu(){const s=satz(),d=s.map(a=>pfad([a]));let n=0;while(n<d.length&&n<strich.length&&strich[n].d===d[n]&&n<i)n++;strich.slice(n).forEach(x=>x.e.remove());
 strich=strich.slice(0,n).concat(d.slice(n).map((x,j)=>{const e=document.createElementNS(NS,'path');e.setAttribute('d',x);g('t').append(e);const l=e.getTotalLength();e.style.strokeDasharray=l+' '+(l+1);e.style.strokeDashoffset=l;e.style.visibility='hidden';return{d:x,e,l,a:s[n+j][0]}}));i=n;q=0;
 if(ruhig||halt){fertig(halt?halt/100:1);return}if(!laeuft){laeuft=true;letzt=performance.now();requestAnimationFrame(lauf)}}
 function zeige(x,l){x.e.style.visibility=l>0?'visible':'hidden';x.e.style.strokeDashoffset=x.l-l}
 function halter(p){stift=p;g('halter').setAttribute('transform','translate('+p[0].toFixed(2)+' '+p[1].toFixed(2)+')');g('schiene').setAttribute('x',(-240-p[0]).toFixed(1));g('schiene').setAttribute('width',W+480)}
-const park=()=>innerWidth>=1400?[W-4,HO-29]:[W-34,HO-29];
+const park=()=>innerWidth>=1400?[W-4,HO-30]:[W-(eng?7:22),HO-(eng?34:40)];
 function ruhe(){halter(park())}
 function fertig(a){const ges=strich.reduce((m,x)=>m+x.l,0)*a;let m=0;for(const x of strich){const l=Math.max(0,Math.min(x.l,ges-m));zeige(x,l);if(l>0){const p=x.e.getPointAtLength(l);halter([p.x,p.y])}m+=x.l}i=strich.length;if(a>=1)ruhe()}
-function lauf(t){let dt=Math.min(50,t-letzt)/1000;letzt=t;const offen=strich.slice(i).reduce((m,x)=>m+x.l,0),tempo=Math.max(150,offen/3.5);let weg=tempo*dt;
+function lauf(t){let dt=Math.min(50,t-letzt)/1000;letzt=t;const offen=strich.slice(i).reduce((m,x)=>m+x.l,0),tempo=Math.max(170,offen/4);let weg=tempo*dt;
 while(weg>0&&i<strich.length){const x=strich[i];if(q===0){const dx=x.a[0]-stift[0],dy=x.a[1]-stift[1],d=Math.hypot(dx,dy),s=weg*3;if(d>s){halter([stift[0]+dx/d*s,stift[1]+dy/d*s]);weg=0;break}weg-=d/3;halter(x.a);q=1e-6}const r=x.l-q;if(weg>=r){zeige(x,x.l);weg-=r;const p=x.e.getPointAtLength(x.l);halter([p.x,p.y]);i++;q=0}else{q+=weg;weg=0;zeige(x,q);const p=x.e.getPointAtLength(q);halter([p.x,p.y])}}
 if(i<strich.length)requestAnimationFrame(lauf);else{laeuft=false;let a=stift,b=park(),s=performance.now();(function heim(t){if(laeuft)return;const k=Math.min(1,Math.max(0,(t-s)/420)),e=1-Math.pow(1-k,3);halter([a[0]+(b[0]-a[0])*e,a[1]+(b[1]-a[1])*e]);if(k<1)requestAnimationFrame(heim)})(s)}}
 g('ein').addEventListener('input',neu);g('art').addEventListener('change',()=>{i=0;neu()});ruhe();neu();
 g('thema').onclick=()=>{const w=document.documentElement;w.dataset.theme=w.dataset.theme==='dunkel'?'hell':'dunkel'};
+// Ergebnisse zeichnen sich einmal auf, wenn man bei ihnen ankommt
+if(!ruhig&&!halt){const o=new IntersectionObserver(l=>l.forEach(x=>{if(!x.isIntersecting)return;o.unobserve(x.target);const P=[...x.target.querySelectorAll('path')],L=P.map(p=>p.getTotalLength()),G=L.reduce((a,b)=>a+b,0);let v=0;P.forEach((p,k)=>{const d=1600*L[k]/G;p.style.strokeDasharray=L[k]+' '+(L[k]+1);p.animate([{strokeDashoffset:L[k]},{strokeDashoffset:0}],{duration:d,delay:v,fill:'both',easing:'linear'}).finished.then(()=>{p.style.strokeDasharray=''});v+=d})}),{threshold:.35});document.querySelectorAll('.zieht').forEach(e=>o.observe(e))}
 })();`,
 });
+function verschiebeM(st, dx, dy) { return st.map(s => Object.assign(s.map(p => [p[0] + dx, p[1] + dy]), { buchstabe: s.buchstabe })); }

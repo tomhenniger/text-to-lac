@@ -1,47 +1,48 @@
-import { seite, kopf, modus, ic, tinte, T, setze, pfad, huelle, verschiebe, H, schriftart, nurSym, bildDaten } from '../teile.mjs';
+import { seite, kopf, modus, ic, tinte, T, setze, H, verschiebe, huelle, schriftart, nurSym, bildDaten } from '../teile.mjs';
 import { E, blatt, STIFTE } from '../dokument.mjs';
 import { zeichen } from '../vorlagen.mjs';
-const W = 560, HO = 172; // Papierstreifen, Einheit = px / 4
-const streifen = (inhalt, label) => `<svg class="streifen" viewBox="0 0 140 43" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${label}">${inhalt}</svg>`;
-const t1 = setze('Alles Gute zum Geburtstag,\nlieber Onkel Karl!', { ...schriftart, versal: 6, x: 9, y: 9, zeile: 15, saat: 12 });
-const h = verschiebe(H.haus, 74, 5, .36), d = verschiebe(H.dach, 74, 5, .36), b = verschiebe(H.baum, 74, 5, .36);
-const kasten = [...'abcdefg'].map((c, i) => { const x = 3 + i * 19.4; return `<path d="M${x} 6h17.500v31h-17.500zM${x + 1.5} 27h14.500" class="t" stroke="var(--color-papier-linie)" stroke-width=".35"/>` + (i < 5 ? tinte(verschiebe(zeichen(c, 40 + i, { b: 17.5, g: 21, v: 12 }), x, 6), T.blau, .6) : ''); }).join('');
-const aufgaben = [
-  ['Text schreiben', 'Tippen, Schrift wählen, ausgeben. Geht auch mit deiner eigenen Handschrift.', streifen(tinte(t1, T.blau, .6), 'Alles Gute zum Geburtstag, lieber Onkel Karl!')],
-  ['Zeichnung nachzeichnen', 'Foto oder Scan hineinziehen. Daraus werden Linien, die der Stift nachfährt.', streifen(`<image href="${bildDaten('haus')}" x="0" y="0" width="57.8" height="43.3"/>` + tinte(h, T.schwarz, .32) + tinte(d, T.rot, .34) + tinte(b, T.schwarz, .32), 'Links das Foto einer Zeichnung, rechts die nachgezeichneten Linien')],
-  ['Handschrift erfassen', 'Einmal das Alphabet schreiben, auf dem Tablet oder auf Papier. Dauert etwa 5 Minuten.', streifen(kasten, 'Übungskästchen mit den Buchstaben a bis g')],
-];
+import { glaette } from '../striche.mjs';
+import { generatoren as G, zeichne } from '../muster.mjs';
+// Drei Bögen auf dem Tisch. Einheit mm, gezeigt etwa in Originalgröße.
+const gruss = glaette(setze('Alles Gute zum\nGeburtstag,\nlieber Onkel Karl!', { font: 'EMSAllure', leben: .35, versal: 11.5, x: 15, y: 19, zeile: 26, saat: 12 }));
+const gq = huelle(gruss);
+const haus = [verschiebe([...H.haus, ...H.baum], 80, 8, .43), verschiebe(H.dach, 80, 8, .43)];
+const kasten = [...'abcdefghij'].map((c, i) => { const x = 6 + i % 5 * 26.6, y = 5 + Math.floor(i / 5) * 25; return `<path d="M${x} ${y}h24.600v22h-24.600zM${x + 2} ${y + 15.500}h20.600" class="t" stroke="var(--color-papier-linie)" stroke-width=".4"/>` + (i < 7 ? tinte(verschiebe(zeichen(c, 40 + i, { b: 24.6, g: 15.5, v: 9.5 }), x, y), T.blau, .6) : ''); }).join('');
+const auf = (k, t, p, svg) => `<button class="auf ${k}"><span class="pap">${svg}</span><span class="tx"><span><strong>${t}</strong><span>${p}</span></span>${ic('pfeilR', 20)}</span></button>`;
+const mini = (w, hh, inhalt) => `<svg class="papier" style="height:${w > hh ? 58 : 76}px" viewBox="0 0 ${w} ${hh}">${inhalt}</svg>`;
 const karte = setze('Danke!', { ...schriftart, versal: 17, x: 22, y: 40, saat: 5 }), liste = setze('Milch\nHaferflocken\nKaffee\nÄpfel\nZwiebeln', { ...schriftart, versal: 9, x: 12, y: 14, zeile: 26, saat: 8 });
-const mini = (w, hh, inhalt) => `<svg class="blatt" height="${w > hh ? 56 : 76}" viewBox="0 0 ${w} ${hh}">${inhalt}</svg>`;
 const zuletzt = [
   ['Brief an Oma', 'heute, 14:32', mini(blatt.w, blatt.h, Object.values(E).map(e => tinte(e.st, `var(--color-tinte-${STIFTE[e.stift][1]})`, 1)).join(''))],
   ['Dankeskarte', '19. Dezember', mini(148, 105, tinte(karte, T.schwarz, 1.4))],
   ['Einkaufszettel', '12. Dezember', mini(105, 148, tinte(liste, T.blau, 1.2))],
 ];
-export default () => seite({ einfach: true,
-  titel: 'Einfacher Modus, Start',
+export default () => seite({
+  titel: 'Einfacher Modus, Start', einfach: true,
   stil: `
-body{font-size:var(--text-base);line-height:var(--lh-base);display:flex;flex-direction:column;min-height:100%}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 288px;column-gap:72px;grid-template-rows:auto 1fr;width:min(1240px,100% - 96px);margin:0 auto;padding-top:56px}
-h1{font-size:var(--text-xl);line-height:var(--lh-xl);font-weight:600;grid-column:1/-1;margin-bottom:24px}
-.auf li+li{border-top:1px solid var(--color-linie)}
-.auf button{display:grid;grid-template-columns:minmax(0,1fr) 484px 24px;gap:32px;align-items:center;width:100%;padding:24px 0;position:relative}
-.auf button::before{content:"";position:absolute;inset:4px -16px;border-radius:var(--radius-lg);transition:background-color var(--dauer-kurz) var(--ease-ruhig)}
-.auf button:hover::before{background:var(--color-schwebe)}.auf button>*{position:relative}
-.auf h2{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;margin-bottom:6px}
-.auf p{color:var(--color-leise);max-width:34ch;text-wrap:pretty}
-.streifen{width:484px;height:150px;background:var(--color-papier);box-shadow:var(--shadow-blatt)}
-.auf .sym{color:var(--color-leise);transition:transform var(--dauer-mittel) var(--ease-ruhig)}.auf button:hover .sym{color:var(--color-schrift);transform:translateX(4px)}
-aside{padding-top:20px}
-aside h2{font-size:var(--text-base);line-height:var(--lh-base);font-weight:600;margin-bottom:8px}
-.zul button{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:center;width:100%;padding:10px 0;min-height:96px}
-.zul button>span:first-child{display:grid;place-items:center;height:80px}
-.zul button:hover .stark{text-decoration:underline;text-underline-offset:3px}
-.zul .leise{display:block;font-size:var(--text-sm);line-height:var(--lh-sm)}
-aside .k{margin-left:-14px;margin-top:8px}
-@media (max-width:1100px){main{grid-template-columns:1fr;padding-top:32px}.auf button{grid-template-columns:minmax(0,1fr) 320px 24px}.streifen{width:320px;height:99px}aside{display:none}}`,
-  inhalt: kopf({ rechts: modus + nurSym('hilfe', 'Hilfe', 'mittel', 18) }) + `
+body{font-size:var(--text-base);line-height:var(--lh-base);display:flex;flex-direction:column;min-height:100%;background:var(--color-tisch)}
+main{flex:1;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(1280px,100% - 96px);margin:0 auto;padding:40px 0 28px}
+h1{font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin-bottom:26px}
+.ti{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:26px 36px;min-height:0}
+.auf{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0;text-align:left}.auf.gr{grid-row:1/3}
+.pap{display:block;position:relative;min-height:0;background:var(--color-papier) var(--korn);box-shadow:var(--shadow-bogen);overflow:hidden;transition:transform var(--dauer-mittel) var(--ease-ruhig)}
+.pap svg{position:absolute;inset:0;width:100%;height:100%}
+.auf:hover .pap{transform:translateY(-4px)}.auf:active .pap{transform:translateY(-1px)}
+.tx{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:14px 2px 0}.tx strong{display:block;font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600}.tx span span{color:var(--color-leise);text-wrap:pretty;display:block}
+.gr .tx strong{font-size:var(--text-xl);line-height:var(--lh-xl);margin-bottom:2px}
+.tx .sym{margin-bottom:1px;color:var(--color-leise);transition:transform var(--dauer-mittel) var(--ease-ruhig)}.auf:hover .sym{color:var(--color-schrift);transform:translateX(4px)}
+.zul{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:12px 40px;align-items:center;margin-top:28px;padding-top:18px;border-top:1px solid var(--color-linie-stark)}
+.zul h2{grid-column:1/-1;font-size:var(--text-sm);line-height:var(--lh-sm);font-weight:500;color:var(--color-leise);display:none}
+.zul .do{display:flex;align-items:center;gap:16px;height:76px}.zul .do:hover .stark{text-decoration:underline;text-underline-offset:3px}.zul .do .leise{display:block}
+.zul .papier{width:auto;box-shadow:var(--shadow-blatt)}.zul .mehr{justify-self:end;display:flex;gap:4px;margin-right:-14px}
+@media (max-width:1000px) and (min-width:641px){main{width:calc(100% - 64px);padding-top:32px}.ti{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto}.auf.gr{grid-column:1/3;grid-row:auto}.auf:not(.gr) .pap{aspect-ratio:148/58}.zul{grid-template-columns:repeat(3,auto);gap:12px 24px;justify-content:space-between}.zul .mehr{grid-column:1/-1;justify-self:start;margin-left:-14px}}
+@media (max-width:640px){main{display:block;width:calc(100% - 40px);padding:24px 0 32px}h1{font-size:26px;line-height:32px;margin-bottom:20px}.ti{display:grid;grid-template-columns:1fr;grid-template-rows:none;gap:28px}.auf.gr{grid-row:auto}.pap{aspect-ratio:148/58}.gr .pap{aspect-ratio:1.55}.gr .tx strong{font-size:var(--text-lg);line-height:var(--lh-lg)}
+.zul{grid-template-columns:1fr;gap:4px;margin-top:32px}.zul h2{display:block}.zul .do>span:first-child{width:86px;display:grid;place-items:center;flex:none}.zul .mehr{justify-self:start;margin-left:-14px;flex-wrap:wrap}}`,
+  inhalt: kopf({ rechts: nurSym('hilfe', 'Hilfe', 'mittel', 18) + modus }) + `
 <main><h1>Was möchtest du aufs Papier bringen?</h1>
-<ul class="auf">${aufgaben.map(a => `<li><button><span><h2>${a[0]}</h2><p>${a[1]}</p></span>${a[2]}${ic('rechts', 22)}</button></li>`).join('')}</ul>
-<aside><h2>Weiterarbeiten</h2><ul class="zul">${zuletzt.map(z => `<li><button><span>${z[2]}</span><span><span class="stark">${z[0]}</span><span class="leise">${z[1]}</span></span></button></li>`).join('')}</ul><button class="k mittel ohne">${ic('ordner', 18)}Datei öffnen</button></aside></main>`,
+<div class="ti">
+${auf('gr', 'Text schreiben', 'Tippen, Schrift wählen, ausgeben. Auch in deiner eigenen Handschrift.', `<svg viewBox="${gq.x - 14} ${gq.y - 13} ${gq.w + 28} ${gq.h + 26}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Alles Gute zum Geburtstag, lieber Onkel Karl!">${tinte(gruss, T.blau, .75)}</svg>`)}
+${auf('', 'Zeichnung nachzeichnen', 'Aus einem Foto werden Linien, die der Stift nachfährt.', `<svg viewBox="0 0 148 58" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Links das Foto einer Zeichnung, rechts die Linien daraus"><image href="${bildDaten('haus')}" x="-1" y="0" width="77.500" height="58"/>${tinte(haus[0], T.schwarz, .32)}${tinte(haus[1], T.rot, .36)}</svg>`)}
+${auf('', 'Handschrift erfassen', 'Einmal das Alphabet schreiben, danach schreibt der Stift wie du.', `<svg viewBox="0 0 142 58" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Übungskästchen mit den Buchstaben a bis j">${kasten}</svg>`)}</div>
+<section class="zul" aria-label="Weiterarbeiten"><h2>Weiterarbeiten</h2>${zuletzt.map(z => `<button class="do"><span>${z[2]}</span><span><span class="stark">${z[0]}</span><span class="leise">${z[1]}</span></span></button>`).join('')}
+<div class="mehr"><button class="k mittel ohne">${ic('kacheln', 18)}Generatoren</button><button class="k mittel ohne">${ic('ordner', 18)}Datei öffnen</button></div></section></main>`,
 });

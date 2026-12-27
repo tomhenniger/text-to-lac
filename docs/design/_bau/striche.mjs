@@ -21,7 +21,7 @@ export const glaette = (st, schritt = .3, runden = 6) => st.map(s => {
   if (s.length < 3) return s; const o = [s[0]];
   for (let i = 1; i < s.length; i++) { const k = Math.max(1, Math.round(Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]) / schritt)); for (let j = 1; j <= k; j++) o.push([s[i - 1][0] + (s[i][0] - s[i - 1][0]) * j / k, s[i - 1][1] + (s[i][1] - s[i - 1][1]) * j / k]); }
   let q = o; for (let r = 0; r < runden; r++) q = q.map((p, i) => i === 0 || i === q.length - 1 ? p : [(q[i - 1][0] + 2 * p[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * p[1] + q[i + 1][1]) / 4]);
-  return q.filter((p, i) => i % 3 === 0 || i === q.length - 1);
+  return Object.assign(q.filter((p, i) => i % 3 === 0 || i === q.length - 1), { wort: s.wort, zeile: s.zeile, buchstabe: s.buchstabe, zeichen: s.zeichen });
 });
 /** Text setzen. leben 0..1 streut Grundlinie, Größe, Neigung und verformt jeden Buchstaben ein wenig. */
 export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breite = Infinity, zeile = 9, leben = .5, saat = 1, richten = 'links', wort = 1 } = {}) {
@@ -34,20 +34,22 @@ export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breit
     for (const w of absatz.split(' ')) { const v = akt ? akt + ' ' + w : w; if (weite(v) > breite && akt) { zeilen.push(akt); akt = w; } else akt = v; }
     zeilen.push(akt);
   }
-  const strokes = []; let maxB = 0;
+  const strokes = []; let maxB = 0, wi = 0, bi = 0;
   zeilen.forEach((z, zi) => {
     const w = weite(z); maxB = Math.max(maxB, w);
     let cx = x + (richten === 'mitte' ? (breite - w) / 2 : richten === 'rechts' ? breite - w : 0) + (richten === 'links' ? leben * r() * versal * .25 : 0);
     const grund = y + versal + zi * zeile, drift = (r() - .5) * leben * .006;
     for (const c of z) {
+      if (c === ' ') wi++; else bi++;
       const g = f.glyphs[c], gr = 1 + (r() - .5) * .13 * leben, dy = (r() - .5) * .16 * leben * versal, nei = (r() - .5) * .12 * leben, ab = (r() - .5) * .07 * leben * versal, ph = r() * 200;
-      for (const s of g.strokes) strokes.push(rund(s, f.capheight).map(([px, py]) => {
+      for (const s of g.strokes) strokes.push(Object.assign(rund(s, f.capheight).map(([px, py]) => {
         const u = px * k * gr, v = py * k * gr, am = .034 * leben * versal;
         const xx = cx + u + v * nei + n1(ph + py / 210 + px / 400) * am, yy = grund - v + dy + (cx - x) * drift + n2(ph + px / 210) * am;
         return [xx, yy];
-      }));
+      }), { wort: wi, zeile: zi, buchstabe: bi - 1, zeichen: c }));
       cx += adv(c) + ab;
     }
+    wi++;
   });
   strokes.zeilen = zeilen; strokes.breite = maxB; strokes.hoehe = versal + (zeilen.length - 1) * zeile;
   return strokes;

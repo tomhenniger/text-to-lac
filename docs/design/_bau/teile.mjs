@@ -57,3 +57,5 @@ export const schritte = (l, akt) => `<ol class="schritte" aria-label="Schritte">
 export const bildDaten = n => 'data:image/jpeg;base64,' + lies(`foto-${n}.jpg`).toString('base64');
 
 export const zoomer = p => `<div class="zoomer">${nurSym('minus', 'Verkleinern', '', 18)}<span class="zahl">${p} %</span>${nurSym('plus', 'Vergrößern', '', 18)}${nurSym('einpassen', 'Einpassen', '', 18)}</div>`;
+/** Striche nach Stift gruppiert: wahl(strich) nennt [Farbe, Breite] */
+export const bunt = (st, wahl) => { const m = new Map(); for (const s of st) { const k = wahl(s).join('|'); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return [...m].map(([k, l]) => { const [f, b] = k.split('|'); return tinte(l, T[f], +b); }).join(''); };
