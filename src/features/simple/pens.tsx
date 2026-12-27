@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { INKS, penName, penSort } from '../../app/pens.ts';
+import { another, INKS, penName, penSort } from '../../app/pens.ts';
 import type { FontFace } from '../../engine/font/face.ts';
 import { PEN_PRESETS, penFrom, penId, presetFor } from '../../engine/pens.ts';
 import { newTextLayer } from '../../engine/text/defaults.ts';
@@ -76,12 +76,6 @@ function PenRow({ pen, onChange, onRemove }: { pen: Pen; onChange: (pen: Pen) =>
 
 type Split = 'one' | PenCycle['by'] | 'marks';
 export const splitOf = (l: Text): Split => l.pens?.auto?.by ?? (l.pens?.marks.length ? 'marks' : 'one');
-/** Nächste Tinte, die noch nicht dabei ist. */
-const another = (pens: readonly Pen[]): Pen => {
-  const last = pens[pens.length - 1]!;
-  const order = ['#23408f', '#a63a26', '#2c6a4a', '#24272b', '#1a6d7f', '#93600f', '#b03d66'];
-  return { ...last, name: undefined, color: order.find((c) => !pens.some((p) => p.color.toLowerCase() === c)) ?? order[0]! };
-};
 const uniq = (pens: readonly Pen[]): Pen[] => [...new Map(pens.map((p) => [penId(p), p])).values()];
 /** Stifte, die nur an markierten Stellen gelten. */
 const markPens = (l: Text): Pen[] => uniq(l.pens?.marks.map((m) => m.pen) ?? []);

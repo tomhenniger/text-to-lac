@@ -12,9 +12,9 @@ import { type CanvasTool, createSelectTool, drawLabel, type ToolEvent, type Shee
 import { onlySelected } from './edit.ts';
 
 let moves = 0;
-/** Ansichtenblatt als Gegenstand der Maß-Bedienung; null, solange noch keine Zeichnung da ist. */
+/** Ansichtenblatt als Gegenstand der Maß-Bedienung; null, solange noch keine Zeichnung da ist oder die Maße ausgeblendet sind. */
 export function hostOf(layer: Layer | undefined, drawing: LayerDrawing | null | undefined): Host | null {
-  if (layer?.type !== 'generator' || !layer.assetId || !fillsPaper(layer) || !drawing?.sheet || !drawing.place) return null;
+  if (layer?.type !== 'generator' || !layer.assetId || !fillsPaper(layer) || layer.dimsHidden || !drawing?.sheet || !drawing.place) return null;
   const { id, assetId } = layer;
   return {
     key: id,

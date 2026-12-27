@@ -12,6 +12,9 @@ const Picker = lazy(() => import('./pen-choice.tsx'));
 
 /** Stiftwahl nach §6b: Sorte, Breite, Farbe, Tempo, und wohin der Stift noch soll. */
 
+/** Lässt sich der Stift von hier aus übertragen? `dims`: Es ist der Stift der Maße. */
+export type Transfer = boolean | 'dims';
+
 /** Feld, das den Stift zeigt und die Wahl daneben öffnet. */
 export function PenField({ pen, onPick, transfer = false, disabled, mixed = false }: { pen: Pen; onPick: (pen: Pen) => void; transfer?: boolean; disabled?: boolean; mixed?: boolean }) {
   const t = useTexts(penTexts);
@@ -46,7 +49,7 @@ export default function ToolPen() {
   );
 }
 
-export function PenPopover({ pen, onPick, transfer, side = 'left', children }: { pen: Pen; onPick: (pen: Pen) => void; transfer: boolean; side?: 'left' | 'right'; children: ReactElement }) {
+export function PenPopover({ pen, onPick, transfer, side = 'left', children }: { pen: Pen; onPick: (pen: Pen) => void; transfer: Transfer; side?: 'left' | 'right'; children: ReactElement }) {
   const t = useTexts(penTexts);
   const [open, setOpen] = useState(false);
   return (

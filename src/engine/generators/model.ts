@@ -286,6 +286,7 @@ export const model: Generator = {
             ortho: plain,
             iso: { ...style, hidden: 'visible', shadow: false },
             text: { title: str(v, 'title'), author: str(v, 'author'), date: str(v, 'date') },
+            ...(c.dimPenWidth && { dimPen: c.dimPenWidth }),
           },
           pen,
           str(v, 'lang') as Lang,
@@ -294,7 +295,9 @@ export const model: Generator = {
         0.05,
         1,
       );
-      return { ...drawing(r.strokes, c.room?.w ?? w, c.room?.h ?? h), sheet: { scale: r.scale, tooLarge: r.tooLarge, dims: r.dims, views: r.views.flatMap(({ name, x, y, half }) => (name === 'iso' ? [] : [{ name, x, y, half }])) } };
+      const plan = drawing(r.strokes, c.room?.w ?? w, c.room?.h ?? h);
+      if (r.dimStrokes.length) plan.groups.push({ name: str(v, 'lang') === 'de' ? 'Maße' : 'Dimensions', color: null, dims: true, strokes: r.dimStrokes });
+      return { ...plan, sheet: { scale: r.scale, tooLarge: r.tooLarge, dims: r.dims, views: r.views.flatMap(({ name, x, y, half }) => (name === 'iso' ? [] : [{ name, x, y, half }])) } };
     }
     if (layout === 'grid') {
       const custom = parseViews(str(v, 'views'));

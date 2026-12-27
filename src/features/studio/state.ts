@@ -15,6 +15,8 @@ interface Studio {
   pipette: boolean;
   /** Ebene, über der die Pipette gerade schwebt. */
   target: string | null;
+  /** Ansichtenblatt, von dem gerade nur die Maße gemeint sind; siehe `dims-pen.ts`. */
+  dims: string | null;
   /** Größte Abweichung beim Glätten eines Freihandstrichs in mm. */
   smooth: number;
   /** Durchmesser des Radierers in mm. */
@@ -32,7 +34,7 @@ interface Studio {
   /** Übersicht der Generatoren ist offen. */
   gallery: boolean;
 }
-export const useStudio = create<Studio>(() => ({ pick: 'layer', alignTo: 'sheet', keepRatio: true, pen: DEFAULT_PEN, pipette: false, target: null, smooth: 0.3, eraser: 3, grab: 'write', fontId: null, traceView: 'sheet', photoStyle: 'lines', generator: { id: 'contours', preset: '' }, gallery: false }));
+export const useStudio = create<Studio>(() => ({ pick: 'layer', alignTo: 'sheet', keepRatio: true, pen: DEFAULT_PEN, pipette: false, target: null, dims: null, smooth: 0.3, eraser: 3, grab: 'write', fontId: null, traceView: 'sheet', photoStyle: 'lines', generator: { id: 'contours', preset: '' }, gallery: false }));
 export const setStudio = (change: Partial<Studio>): void => useStudio.setState(change);
 
 /** Text, in dem gerade geschrieben wird. Stellen zählen in Zeichen; `head` ist die Schreibmarke. */

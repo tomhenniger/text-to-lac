@@ -2,6 +2,7 @@ import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { runId } from '../../app/commands.ts';
 import { cancelDrawing, redraw, useDrawings } from '../../app/drawings.ts';
 import { historyLabel, movable } from '../../app/layers.ts';
+import { dimTexts } from '../../app/dims/texts.ts';
 import { FillsSheet } from '../../app/fills-sheet.tsx';
 import { sceneItem } from '../../app/scene.ts';
 import { report } from '../../app/notify.ts';
@@ -48,6 +49,7 @@ import { useFonts } from './tool-options.tsx';
 import './layers.css';
 
 const GeneratorProps = lazy(() => import('./generator-props.tsx'));
+const DimsProps = lazy(() => import('./dims-props.tsx'));
 
 type Of<T extends Layer['type']> = Extract<Layer, { type: T }>;
 /** Ändert eine Ebene; gleiche `merge` kurz hintereinander sind ein Schritt. */
@@ -64,12 +66,24 @@ export default function LayerProps() {
   const count = useEditor((s) => s.selection.length);
   const layer = useEditor((s) => (s.selection.length === 1 ? s.doc.layers.find((l) => l.id === s.selection[0]) : undefined));
   const writing = useTextEdit((s) => s.id === layer?.id);
+  const dims = useStudio((s) => s.dims);
   if (!layer)
     return (
       <div className="ui-props">
         <h2 className="font-semibold">{t.several(count)}</h2>
         <PenRow />
         <PlaceButton full />
+      </div>
+    );
+  if (dims === layer.id && layer.type === 'generator')
+    return (
+      <div className="ui-props" key="dims">
+        <DimsHead layer={layer} />
+        <Trouble layer={layer} />
+        {layer.locked && <Locked />}
+        <Suspense fallback={<div className="h-dvh" />}>
+          <DimsProps layer={layer} />
+        </Suspense>
       </div>
     );
   return (
@@ -113,6 +127,18 @@ function Head({ layer }: { layer: Layer }) {
       <Icon name={SIGNS.get(layer.type)!} size={16} />
       <h2 className="ui-truncate font-semibold">{layer.name}</h2>
       <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] flex-none text-xs">{detail}</span>
+    </div>
+  );
+}
+
+/** Nur die Maße sind gemeint; daneben steht, zu welchem Blatt sie gehören. */
+function DimsHead({ layer }: { layer: Layer }) {
+  const t = useTexts(dimTexts);
+  return (
+    <div className="flex min-h-5 items-center gap-2">
+      <Icon name="lineal" size={16} />
+      <h2 className="flex-none font-semibold">{t.dims}</h2>
+      <span className="ui-quiet ui-truncate ml-auto min-w-0 text-xs">{layer.name}</span>
     </div>
   );
 }

@@ -1,9 +1,7 @@
 import type { Label, Layer, Pen, PenKind } from '../../engine/types.ts';
 import { type Formatter, formatOf } from '../../i18n/format.ts';
 import { useEditor } from '../../store/editor.ts';
-import { setPen } from '../../store/pens.ts';
 import { settings } from '../../store/settings.ts';
-import { historyLabel } from '../../app/layers.ts';
 import { report } from '../../app/notify.ts';
 import { markedRange, setStudio, useStudio, useTextEdit } from './state.ts';
 import { inkTexts } from './texts.ts';
@@ -37,14 +35,13 @@ export function useShownPen(): Pen {
   const layer = useEditor((s) => s.doc.layers.find((l) => l.id === s.selection[0]));
   const edit = useTextEdit();
   const own = useStudio((s) => s.pen);
+  const dims = useStudio((s) => s.dims);
+  if (dims && layer?.type === 'generator' && layer.dimPen) return layer.dimPen;
   return shownPen(layer, layer ? markedRange(edit, layer.id) : null, own);
 }
 
-/** Nimmt einen Stift: für die markierte Textstelle, sonst für die Auswahl, und immer für alles, was danach entsteht. */
+/** Nimmt einen Stift: für die markierte Textstelle oder die Maße, sonst für die Auswahl, und immer für alles, was danach entsteht. */
 export function takePen(pen: Pen): void {
-  const { selection } = useEditor.getState();
-  const range = selection.length === 1 ? markedRange(useTextEdit.getState(), selection[0]!) : null;
-  if (range) void import('./text-pens.ts').then((m) => m.markText(selection[0]!, range, pen), report);
-  else if (selection.length) setPen(selection, pen, historyLabel(selection, 'mit neuem Stift', 'New pen for'));
   setStudio({ pen });
+  void import('./pen-moves.ts').then((m) => m.givePen(pen), report);
 }

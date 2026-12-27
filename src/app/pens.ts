@@ -5,6 +5,13 @@ const ink = (hex: string, de: string, en: string): { hex: string; label: Label }
 /** Tinten, die Handschrift selbst anbietet: die Töne aus DESIGN.md, von Blau bis Rosa. */
 export const INKS = [ink('#23408f', 'Blau', 'Blue'), ink('#24272b', 'Schwarz', 'Black'), ink('#a63a26', 'Rot', 'Red'), ink('#2c6a4a', 'Grün', 'Green'), ink('#1a6d7f', 'Türkis', 'Teal'), ink('#93600f', 'Ocker', 'Ochre'), ink('#b03d66', 'Rosa', 'Pink')] as const;
 
+/** Nächste Tinte, die noch nicht dabei ist. */
+export const another = (pens: readonly Pen[]): Pen => {
+  const last = pens[pens.length - 1]!;
+  const order = ['#23408f', '#a63a26', '#2c6a4a', '#24272b', '#1a6d7f', '#93600f', '#b03d66'];
+  return { ...last, name: undefined, color: order.find((c) => !pens.some((p) => p.color.toLowerCase() === c)) ?? order[0]! };
+};
+
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 /** Wie man den Stift nennt: sein eigener Name, sonst die Farbe. */
 export function penName(p: Pen): Label {

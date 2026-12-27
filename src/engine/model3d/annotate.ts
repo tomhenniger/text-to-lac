@@ -469,9 +469,8 @@ export function annotate(list: readonly Measure[], axes: readonly Axis[], f: Fie
   return out;
 }
 
-/** Was gezeichnet wird, auf Wunsch nur die Maße, die `keep` nimmt. */
-export const inkOf = (a: Annotation, keep: (id: string) => boolean = () => true, centers = true): Stroke[] => [
-  ...(centers ? a.centers : []),
+/** Tinte der Maße samt Hinweislinien, auf Wunsch nur derer, die `keep` nimmt. Mittellinien gehören zur Zeichnung. */
+export const inkOf = (a: Annotation, keep: (id: string) => boolean = () => true): Stroke[] => [
   ...a.leaders.filter((l) => keep(l.ids[0]!)).flatMap((l) => l.strokes),
   ...[...a.dims].flatMap(([id, s]) => (keep(id) ? s : [])),
 ];

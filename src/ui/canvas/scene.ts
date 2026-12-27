@@ -103,14 +103,15 @@ export function itemAt(items: readonly SceneItem[], p: Point, reach: number): Sc
     const q = inverseTransformer(item.transform)(p);
     const r = reach / item.transform.scale;
     if (!inside(grow(box, r), q)) continue;
-    if (inked(item, q, r + item.width / 2 / item.transform.scale)) return item;
+    if (inkAt(item, p, reach)) return item;
     const area = (box.maxX - box.minX) * (box.maxY - box.minY) * item.transform.scale ** 2;
     if (area < least) [framed, least] = [item, area];
   }
   return framed;
 }
-function inked(item: SceneItem, p: Point, reach: number): boolean {
-  for (const g of item.groups)
-    for (const s of g.strokes) for (let k = 0; k < s.length; k++) if (distToSegment(p, s[Math.max(0, k - 1)]!, s[k]!) <= reach) return true;
-  return false;
+/** Gruppe, deren Tinte unter dem Punkt liegt. */
+export function inkAt(item: SceneItem, at: Point, reach: number): StrokeGroup | undefined {
+  const p = inverseTransformer(item.transform)(at);
+  const r = (reach + item.width / 2) / item.transform.scale;
+  return item.groups.find((g) => g.strokes.some((s) => s.some((q, k) => distToSegment(p, s[Math.max(0, k - 1)]!, q) <= r)));
 }

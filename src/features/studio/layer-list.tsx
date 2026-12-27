@@ -1,18 +1,21 @@
 import { useMemo, useRef } from 'react';
+import { dimTexts } from '../../app/dims/texts.ts';
 import { redraw, useDrawings } from '../../app/drawings.ts';
 import { rename, reorder, setLocked, setVisible } from '../../app/layers.ts';
 import { sceneItem } from '../../app/scene.ts';
 import { Thumb } from '../../app/thumb.tsx';
 import { useRenaming } from '../../app/ui-state.ts';
-import type { Layer } from '../../engine/types.ts';
+import type { GeneratorLayer, Layer } from '../../engine/types.ts';
 import { useTexts } from '../../i18n/index.ts';
 import { select, useEditor } from '../../store/editor.ts';
 import { IconButton } from '../../ui/button.tsx';
 import { Icon } from '../../ui/icon.tsx';
 import { InkChip } from '../../ui/ink.tsx';
-import { ReorderList } from '../../ui/reorder.tsx';
+import { ReorderList, type SubRow } from '../../ui/reorder.tsx';
+import { dimPenOf, hasDims, pickDims, showDims } from './dims-pen.ts';
 import { useStudio } from './state.ts';
 import { texts } from './texts.ts';
+import './layers.css';
 
 /** Liste der Ebenen; kommt erst mit der ersten Ebene. */
 export function LayerList() {
@@ -24,7 +27,7 @@ export function LayerList() {
   const anchor = useRef<string | null>(null);
   const pick = (id: string, how: 'only' | 'add' | 'range'): void => {
     if (useStudio.getState().pipette) {
-      void import('./pipette.ts').then((m) => m.dropper(id, how === 'range'));
+      void import('./pen-moves.ts').then((m) => m.dropper(id, how === 'range'));
       return;
     }
     const order = shown.map((l) => l.id);
@@ -36,7 +39,32 @@ export function LayerList() {
     } else select([id]);
     anchor.current = id;
   };
-  return <ReorderList tree label={t.layers} items={shown} selected={selection} onSelect={pick} onReorder={(ids) => reorder([...ids].reverse())} onActivate={(id) => useRenaming.setState({ id })} render={(l) => <LayerRow layer={l} />} />;
+  const dims = useStudio((s) => s.dims);
+  const pickPart = (id: string, give: boolean): void => {
+    if (useStudio.getState().pipette) void import('./pen-moves.ts').then((m) => m.dropper(id, give, true));
+    else pickDims(id);
+  };
+  const part = (l: Layer): SubRow | null => (hasDims(l) ? { selected: dims === l.id, onSelect: (how) => pickPart(l.id, how === 'range'), content: <DimsRow layer={l} /> } : null);
+  return <ReorderList tree sub={part} label={t.layers} items={shown} selected={selection} onSelect={pick} onReorder={(ids) => reorder([...ids].reverse())} onActivate={(id) => useRenaming.setState({ id })} render={(l) => <LayerRow layer={l} />} />;
+}
+
+/** Die Maße unter ihrem Ansichtenblatt: eigenes Auge, eigener Stift, sonst alles mit der Ebene. */
+function DimsRow({ layer }: { layer: Layer & GeneratorLayer }) {
+  const t = useTexts(dimTexts);
+  const shown = !layer.dimsHidden;
+  return (
+    <>
+      <span className="ui-row-btn" />
+      <span className="dims-eye">
+        <button type="button" className="ui-row-btn" aria-label={shown ? t.hide : t.show} aria-pressed={!shown} onClick={() => showDims(layer.id, !shown)}>
+          <Icon name={shown ? 'auge' : 'augeZu'} />
+        </button>
+      </span>
+      <span className={`ui-truncate flex-1 ${shown && layer.visible ? '' : 'ui-quiet'}`}>{t.dims}</span>
+      <InkChip color={dimPenOf(layer).color} />
+      <span className="ui-row-btn" />
+    </>
+  );
 }
 
 function LayerRow({ layer }: { layer: Layer }) {

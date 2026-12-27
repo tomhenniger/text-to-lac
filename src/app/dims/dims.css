@@ -17,3 +17,5 @@
 .dims-over > g > * { vector-effect: non-scaling-stroke; stroke-width: 2.5px; }
 .dims-over > g[data-tone="hover"] { opacity: 0.6; }
 .dims-label { position: absolute; transform: translate(12px, -30px); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-schrift); color: var(--color-flaeche); font-size: var(--text-sm); pointer-events: none; white-space: nowrap; }
+.dims-pen { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.dims-pen > button:first-child { flex: 1; min-width: 0; }

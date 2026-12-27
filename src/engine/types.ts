@@ -275,6 +275,10 @@ export interface GeneratorLayer {
   assetId: string | null;
   /** Handschrift für Beschriftungen, etwa Maße und Anschriften; ohne Angabe die schlichte Schrift. */
   fontId?: string | undefined;
+  /** Eigener Stift der Maße auf dem Ansichtenblatt; ohne Angabe zeichnet sie der Stift der Ebene. */
+  dimPen?: Pen | undefined;
+  /** Maße ausgeblendet: Sie behalten Auswahl, Lage und Platz, werden aber weder gezeigt noch gezeichnet. */
+  dimsHidden?: boolean | undefined;
 }
 
 export type LayerContent = TextLayer | TraceLayer | ImageStyleLayer | PathLayer | SvgLayer | GeneratorLayer;
@@ -313,6 +317,8 @@ export interface StrokeGroup {
   color: string | null;
   /** Eigener Stift der Gruppe; geht vor `color`. */
   pen?: Pen | undefined;
+  /** Maße eines Ansichtenblatts. Stift und Sichtbarkeit bekommen sie erst mit `dimInk`. */
+  dims?: true;
   strokes: Stroke[];
 }
 

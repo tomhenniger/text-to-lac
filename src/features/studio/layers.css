@@ -39,3 +39,8 @@
 .trace-busy:not(:has(p)) { display: none; }
 .disclose { display: flex; align-items: center; gap: 6px; min-height: 26px; }
 @media (pointer: coarse) { .disclose { min-height: 44px; } }
+
+/* Maße unter ihrem Ansichtenblatt: Die Linie bindet sie an ihre Ebene, das Auge sitzt unter dem Vorschaubild. */
+.dims-eye { display: grid; place-items: center; width: 36px; flex: none; }
+.ui-row[data-sub]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--color-akzent-sanft); opacity: 0; }
+.ui-row[data-sub="on"]::after { opacity: 1; }

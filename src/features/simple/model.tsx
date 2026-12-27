@@ -9,7 +9,8 @@ import { orbit } from '../../engine/model3d/camera.ts';
 import { type ParamValues, resolveParams } from '../../engine/params.ts';
 import type { Host } from '../../app/dims/controller.ts';
 import { model } from '../../engine/generators/model.ts';
-import type { Paper, SheetInfo } from '../../engine/types.ts';
+import { dimInk } from '../../engine/plot/fill.ts';
+import type { GeneratorLayer, Paper, SheetInfo } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { OptionList, Segmented, Switch } from '../../ui/choice.tsx';
@@ -22,11 +23,12 @@ import { Zoomer } from '../../ui/parts.tsx';
 import { Slider } from '../../ui/slider.tsx';
 import { Busy, Progress } from '../../ui/status.tsx';
 import { tileOf } from './catalog.ts';
-import { changeParams, type Draft, type Form, type Shown, type Turn, turnOf, turnParams, useDraft, useDrawn, useReading, useTarget } from './generator-model.ts';
+import { changeParams, type Draft, type Form, setDraft, type Shown, type Turn, turnOf, turnParams, useDraft, useDrawn, useReading, useTarget } from './generator-model.ts';
 import { texts } from './generator-texts.ts';
 import { Controls, FileRow, Foot, More, Trouble } from './generators.tsx';
 import { TileArt } from '../../app/tile-art.tsx';
 
+const DimPen = lazy(() => import('./dims-pen.tsx'));
 const DimsList = lazy(() => import('../../app/dims/list.tsx'));
 const DimsOverlay = lazy(() => import('../../app/dims/overlay.tsx'));
 
@@ -50,7 +52,7 @@ export default function ModelView({ form }: { form: Form }) {
   const v = draft.content.params;
   const { drawing } = shown;
   const host = useMemo((): Host | null => {
-    if (form !== 'blatt' || !drawing?.sheet || !drawing.place || draft.content.type !== 'generator' || !draft.content.assetId) return null;
+    if (form !== 'blatt' || !drawing?.sheet || !drawing.place || draft.content.type !== 'generator' || draft.content.dimsHidden || !draft.content.assetId) return null;
     return { key: 'entwurf', assetId: draft.content.assetId, params: resolveParams(model.params, model.upgrade!(draft.content.params)), sheet: drawing.sheet, place: drawing.place, set: (values) => changeParams('model', form, draft, values) };
   }, [form, drawing, draft]);
   const forms = <Segmented label={t.form} full={narrow} value={form} onChange={change} options={[{ value: '', label: t.single }, { value: 'blatt', label: t.sheet }, { value: 'folge', label: t.turns }]} />;
@@ -68,7 +70,7 @@ export default function ModelView({ form }: { form: Form }) {
           {form === '' && <Shades v={v} set={set} />}
         </div>
       }
-      side={<div className="gen-part">{form === 'blatt' ? <SheetSide v={v} set={set} sheet={shown.drawing?.sheet} host={host} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
+      side={<div className="gen-part">{form === 'blatt' ? <SheetSide draft={draft} set={set} sheet={shown.drawing?.sheet} host={host} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
       foot={<Foot tile={TILE} form={form} target={target} draft={draft} shown={shown} />}
     >
       <Sheet key={`${form}${draft.content.type === 'generator' ? draft.content.assetId : ''}`} form={form} draft={draft} paper={target.paper} shown={shown} set={set} host={host} />
@@ -126,7 +128,7 @@ function Sheet({ form, draft, paper, shown, set, host }: { form: Form; draft: Dr
     const at = drawing.place ?? centeredBox(paper, drawing);
     return { minX: -at.x / at.scale, minY: -at.y / at.scale, maxX: (paper.w - at.x) / at.scale, maxY: (paper.h - at.y) / at.scale };
   }, [drawing, paper]);
-  const groups = useMemo(() => (drawing ? drawing.groups.map((g) => ({ strokes: g.strokes, color: g.color ?? draft.pen.color, width: draft.pen.width })) : []), [drawing, draft.pen]);
+  const groups = useMemo(() => (drawing ? dimInk(draft.content, drawing.groups).map((g) => ({ strokes: g.strokes, color: g.color ?? g.pen?.color ?? draft.pen.color, width: g.pen?.width ?? draft.pen.width })) : []), [drawing, draft.content, draft.pen]);
   const seen = (Object.keys(VIEWS) as (keyof typeof VIEWS)[]).find((k) => Math.abs(VIEWS[k][0] - angles.yaw) < 0.5 && Math.abs(VIEWS[k][1] - angles.pitch) < 0.5 && Math.abs(angles.roll) < 0.5);
   return (
     <div className="gen-stage">
@@ -283,8 +285,11 @@ function Light({ yaw, pitch, onChange }: { yaw: number; pitch: number; onChange:
 /* --- Ansichtenblatt --- */
 
 const SHEET_MORE = ['method', 'zUp', 'crease'];
-function SheetSide({ v, set, sheet, host }: { v: ParamValues; set: Set; sheet: SheetInfo | undefined; host: Host | null }) {
+function SheetSide({ draft, set, sheet, host }: { draft: Draft; set: Set; sheet: SheetInfo | undefined; host: Host | null }) {
   const t = useTexts(texts);
+  const content = draft.content as GeneratorLayer;
+  const v = content.params;
+  const dims = (next: Pick<GeneratorLayer, 'dimPen' | 'dimsHidden'>): void => setDraft('model', 'blatt', { ...draft, content: { ...content, ...next } });
   const toggle = (key: string, name: string) => (
     <Switch checked={v[key] === true} onChange={(on) => set({ [key]: on })}>
       {name}
@@ -299,7 +304,9 @@ function SheetSide({ v, set, sheet, host }: { v: ParamValues; set: Set; sheet: S
       <div>
         <span className="ui-label">{t.dimensions}</span>
         <Suspense fallback={null}>
-          <DimsList host={host} raw={v} onChange={set} />
+          <DimsList host={host} raw={v} hidden={content.dimsHidden === true} onChange={set} onShow={() => dims({ dimsHidden: undefined })}>
+            <DimPen own={content.dimPen} base={draft.pen} onChange={(dimPen) => dims({ dimPen })} />
+          </DimsList>
         </Suspense>
       </div>
       <div className="grid gap-3">

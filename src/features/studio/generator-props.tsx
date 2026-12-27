@@ -6,6 +6,7 @@ import { historyLabel } from '../../app/layers.ts';
 import { Thumb } from '../../app/thumb.tsx';
 import { useDrawings } from '../../app/drawings.ts';
 import { generator } from '../../engine/generators/index.ts';
+import { dimInk } from '../../engine/plot/fill.ts';
 import { formatViews, parseViews } from '../../engine/generators/model.ts';
 import { orbit, VIEWS } from '../../engine/model3d/camera.ts';
 import { type Param, type ParamValues, resolveParams } from '../../engine/params.ts';
@@ -137,7 +138,7 @@ function Turn({ layer, values }: { layer: Gen; values: ParamValues }) {
     },
     move: (e, s) => turn(s.from, (s.x - e.clientX) / 2, (e.clientY - s.y) / 2),
   });
-  const groups = useMemo(() => (drawing?.groups ?? []).map((g) => ({ strokes: g.strokes, width: 0.5 })), [drawing]);
+  const groups = useMemo(() => dimInk(layer, drawing?.groups ?? []).map((g) => ({ strokes: g.strokes, width: 0.5 })), [layer, drawing]);
   const still = values.layout === 'technical';
   return (
     <>

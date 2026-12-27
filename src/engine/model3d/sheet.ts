@@ -49,6 +49,8 @@ export interface TechnicalSheet {
   ortho: ViewStyle;
   iso: ViewStyle;
   text: SheetText;
+  /** Breite des Stifts für die Maße; ohne Angabe die der Zeichnung. */
+  dimPen?: number;
 }
 
 export interface PlacedView {
@@ -66,7 +68,10 @@ export interface SheetResult {
   annotations: Record<Ortho, Annotation>;
   /** Schriftfeld. */
   title: Rect | null;
+  /** Die Zeichnung ohne Maße: Ansichten, Mittellinien, Marken, Rahmen und Schriftfeld. */
   strokes: Stroke[];
+  /** Maßlinien, Hilfslinien, Pfeile, Zahlen und Hinweislinien. */
+  dimStrokes: Stroke[];
   scale: number;
   /** Maßstab der Raumansicht; sie darf kleiner sein, damit die übrigen Ansichten groß bleiben. */
   isoScale: number;
@@ -102,7 +107,8 @@ function sameDim(a: Measure, b: Measure): boolean {
 export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, lettering: Lettering): Job<SheetResult> {
   const r = yield* compose(mesh, o, pen, lang, lettering);
   if (!o.put?.size) return r;
-  const astray = r.dims.filter((d) => o.put!.has(d.id) && d.strokes.some((s) => s.some(([x, y]) => x < pen || y < pen || x > o.w - pen || y > o.h - pen)));
+  const by = o.dimPen ?? pen;
+  const astray = r.dims.filter((d) => o.put!.has(d.id) && d.strokes.some((s) => s.some(([x, y]) => x < by || y < by || x > o.w - by || y > o.h - by)));
   if (!astray.length) return r;
   return yield* compose(mesh, { ...o, put: new Map([...o.put].filter(([id]) => !astray.some((d) => d.id === id))) }, pen, lang, lettering);
 }
@@ -110,6 +116,7 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
 function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, lettering: Lettering): Job<SheetResult> {
   const [w, d, h] = [0, 1, 2].map((k) => mesh.max[k]! - mesh.min[k]!) as [number, number, number];
   const first = o.method === 'first';
+  const dimPen = o.dimPen ?? pen;
   const views = camsOf(o.method);
   const cams: Record<PlacedView['name'], Camera> = {
     ...views,
@@ -156,23 +163,25 @@ function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, letter
     const key = `${name} ${s} ${name === 'side' && loose && !cut} ${here.map((m) => m.id).join(' ')}`;
     let notes = annotated.get(key);
     if (!notes) {
-      notes = annotate(here, o.dimensions === 'all' ? all.axes : [], { camera: cams[name], center: middle, scale: s, half: [v.x1, v.y1], blocks, pen, lang, lettering });
+      notes = annotate(here, o.dimensions === 'all' ? all.axes : [], { camera: cams[name], center: middle, scale: s, half: [v.x1, v.y1], blocks, pen: dimPen, lang, lettering });
       annotated.set(key, notes);
     }
     // Was jemand von Hand gesetzt hat, darf den Maßstab nicht ändern.
-    const strokes = [...fixed, ...inkOf(notes, (id) => !o.put?.has(id))];
+    const dims = inkOf(notes, (id) => !o.put?.has(id));
+    fixed.push(...notes.centers);
     if (name === 'front' && loose && !cut) {
-      const b = bbox(strokes);
-      strokes.push(...viewArrow(first ? Math.min(b?.minX ?? v.x0, v.x0) - 2 : Math.max(b?.maxX ?? v.x1, v.x1) + 2, 0, first ? 1 : -1, lettering));
+      const b = bbox([...fixed, ...dims]);
+      fixed.push(...viewArrow(first ? Math.min(b?.minX ?? v.x0, v.x0) - 2 : Math.max(b?.maxX ?? v.x1, v.x1) + 2, 0, first ? 1 : -1, lettering));
     }
-    return { strokes, notes };
+    return { strokes: fixed, dims, notes };
   };
   const middle: Vec3 = center(exact);
   const annotated = new Map<string, Annotation>();
-  const extent = (name: Ortho, s: number, { strokes }: Marks): Extent => {
+  const extent = (name: Ortho, s: number, { strokes, dims }: Marks): Extent => {
     const v = flat(name, s);
-    const b = bbox(strokes);
-    return { l: Math.max(-v.x0, -(b?.minX ?? 0)) + pen, r: Math.max(v.x1, b?.maxX ?? 0) + pen, t: Math.max(-v.y0, -(b?.minY ?? 0)) + pen, b: Math.max(v.y1, b?.maxY ?? 0) + pen };
+    const [b, d] = [bbox(strokes), bbox(dims)];
+    const side = (view: number, ink = 0, dim = 0): number => Math.max(Math.max(view, ink) + pen, dim + dimPen);
+    return { l: side(-v.x0, b ? -b.minX : 0, d ? -d.minX : 0), r: side(v.x1, b?.maxX, d?.maxX), t: side(-v.y0, b ? -b.minY : 0, d ? -d.minY : 0), b: side(v.y1, b?.maxY, d?.maxY) };
   };
   const isoScales = (s: number): number[] => {
     const all = SCALES.filter((k) => k < s - 1e-12 && k >= s / 5 && Math.max(iw, ih) * k >= ISO_LEAST);
@@ -247,6 +256,7 @@ function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, letter
   const { s: scale, isoScale, spots } = plan;
 
   const strokes: Stroke[] = [];
+  const dimStrokes: Stroke[] = [];
   const placed: PlacedView[] = [];
   for (let i = 0; i < NAMES.length; i++) {
     const name = NAMES[i]!;
@@ -264,7 +274,10 @@ function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, letter
       // Schräg gesehen liegt die Mitte des Modells nicht in der Mitte des Bildes.
       x -= ((isoBox.minX + isoBox.maxX) / 2) * k;
       y -= ((isoBox.minY + isoBox.maxY) / 2) * k;
-    } else strokes.push(...move([...plan.marks[name].strokes, ...inkOf(plan.marks[name].notes, (id) => o.put?.has(id) === true, false)], x, y));
+    } else {
+      strokes.push(...move(plan.marks[name].strokes, x, y));
+      dimStrokes.push(...move(inkOf(plan.marks[name].notes), x, y));
+    }
     strokes.push(...move(r.strokes, x, y));
     placed.push({ name, x, y, box: r.box, half: name === 'iso' ? [(iw * k) / 2, (ih * k) / 2] : [(sizes[name][0] * k) / 2, (sizes[name][1] * k) / 2] });
   }
@@ -285,7 +298,7 @@ function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, letter
     return { id: m.id, kind: m.kind, what: m.what, text: m.text, count: m.count, view: m.view, state: ink ? 'shown' : o.off?.has(m.id) ? 'off' : 'crowded', strokes: move(strokes, x, y), at, leads };
   });
   for (const id of own.lost) dims.push({ id, kind: 'distance', what: 'own', text: '', count: 1, view: 'front', state: 'lost', strokes: [], at: [0, 0], leads: id });
-  return { strokes, scale, isoScale, tooLarge: o.scale !== null && !wanted, views: placed, dims, annotations: { front: shown.front.notes, side: shown.side.notes, top: shown.top.notes }, title: plan.titled ? { x: o.w - title.w, y: o.h - title.h, w: title.w, h: title.h } : null };
+  return { strokes, dimStrokes, scale, isoScale, tooLarge: o.scale !== null && !wanted, views: placed, dims, annotations: { front: shown.front.notes, side: shown.side.notes, top: shown.top.notes }, title: plan.titled ? { x: o.w - title.w, y: o.h - title.h, w: title.w, h: title.h } : null };
 }
 
 /** Platz für den eigenen Maßstab unter der Raumansicht. */
@@ -300,7 +313,10 @@ interface Plan {
   missing: number;
 }
 interface Marks {
+  /** Marken der Zeichnung: Schnittlinie, Blickpfeil, Mittellinien. */
   strokes: Stroke[];
+  /** Tinte der Maße, die das Blatt selbst gesetzt hat. */
+  dims: Stroke[];
   notes: Annotation;
 }
 

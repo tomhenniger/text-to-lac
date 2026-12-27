@@ -1,10 +1,14 @@
 import type { Box } from '../geometry.ts';
 import { NO_OFFSET, type Offset } from '../output/guard.ts';
 import { type Margins, writableArea } from '../place.ts';
-import type { Layer, LayerBase, LayerContent, Paper } from '../types.ts';
+import type { Layer, LayerBase, LayerContent, Paper, StrokeGroup } from '../types.ts';
 
 /** Füllt diese Ebene immer das ganze Papier? Dann zählen ihre gespeicherte Lage, Größe und Spiegelung nicht. */
 export const fillsPaper = (l: LayerContent): boolean => l.type === 'generator' && l.generator === 'model' && l.params.layout === 'technical';
+
+/** Gibt den Maßen eines Ansichtenblatts ihren eigenen Stift und lässt ausgeblendete weg, ohne neu zu zeichnen. */
+export const dimInk = (l: LayerContent, groups: readonly StrokeGroup[]): readonly StrokeGroup[] =>
+  l.type === 'generator' && (l.dimPen || l.dimsHidden) ? groups.flatMap((g) => (!g.dims ? g : l.dimsHidden ? [] : { ...g, pen: l.dimPen })) : groups;
 
 /** Eine Zeichnung mit Rahmen braucht weniger Rand als ein Brief: 10 mm wie in DIN EN ISO 5457, auf kleinen Karten weniger. */
 function frameMargins(paper: Paper): Margins {

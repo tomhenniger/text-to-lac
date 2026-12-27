@@ -1,10 +1,8 @@
-import { create } from 'zustand';
-import { applyInk, type Ink, inkOf, penId, replacePen } from '../engine/pens.ts';
+import { applyInk, inkOf, replacePen } from '../engine/ink.ts';
+import { penId } from '../engine/pens.ts';
 import type { Label, Layer, Pen } from '../engine/types.ts';
 import { edit, useEditor } from './editor.ts';
-
-/** Zwischenablage für „Stift kopieren“: Stift, Strichstärke, Zweitstrich und bei Text die Automatik. */
-export const useInk = create<{ copied: Ink | null }>(() => ({ copied: null }));
+import { useInk } from './ink.ts';
 
 const layer = (id: string): Layer | undefined => useEditor.getState().doc.layers.find((l) => l.id === id);
 

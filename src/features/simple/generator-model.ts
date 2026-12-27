@@ -11,6 +11,7 @@ import { formatViews, parseViews } from '../../engine/generators/model.ts';
 import { newDoc } from '../../engine/papers.ts';
 import { defaults, type Param, type ParamValues } from '../../engine/params.ts';
 import type { LayerDrawing } from '../../engine/plot/document.ts';
+import { layerSignature } from '../../engine/plot/signature.ts';
 import { photoStyle } from '../../engine/trace/styles.ts';
 import type { GeneratorLayer, ImageStyleLayer, Label, Layer, Paper, Pen } from '../../engine/types.ts';
 import { editLayer, openDoc, useEditor, usualPaper } from '../../store/editor.ts';
@@ -152,7 +153,7 @@ export function useDraft(tile: Tile, form: Form, target: Target): Draft | null {
 }
 function contentOf(l: Piece): Content {
   if (l.type === 'image') return { type: 'image', imageId: l.imageId, width: l.width, style: l.style, params: l.params, palette: l.palette, fontId: l.fontId };
-  return { type: 'generator', generator: l.generator, params: l.params, assetId: l.assetId };
+  return { type: 'generator', generator: l.generator, params: l.params, assetId: l.assetId, dimPen: l.dimPen, dimsHidden: l.dimsHidden };
 }
 export const setDraft = (tile: string, form: Form, draft: Draft): void => useDrafts.setState({ [keyOf(tile, form)]: draft });
 const dropDrafts = (): void => useDrafts.setState({}, true);
@@ -213,14 +214,15 @@ export interface Shown {
   stopped: boolean;
 }
 interface Result {
-  layer: Layer | null;
+  /** Wovon die Zeichnung abhängt; eine andere Farbe ergibt dieselben Striche. */
+  key: string;
   coarse: boolean;
   drawing: LayerDrawing | null;
   progress: number | null;
   error: Label | null;
   stopped: boolean;
 }
-const EMPTY: Result = { layer: null, coarse: false, drawing: null, progress: null, error: null, stopped: false };
+const EMPTY: Result = { key: '', coarse: false, drawing: null, progress: null, error: null, stopped: false };
 const PATIENCE = 1500;
 /** Zeichnung des Entwurfs. Bis die neue da ist, bleibt die alte stehen; beim Drehen kommt sie grob. */
 export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: () => void; retry: () => void; summary: Summary | null } {
@@ -228,6 +230,7 @@ export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: (
   const [round, setRound] = useState(0);
   const coarse = useGesturing((s) => s.active) && draft?.content.type === 'generator' && draft.content.generator === 'model';
   const layer = useMemo(() => (draft ? ({ id: 'entwurf', name: 'entwurf', visible: true, locked: false, transform: { x: 0, y: 0, scale: 1, rotation: 0 }, pen: draft.pen, process: 'draw', ...draft.content } as Layer) : null), [draft]);
+  const key = useMemo(() => (layer ? layerSignature(layer, paper) : ''), [layer, paper]);
   const job = useRef<{ stop: AbortController; started: number } | null>(null);
   useEffect(() => {
     if (!layer) return;
@@ -241,16 +244,18 @@ export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: (
         const last = latest();
         if (last) job.current = null;
         // Auch ein überholtes Bild zeigt beim Ziehen, wohin es geht.
-        setR((s) => (last ? { layer, coarse, drawing, progress: null, error: null, stopped: false } : { ...s, drawing }));
+        setR((s) => (last ? { key, coarse, drawing, progress: null, error: null, stopped: false } : { ...s, drawing }));
       },
       (e: unknown) => {
         if (!latest()) return;
         job.current = null;
         const stopped = e instanceof DOMException && e.name === 'AbortError';
-        setR((s) => ({ ...s, layer, coarse, progress: null, stopped, error: stopped ? null : errorLabel(e) }));
+        setR((s) => ({ ...s, key, coarse, progress: null, stopped, error: stopped ? null : errorLabel(e) }));
       },
     );
-  }, [layer, paper, coarse, round]);
+    // `key` steht für Ebene und Papier.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, coarse, round]);
   useEffect(
     () => () => {
       const last = job.current;
@@ -259,14 +264,14 @@ export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: (
     },
     [],
   );
-  const busy = layer !== null && (r.layer !== layer || r.coarse !== coarse);
+  const busy = layer !== null && (r.key !== key || r.coarse !== coarse);
   const drawing = layer ? r.drawing : null;
   const summary = useMemo(() => {
     if (!layer || busy || !drawing?.groups.length) return null;
     const doc = { ...newDoc('entwurf', '', paper), layers: [layer] };
     return summarize(doc, new Map([[layer.id, { drawing, state: 'ready' as const, progress: null, error: null }]]));
   }, [layer, busy, drawing, paper]);
-  return { drawing, busy, progress: busy ? r.progress : null, error: busy ? null : r.error, stopped: !busy && r.stopped, summary, cancel: () => job.current?.stop.abort(), retry: () => (setR((s) => ({ ...s, layer: null })), setRound(round + 1)) };
+  return { drawing, busy, progress: busy ? r.progress : null, error: busy ? null : r.error, stopped: !busy && r.stopped, summary, cancel: () => job.current?.stop.abort(), retry: () => (setR((s) => ({ ...s, key: '' })), setRound(round + 1)) };
 }
 
 /* --- Aufs Blatt --- */

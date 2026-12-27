@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { localText } from '../../engine/model3d/measures.ts';
 import type { ParamValues } from '../../engine/params.ts';
 import type { SheetDim } from '../../engine/types.ts';
@@ -9,6 +9,7 @@ import { useDensity } from '../../ui/context.tsx';
 import { Notice } from '../../ui/status.tsx';
 import { autoPlace, dimParams, type Host, isOwn, isPlaced, ownOf, removeDim, setOff, switchOwn, targetsOf } from './controller.ts';
 import { startAdding, stopDims, useDims } from './state.ts';
+import { dimTexts } from './texts.ts';
 import './dims.css';
 
 const texts = defineTexts({
@@ -64,15 +65,17 @@ const texts = defineTexts({
 const KINDS = ['outer', 'diameter', 'radius', 'distance', 'depth', 'angle'] as const;
 type Mode = 'none' | 'outer' | 'all';
 
-/** Welche Maße aufs Ansichtenblatt kommen: Umfang, jedes einzeln und eigene. */
-export default function DimsList({ host, raw, onChange }: { host: Host | null; raw: ParamValues; onChange: (values: ParamValues) => void }) {
+/** Welche Maße aufs Ansichtenblatt kommen: Umfang, jedes einzeln und eigene. `children`: ihr Stift. */
+export default function DimsList({ host, raw, hidden, onChange, onShow, children }: { host: Host | null; raw: ParamValues; hidden: boolean; onChange: (values: ParamValues) => void; onShow: () => void; children: ReactNode }) {
   const t = useTexts(texts);
+  const d = useTexts(dimTexts);
   const mode = dimParams(raw).dimensions as Mode;
-  useEffect(() => stopDims, []);
+  useEffect(() => stopDims, [hidden]);
   return (
     <div className="dims">
       <Segmented full label={t.dims} value={mode} onChange={(dimensions) => { stopDims(); onChange({ dimensions }); }} options={[{ value: 'none', label: t.none }, { value: 'outer', label: t.outer }, { value: 'all', label: t.all }]} />
-      {mode !== 'none' && host && <Choice host={host} />}
+      {mode !== 'none' && children}
+      {mode !== 'none' && (hidden ? <Notice tone="info" title={d.hidden} actions={<Button onClick={onShow}>{d.show}</Button>} /> : host && <Choice host={host} />)}
     </div>
   );
 }

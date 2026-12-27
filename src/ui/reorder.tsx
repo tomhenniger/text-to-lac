@@ -1,11 +1,11 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useTexts } from '../i18n/index.ts';
 import { announce, useGesture } from './context.tsx';
 import { glide, ms, ease, reducedMotion } from './motion.ts';
 import { texts } from './texts.ts';
 
 interface Drag {
-  /** Zeilenhöhe beim Greifen. */
+  /** Höhe einer Zeile beim Greifen; mit Unterzeile zählt ein Eintrag doppelt. */
   h: number;
   id: string;
   from: number;
@@ -22,12 +22,21 @@ export interface RowState {
   selected: boolean;
 }
 
+/** Fest angehängte Zeile unter einem Eintrag: auswählbar, zieht mit ihm um und lässt sich nicht einzeln greifen. */
+export interface SubRow {
+  selected: boolean;
+  onSelect: (how: How) => void;
+  content: ReactNode;
+}
+/** Schlüssel der Unterzeile; ein Umbruch kommt in Kennungen nicht vor. */
+const subOf = (id: string): string => `${id}\n`;
+
 /**
  * Liste zum Umordnen. Ziehen: Die Zeile klebt am Zeiger, die anderen rücken nach, sobald ihre Mitte überschritten ist.
  * Tastatur: Leertaste greift, Pfeile verschieben, Escape bricht ab. `tree` zeichnet die Liste als `treegrid` aus,
  * weil Ebenenzeilen eigene Knöpfe enthalten.
  */
-export function ReorderList<T extends { id: string }>({ label, items, onReorder, selected = [], onSelect, onActivate, tall, tree, render, className = '' }: {
+export function ReorderList<T extends { id: string }>({ label, items, onReorder, selected = [], onSelect, onActivate, tall, tree, sub, render, className = '' }: {
   label: string;
   items: readonly T[];
   onReorder: (ids: string[]) => void;
@@ -38,6 +47,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
   onActivate?: (id: string) => void;
   tall?: boolean;
   tree?: boolean;
+  sub?: (item: T) => SubRow | null;
   render: (item: T, state: RowState) => ReactNode;
   className?: string;
 }) {
@@ -51,6 +61,14 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
   const [focused, setFocused] = useState<string | null>(null);
 
   const order = items.map((i) => i.id);
+  const subs = items.map((i) => sub?.(i) ?? null);
+  /** Alle Zeilen von oben nach unten, auch die angehängten. */
+  const lines = order.flatMap((id, i) => (subs[i] ? [id, subOf(id)] : [id]));
+  /** So viele Zeilen stehen über dem Eintrag `i`. */
+  const above = (i: number): number => order.slice(0, i).reduce((n, _, k) => n + size(k), 0);
+  const size = (i: number): number => (subs[i] ? 2 : 1);
+  /** So viele Zeilen rückt der gezogene Eintrag weiter. */
+  const travel = (from: number, to: number): number => (to > from ? above(to + 1) - above(from + 1) : above(to) - above(from));
   const key = order.join('\n');
 
   // Neue Reihenfolge, egal ob gezogen oder widerrufen: Jede Zeile kommt von dort, wo sie eben noch zu sehen war.
@@ -59,7 +77,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
       const from = before.current.get(id);
       el.style.transition = 'none';
       el.style.transform = '';
-      if (from) glide(el, from, { duration: 'feder', ease: id === dropped.current ? 'feder' : 'feder-fest' });
+      if (from) glide(el, from, { duration: 'feder', ease: id.trimEnd() === dropped.current ? 'feder' : 'feder-fest' });
     }
     dropped.current = null;
     before.current.clear();
@@ -71,18 +89,24 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     };
   }, [key]);
 
+  const keep = (key: string, el: HTMLElement | null): void => void (el ? rows.current.set(key, el) : rows.current.delete(key));
   const height = (): number => rows.current.get(order[0]!)?.offsetHeight ?? 31;
   /** Schiebt die übrigen Zeilen zur Seite, solange gezogen wird. */
-  const shift = useCallback((d: Drag, h: number, ids: readonly string[]) => {
-    ids.forEach((id, i) => {
+  const shift = (d: Drag): void =>
+    order.forEach((id, i) => {
       if (id === d.id) return;
-      const el = rows.current.get(id);
-      if (!el) return;
-      const by = i > d.from && i <= d.to ? -h : i < d.from && i >= d.to ? h : 0;
-      el.style.transition = reducedMotion() ? 'none' : `transform ${ms('feder')}ms ${ease('feder-fest')}`;
-      el.style.transform = by ? `translateY(${by}px)` : '';
+      const by = (i > d.from && i <= d.to ? -d.h : i < d.from && i >= d.to ? d.h : 0) * size(d.from);
+      style(id, by ? `translateY(${by}px)` : '', reducedMotion() ? 'none' : `transform ${ms('feder')}ms ${ease('feder-fest')}`);
     });
-  }, []);
+  /** Bewegt eine Zeile samt der angehängten. */
+  const style = (id: string, transform: string, transition?: string): void => {
+    for (const key of [id, subOf(id)]) {
+      const el = rows.current.get(key);
+      if (!el) continue;
+      if (transition !== undefined) el.style.transition = transition;
+      el.style.transform = transform;
+    }
+  };
   const clear = (): void => {
     for (const el of rows.current.values()) {
       el.style.transition = '';
@@ -97,7 +121,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     if (cancelled || d.to === d.from) {
       const rects = [...rows.current].map(([id, el]) => [id, el, el.getBoundingClientRect()] as const);
       clear();
-      for (const [id, el, from] of rects) glide(el, from, { duration: 'feder', ease: id === d.id ? 'feder' : 'feder-fest' });
+      for (const [id, el, from] of rects) glide(el, from, { duration: 'feder', ease: id.trimEnd() === d.id ? 'feder' : 'feder-fest' });
       if (cancelled && d.keyboard) announce(t.dropCancelled);
       return;
     }
@@ -121,12 +145,15 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     const follow = (): void => {
       const d = live!;
       const by = y - y0 + (scroller?.scrollTop ?? 0) - scroll0;
-      const limited = Math.max(-d.from * h - 6, Math.min((order.length - 1 - d.from) * h + 6, by));
-      row.style.transform = `translateY(${limited}px) scale(1.03)`;
-      const to = Math.max(0, Math.min(order.length - 1, d.from + Math.round(limited / h)));
+      const limited = Math.max(travel(d.from, 0) * h - 6, Math.min(travel(d.from, order.length - 1) * h + 6, by));
+      style(id, `translateY(${limited}px) scale(1.03)`);
+      // Weiter geht es, sobald die Mitte des Nachbarn überschritten ist.
+      let to = d.from;
+      while (to < order.length - 1 && limited > (travel(d.from, to + 1) - size(to + 1) / 2) * h) to++;
+      while (to > 0 && to <= d.from && limited < (travel(d.from, to - 1) + size(to - 1) / 2) * h) to--;
       if (to !== d.to) {
         live = { ...d, to };
-        shift(live, h, order);
+        shift(live);
         setDrag(live);
       }
     };
@@ -144,7 +171,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     const lift = (): void => {
       live = { id, from: index, to: index, h, keyboard: false };
       row.setPointerCapture(pointerId);
-      row.style.transition = 'none';
+      style(id, '', 'none');
       gesture(true);
       setDrag(live);
       follow();
@@ -195,6 +222,27 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     row.addEventListener('touchmove', still, { passive: false });
   };
 
+  /** Mit den Pfeilen zur nächsten Zeile. Eine Auswahl über mehrere Einträge überspringt die angehängten. */
+  const goTo = (from: string, step: number, as: How): void => {
+    let at = lines.indexOf(from) + step;
+    if (as === 'range' && !order.includes(lines[at]!)) at += step;
+    const key = lines[at];
+    if (!key) return;
+    rows.current.get(key)?.focus();
+    if (order.includes(key)) onSelect?.(key, as);
+    else subs[order.indexOf(key.trimEnd())]?.onSelect(as);
+  };
+  const onSubKey = (e: KeyboardEvent<HTMLElement>, id: string, row: SubRow): void => {
+    if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey) return;
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (step) goTo(subOf(id), step, 'only');
+    else if (e.key === 'ArrowLeft') goTo(subOf(id), -1, 'only');
+    else if (e.key === 'ArrowRight') e.currentTarget.querySelector('button')?.focus();
+    else if (e.key === 'Enter' || e.key === ' ') row.onSelect(how(e));
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>, id: string, index: number): void => {
     if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey) return;
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -203,10 +251,8 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
       if (step) {
         const to = Math.max(0, Math.min(order.length - 1, drag.to + step));
         const next = { ...drag, to };
-        const el = rows.current.get(drag.id)!;
-        el.style.transition = reducedMotion() ? 'none' : `transform ${ms('mittel')}ms ${ease('ruhig')}`;
-        el.style.transform = `translateY(${(to - drag.from) * h}px) scale(1.03)`;
-        shift(next, h, order);
+        style(drag.id, `translateY(${travel(drag.from, to) * h}px) scale(1.03)`, reducedMotion() ? 'none' : `transform ${ms('mittel')}ms ${ease('ruhig')}`);
+        shift(next);
         setDrag(next);
         announce(t.moved(to + 1, order.length));
       } else if (e.key === ' ' || e.key === 'Enter') finish(drag, false);
@@ -217,32 +263,28 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
     }
     if (e.key === ' ') {
       const d = { id, from: index, to: index, h, keyboard: true };
-      rows.current.get(id)!.style.transform = 'scale(1.03)';
+      style(id, 'scale(1.03)');
       setDrag(d);
       announce(t.grabbed(index + 1, order.length));
     } else if (e.key === 'Enter' && onActivate) onActivate(id);
-    else if (step && order[index + step]) {
-      rows.current.get(order[index + step]!)?.focus();
-      onSelect?.(order[index + step]!, e.shiftKey ? 'range' : 'only');
-    } else if (e.key === 'ArrowRight') e.currentTarget.querySelector('button')?.focus();
+    else if (step && lines[lines.indexOf(id) + step]) goTo(id, step, e.shiftKey ? 'range' : 'only');
+    else if (e.key === 'ArrowRight') e.currentTarget.querySelector('button')?.focus();
     else return;
     e.preventDefault();
     e.stopPropagation();
   };
 
-  const tabStop = focused && order.includes(focused) ? focused : (selected.find((id) => order.includes(id)) ?? order[0]);
+  const tabStop = focused && lines.includes(focused) ? focused : (selected.find((id) => order.includes(id)) ?? order[0]);
   return (
     <div ref={list} className={`ui-reorder ${className}`} role={tree ? 'treegrid' : 'list'} aria-label={label} aria-multiselectable={tree || undefined}>
-      {drag && drag.to !== drag.from && <i className="ui-gap" style={{ transform: `translateY(${(drag.to > drag.from ? drag.to + 1 : drag.to) * drag.h}px)` }} />}
+      {drag && drag.to !== drag.from && <i className="ui-gap" style={{ transform: `translateY(${above(drag.to > drag.from ? drag.to + 1 : drag.to) * drag.h}px)` }} />}
       {items.map((item, i) => {
         const state = { lifted: drag?.id === item.id, selected: selected.includes(item.id) };
+        const below = subs[i];
         return (
+          <Fragment key={item.id}>
           <div
-            key={item.id}
-            ref={(el) => {
-              if (el) rows.current.set(item.id, el);
-              else rows.current.delete(item.id);
-            }}
+            ref={(el) => keep(item.id, el)}
             className="ui-row"
             role={tree ? 'row' : 'listitem'}
             aria-level={tree ? 1 : undefined}
@@ -260,6 +302,24 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
           >
             {tree ? <div role="gridcell" className="contents">{render(item, state)}</div> : render(item, state)}
           </div>
+          {below && (
+            <div
+              ref={(el) => keep(subOf(item.id), el)}
+              className="ui-row"
+              role="row"
+              aria-level={2}
+              aria-selected={below.selected}
+              tabIndex={subOf(item.id) === tabStop ? 0 : -1}
+              data-sub={state.selected ? 'on' : ''}
+              data-lifted={state.lifted || undefined}
+              onFocus={() => setFocused(subOf(item.id))}
+              onClick={(e) => (e.target as HTMLElement).closest('button') === null && below.onSelect(how(e))}
+              onKeyDown={(e) => onSubKey(e, item.id, below)}
+            >
+              <div role="gridcell" className="contents">{below.content}</div>
+            </div>
+          )}
+          </Fragment>
         );
       })}
     </div>

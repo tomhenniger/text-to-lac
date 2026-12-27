@@ -1,48 +1,32 @@
-import type { CanvasTool, Paint, SceneItem, SheetView } from '../../ui/canvas/index.ts';
-import { drawLabel, itemAt, sheetBox as boxOnSheet } from '../../ui/canvas/index.ts';
-import { historyLabel } from '../../app/layers.ts';
+import type { CanvasTool, Paint, SceneItem, SheetView, ToolEvent } from '../../ui/canvas/index.ts';
+import { drawLabel, inkAt, itemAt, sheetBox as boxOnSheet } from '../../ui/canvas/index.ts';
 import { textsOf } from '../../i18n/index.ts';
 import { useEditor } from '../../store/editor.ts';
-import { pickInk } from '../../store/pens.ts';
+import { dimPenOf } from './dims-pen.ts';
 import { layerOf } from './edit.ts';
+import { dropper } from './pen-moves.ts';
 import { penShort } from './pens.ts';
-import { markText } from './text-pens.ts';
-import { markedRange, setStudio, useStudio, useTextEdit } from './state.ts';
+import { setStudio, useStudio } from './state.ts';
 import { penTexts } from './texts.ts';
-
-/** Pipette: Ein Klick holt den Stift einer anderen Ebene, mit Umschalt gibt er den eigenen dorthin. */
-export function dropper(from: string, give: boolean): void {
-  const { selection } = useEditor.getState();
-  const own = selection[0];
-  if (!own) return;
-  const source = layerOf(from);
-  if (!source) return;
-  if (give) pickInk(own, [from], historyLabel([from], 'mit übertragenem Stift', 'Pen handed to'));
-  else {
-    const range = selection.length === 1 ? markedRange(useTextEdit.getState(), own) : null;
-    if (range) markText(own, range, source.pen);
-    else pickInk(from, selection, historyLabel(selection, 'mit übernommenem Stift', 'Picked up pen for'));
-    setStudio({ pen: source.pen });
-  }
-  if (!give) setStudio({ pipette: false, target: null });
-}
 
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M2 22l1-1h3l9-9-3-3-9 9v3l-1 1zM10 7l7 7 1.500-1.500-1.500-1.500 3-3a3 3 0 0 0-4-4l-3 3L11.500 5.500z" fill="#fff" stroke="#1a1f1c" stroke-width="1.500" stroke-linejoin="round"/></svg>')}") 2 22, crosshair`;
 /** Auch von einer gesperrten Ebene darf man den Stift holen. */
 const unlocked = (view: SheetView): SceneItem[] => view.props!.items.map((i) => ({ ...i, locked: false }));
-let over: { id: string; at: readonly [number, number]; give: boolean } | null = null;
+/** Liegt unter dem Zeiger ein Maß? Dann gilt dessen Stift. */
+const onDims = (hit: SceneItem, e: ToolEvent, view: SheetView): boolean => inkAt(hit, e.point, 6 / view.camera.scale)?.dims === true;
+let over: { id: string; dims: boolean; at: readonly [number, number]; give: boolean } | null = null;
 
 export const pipetteTool: CanvasTool = {
   id: 'pipette',
   cursor: CURSOR,
   down(e, view) {
     const hit = itemAt(e.shift ? view.props!.items : unlocked(view), e.point, 6 / view.camera.scale);
-    if (hit) dropper(hit.id, e.shift);
+    if (hit) dropper(hit.id, e.shift, onDims(hit, e, view));
     return true;
   },
   hover(e, view) {
     const hit = itemAt(unlocked(view), e.point, 6 / view.camera.scale);
-    over = hit && { id: hit.id, at: e.screen, give: e.shift };
+    over = hit && { id: hit.id, dims: onDims(hit, e, view), at: e.screen, give: e.shift };
     const id = hit?.id ?? null;
     if (useStudio.getState().target !== id) setStudio({ target: id });
   },
@@ -58,7 +42,8 @@ export const pipetteTool: CanvasTool = {
     if (!over || !layer || !view.pointer) return;
     const t = textsOf(penTexts);
     const own = layerOf(useEditor.getState().selection[0]);
-    const pen = over.give ? (own?.pen ?? layer.pen) : layer.pen;
+    const from = over.give ? (own ?? layer) : layer;
+    const pen = (over.give ? useStudio.getState().dims : over.dims) ? dimPenOf(from) : from.pen;
     const [x, y] = [Math.max(4, Math.min(view.w - 220, over.at[0] + 14)), Math.max(4, over.at[1] - 34)];
     drawLabel(p, `      ${over.give ? t.give(penShort(pen), layer.name) : t.take(penShort(pen))}`, [x, y]);
     p.ctx.fillStyle = pen.color;

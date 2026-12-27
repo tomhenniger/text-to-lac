@@ -1,11 +1,11 @@
 import { openFiles, pickFiles } from '../../app/files.ts';
 import type { Command, Context } from '../../app/feature.ts';
-import { align, type Edge, historyLabel, movable, raised, removeLayers, reorder, setLocked, setVisible, turn } from '../../app/layers.ts';
+import { align, type Edge, movable, raised, removeLayers, reorder, setLocked, setVisible, turn } from '../../app/layers.ts';
 import { useDims } from '../../app/dims/state.ts';
 import { useRenaming } from '../../app/ui-state.ts';
 import { chooseTool, SELECT } from '../../app/tool.ts';
 import type { Label, Layer } from '../../engine/types.ts';
-import { copyInk, pasteInk, useInk } from '../../store/pens.ts';
+import { useInk } from '../../store/ink.ts';
 import { setSettings } from '../../store/settings.ts';
 import type { IconName } from '../../ui/icon.tsx';
 import { setStudio, useDraft, useNodes, useStrokes, useStudio, useTextEdit } from './state.ts';
@@ -18,6 +18,7 @@ const pro = (c: Context): boolean => c.mode === 'pro';
 const alone = (c: Context): boolean => c.layers.length === 1 && !c.layers[0]!.locked;
 const only = (...types: Layer['type'][]) => (c: Context): boolean => alone(c) && types.includes(c.layers[0]!.type);
 const edits = () => import('./edit.ts');
+const pens = () => import('./pen-moves.ts');
 
 /** Was die Löschtaste trifft: erst der Anker, dann der Strich, dann die Ebene. */
 const inner = (c: Context): (() => unknown) | null => {
@@ -90,8 +91,8 @@ export const layerCommands: readonly Command[] = [
   { id: 'studio.split-pens', menu: 'layer', group: 30, order: 20, icon: 'palette', label: { de: 'Nach Farben auf Stifte aufteilen', en: 'Split into pens by color' }, words: 'ebenen trennen separate layers', when: pro, enabled: free, run: (c) => convert(c.selection, true) },
   { id: 'studio.smooth-strokes', icon: 'wellen', label: { de: 'Gewählte Striche glätten', en: 'Smooth selected strokes' }, when: pro, enabled: strokes, run: async () => (await import('./stroke-tool.ts')).smoothStrokes() },
   { id: 'studio.join-strokes', icon: 'kette', label: { de: 'Gewählte Striche verbinden', en: 'Join selected strokes' }, when: pro, enabled: strokes, run: async () => (await import('./stroke-tool.ts')).joinPicked() },
-  { id: 'studio.pen-copy', menu: 'edit', group: 30, order: 0, icon: 'kopie', label: { de: 'Stift kopieren', en: 'Copy pen' }, words: 'farbe breite color width style', shortcut: 'Alt+Mod+C', when: pro, enabled: some, run: (c) => copyInk(c.selection[0]!) },
-  { id: 'studio.pen-paste', menu: 'edit', group: 30, order: 10, icon: 'einfuegen', label: { de: 'Stift einsetzen', en: 'Paste pen' }, words: 'farbe breite color width style', shortcut: 'Alt+Mod+V', when: pro, enabled: (c) => free(c) && useInk.getState().copied !== null, run: (c) => pasteInk(c.selection, historyLabel(c.selection, 'mit kopiertem Stift', 'Pasted pen to')) },
+  { id: 'studio.pen-copy', menu: 'edit', group: 30, order: 0, icon: 'kopie', label: { de: 'Stift kopieren', en: 'Copy pen' }, words: 'farbe breite color width style', shortcut: 'Alt+Mod+C', when: pro, enabled: some, run: async () => (await pens()).copyPen() },
+  { id: 'studio.pen-paste', menu: 'edit', group: 30, order: 10, icon: 'einfuegen', label: { de: 'Stift einsetzen', en: 'Paste pen' }, words: 'farbe breite color width style', shortcut: 'Alt+Mod+V', when: pro, enabled: (c) => free(c) && useInk.getState().copied !== null, run: async () => (await pens()).pastePen() },
   { id: 'studio.pipette', menu: 'edit', group: 30, order: 20, icon: 'pipette', label: { de: 'Stift aufnehmen', en: 'Pick up a pen' }, words: 'pipette farbe übernehmen eyedropper color', shortcut: 'I', when: pro, enabled: (c) => some(c) && c.doc.layers.length > 1, run: () => { chooseTool(SELECT); setStudio({ pipette: !useStudio.getState().pipette }); } },
   { id: 'studio.pen-up', menu: 'view', group: 10, order: 40, icon: 'ziehen', setting: true, label: { de: 'Leerfahrten zeigen', en: 'Show pen-up moves' }, words: 'weg reihenfolge travel order route', when: pro, checked: (c) => c.settings.penUpMoves, run: (c) => setSettings({ penUpMoves: !c.settings.penUpMoves }) },
 ];

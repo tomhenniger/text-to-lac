@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { fillsPaper } from '../engine/plot/fill.ts';
+import { dimInk, fillsPaper } from '../engine/plot/fill.ts';
 import type { Layer } from '../engine/types.ts';
 import { useEditor } from '../store/editor.ts';
 import { type Box, type SceneItem, sheetBox } from '../ui/canvas/index.ts';
@@ -16,7 +16,7 @@ export function sceneItem(layer: Layer, drawn: Drawn | undefined): SceneItem {
   const box = layer.type === 'text' && layer.width !== null && layer.arrange === 'lines';
   const item: SceneItem = {
     id: layer.id,
-    groups: drawing?.groups ?? NONE,
+    groups: dimInk(layer, drawing?.groups ?? NONE),
     transform: drawing?.place ?? layer.transform,
     color: layer.pen.color,
     width: layer.pen.width,
@@ -36,9 +36,8 @@ export function useScene(): SceneItem[] {
 }
 /** Rahmen des Gezeichneten auf dem Blatt, auch bei Text in einem größeren Rahmen; null, solange nichts da ist. */
 export function inkBox(layer: Layer, drawn: Drawn | undefined): Box | null {
-  const groups = drawn?.drawing?.groups;
-  const transform = drawn?.drawing?.place ?? layer.transform;
-  return groups?.length ? sheetBox({ id: layer.id, groups, transform, color: layer.pen.color, width: layer.pen.width }) : null;
+  const { id, groups, transform, color, width } = sceneItem(layer, drawn);
+  return groups.length ? sheetBox({ id, groups, transform, color, width }) : null;
 }
 /** Rahmen einer Ebene auf dem Blatt in mm; null, solange nichts gezeichnet ist. */
 export const layerBox = (layer: Layer): Box | null => sheetBox(sceneItem(layer, useDrawings.getState().byLayer.get(layer.id)));

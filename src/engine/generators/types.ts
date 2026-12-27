@@ -16,6 +16,8 @@ export type GeneratorInput =
 
 export interface GeneratorEnv {
   penWidth: number;
+  /** Breite des Stifts für die Maße, wenn sie einen eigenen haben. */
+  dimPenWidth?: number | null;
   input: GeneratorInput | null;
   /** Beschriftungen, Vorgabe: schlichte Ein-Linien-Schrift. */
   lettering?: Lettering;

@@ -100,25 +100,28 @@ const asPath = (l: Layer, groups: readonly StrokeGroup[], pen: Pen, extra: Parti
   const paths = groups.flatMap((g) => g.strokes.map((points): PathItem => ({ kind: 'line', points, color: g.color === pen.color ? null : g.color })));
   return { id, name, visible, locked, transform: at ?? transform, process, ...bare, type: 'path', paths, pen, ...extra } as Layer;
 };
-const penOf = (l: Layer, g: { pen?: Pen | undefined; color: string | null }): Pen => g.pen ?? (g.color === null ? l.pen : { ...l.pen, color: g.color, name: undefined });
+/** Gehören diese Striche zu Maßen, die einen eigenen Stift haben oder ausgeblendet sind? Dann werden sie eine eigene Ebene. */
+const apart = (l: Layer, g: StrokeGroup): boolean => Boolean(g.dims && l.type === 'generator' && (l.dimPen || l.dimsHidden));
+const penOf = (l: Layer, g: StrokeGroup): Pen => g.pen ?? (g.dims && l.type === 'generator' ? l.dimPen : undefined) ?? (g.color === null ? l.pen : { ...l.pen, color: g.color, name: undefined });
 
-/** Macht aus dem Gezeichneten freie Striche. Stehen mehrere Stiftbreiten darin, wird es je Stift eine Ebene. */
+/** Macht aus dem Gezeichneten freie Striche. Stehen mehrere Stifte darin, wird es je Stift eine Ebene. */
 export function toStrokes(ids: readonly string[], everyColor = false): void {
   const { doc } = useEditor.getState();
   const made = new Map<string, Layer[]>();
   for (const l of doc.layers) {
     const d = ids.includes(l.id) && !l.locked && (everyColor || l.type !== 'path') ? finished(l) : null;
     if (!d) continue;
-    const byPen = new Map<string, { pen: Pen; groups: StrokeGroup[] }>();
+    const byPen = new Map<string, { pen: Pen; groups: StrokeGroup[]; dims: boolean }>();
     for (const g of d.drawing!.groups) {
       const pen = penOf(l, g);
-      const key = everyColor || g.pen ? JSON.stringify(pen) : '';
+      const dims = apart(l, g);
+      const key = everyColor || g.pen || dims ? JSON.stringify([pen, dims]) : '';
       const known = byPen.get(key);
       if (known) known.groups.push(g);
-      else byPen.set(key, { pen: key ? pen : l.pen, groups: [g] });
+      else byPen.set(key, { pen: key ? pen : l.pen, groups: [g], dims });
     }
     if (everyColor && byPen.size < 2) continue;
-    made.set(l.id, [...byPen.values()].map(({ pen, groups }, i) => asPath(l, everyColor || pen !== l.pen ? groups.map((g) => ({ ...g, color: null })) : groups, pen, i ? { id: newId(), name: `${l.name} ${i + 1}` } : {}, d.drawing!.place)));
+    made.set(l.id, [...byPen.values()].map(({ pen, groups, dims }, i) => asPath(l, everyColor || pen !== l.pen ? groups.map((g) => ({ ...g, color: null })) : groups, pen, { ...(i && { id: newId(), name: `${l.name} ${i + 1}` }), ...(dims && { name: `${l.name} · ${groups[0]!.name}`, visible: l.visible && !(l.type === 'generator' && l.dimsHidden) }) }, d.drawing!.place)));
   }
   if (!made.size) return;
   const from = doc.layers.filter((l) => made.has(l.id));

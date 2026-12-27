@@ -12,7 +12,7 @@ import { layoutText, type TextLayout } from '../text/layout.ts';
 import { traceImage } from '../trace/auto.ts';
 import { photoStrokes } from '../trace/styles.ts';
 import type { Doc, Drawing, Layer, LayerBase, Paper, Pen, Point, StrokeGroup, TextLayer } from '../types.ts';
-import { fillsPaper, onPaper, paperRoom } from './fill.ts';
+import { dimInk, fillsPaper, onPaper, paperRoom } from './fill.ts';
 import { chain, orderStrokes } from './order.ts';
 import { rulingFor } from './signature.ts';
 
@@ -89,7 +89,7 @@ function drawContent(layer: Layer, paper: Paper, src: Sources, room: Box | null,
       const input = layer.assetId ? src.asset(layer.assetId) : undefined;
       if (layer.assetId && !input) return { ...EMPTY, unavailable: 'asset' };
       const face = layer.fontId ? src.font(layer.fontId) : undefined;
-      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', room: room && { w: room.maxX - room.minX, h: room.maxY - room.minY }, ...(face && { lettering: faceLettering(face) }) }, onProgress) };
+      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, dimPenWidth: layer.dimPen?.width ?? null, input: input ?? null, quality: src.preview ? 'preview' : 'full', room: room && { w: room.maxX - room.minX, h: room.maxY - room.minY }, ...(face && { lettering: faceLettering(face) }) }, onProgress) };
     }
     case 'path': {
       const groups = new Map<string | null, StrokeGroup>();
@@ -113,12 +113,16 @@ function withInk(d: LayerDrawing, layer: Layer): LayerDrawing {
   const { lineWidth, second, process } = layer;
   if (process !== 'draw' || (!lineWidth && !second) || !d.groups.length) return d;
   const k = 1 / layer.transform.scale;
-  const width = (g: StrokeGroup): number => Math.max(lineWidth ?? 0, (g.pen ?? layer.pen).width) * k;
-  const groups = lineWidth ? d.groups.map((g) => ({ ...g, strokes: thickenStrokes(g.strokes, width(g), (g.pen ?? layer.pen).width * k) })) : d.groups;
+  const sheet = layer.type === 'generator' ? layer : undefined;
+  const pen = (g: StrokeGroup): number => (g.pen ?? (g.dims && sheet?.dimPen) ?? layer.pen).width;
+  const width = (g: StrokeGroup): number => Math.max(lineWidth ?? 0, pen(g)) * k;
+  const groups = lineWidth ? d.groups.map((g) => ({ ...g, strokes: thickenStrokes(g.strokes, width(g), pen(g) * k) })) : d.groups;
   if (!second) return { ...d, groups };
   const own = second.pen.width * k;
-  const all = d.groups.flatMap((g) => g.strokes);
-  const widest = Math.max(...d.groups.map(width));
+  // Ausgeblendete Maße werfen keinen Schatten.
+  const seen = d.groups.filter((g) => !(g.dims && sheet?.dimsHidden));
+  const all = seen.flatMap((g) => g.strokes);
+  const widest = Math.max(...seen.map(width));
   const a = (-layer.transform.rotation * Math.PI) / 180;
   const [c, s] = [Math.cos(a) * k, Math.sin(a) * k];
   const [dx, dy] = [second.dx * c - second.dy * s, second.dx * s + second.dy * c];
@@ -145,7 +149,7 @@ export function placeLayers(doc: Doc, drawings: ReadonlyMap<string, Drawing>): P
     const place = (p: Point): Point => toMat(move(p));
     // Nebeneinanderliegende Züge dürfen beim Vereinfachen nicht auseinanderlaufen.
     const fine = layer.lineWidth || layer.second ? 0.05 : Infinity;
-    for (const g of d.groups) {
+    for (const g of dimInk(layer, d.groups)) {
       const pen: Pen = g.pen ?? (g.color === null ? layer.pen : { ...layer.pen, color: g.color, name: undefined });
       const strokes = mapStrokes(g.strokes, place).map((s) => simplify(s, Math.min(eps, pen.width * fine))).filter((s) => s.length > 1 && strokeLength(s) > 0);
       if (strokes.length) out.push({ layerId: layer.id, name: [layer.name, g.name || (g.pen ? penTitle(pen) : '')].filter(Boolean).join(' · '), color: pen.color, penWidth: pen.width, pen, process: layer.process, strokes });

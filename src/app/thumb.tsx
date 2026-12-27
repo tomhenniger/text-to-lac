@@ -24,9 +24,9 @@ export function Thumb({ items, box, width, height, className = '' }: { items: re
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const item of items) {
       const place = transformer(item.transform);
-      ctx.lineWidth = Math.max(0.55, item.width * s);
       for (const g of item.groups) {
-        ctx.strokeStyle = g.color ?? item.color;
+        ctx.lineWidth = Math.max(0.55, (g.pen?.width ?? item.width) * s);
+        ctx.strokeStyle = g.pen?.color ?? g.color ?? item.color;
         ctx.beginPath();
         for (const stroke of g.strokes) {
           // Punkte, die auf dasselbe Pixel fallen, kosten nur Zeit.

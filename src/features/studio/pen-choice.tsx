@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { report } from '../../app/notify.ts';
-import { historyLabel } from '../../app/layers.ts';
 import type { Box } from '../../engine/geometry.ts';
 import { PEN_SPEED, penId } from '../../engine/pens.ts';
 import { newTextLayer } from '../../engine/text/defaults.ts';
@@ -10,19 +9,23 @@ import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { useEditor } from '../../store/editor.ts';
 import { loadFont } from '../../store/fonts.ts';
-import { addPen, copyInk, dropPen, pasteInk, pickInk, replaceEverywhere, useInk } from '../../store/pens.ts';
+import { useInk } from '../../store/ink.ts';
+import { addPen, dropPen, pickInk, replaceEverywhere } from '../../store/pens.ts';
 import { Button, IconButton, Kbd } from '../../ui/button.tsx';
 import { moveFocus } from '../../ui/context.tsx';
 import { Field, NumberField } from '../../ui/field.tsx';
 import { Icon, type IconName } from '../../ui/icon.tsx';
 import { Ink, InkChip } from '../../ui/ink.tsx';
 import { SliderField } from '../../ui/slider.tsx';
+import { pickDims } from './dims-pen.ts';
+import { copyPen, pastePen, penToAll } from './pen-moves.ts';
+import type { Transfer as Across } from './pen-picker.tsx';
 import { inkLabel, INKS, KINDS, penWidth } from './pens.ts';
-import { setStudio } from './state.ts';
+import { setStudio, useStudio } from './state.ts';
 import { penTexts } from './texts.ts';
 
 /** Inhalt der Stiftwahl: Sorte, Breite, Farbe, Tempo, und wohin der Stift noch soll. */
-export default function Picker({ pen, onPick, transfer, close }: { pen: Pen; onPick: (pen: Pen) => void; transfer: boolean; close: () => void }) {
+export default function Picker({ pen, onPick, transfer, close }: { pen: Pen; onPick: (pen: Pen) => void; transfer: Across; close: () => void }) {
   const t = useTexts(penTexts);
   const f = useFormat();
   const label = useLabel();
@@ -88,7 +91,7 @@ export default function Picker({ pen, onPick, transfer, close }: { pen: Pen; onP
           </div>
         ))}
       </div>
-      {transfer && !replacing && <Transfer pen={pen} close={close} onReplace={() => setReplacing(pen)} />}
+      {transfer && !replacing && <Transfer pen={pen} part={transfer === 'dims'} close={close} onReplace={() => setReplacing(pen)} />}
       <div className="pen-section">
         {custom ? (
           <Custom from={shown} onDone={(p) => {
@@ -113,12 +116,14 @@ const Row = ({ icon, keys, disabled, onClick, children }: { icon?: IconName; key
   </button>
 );
 
-function Transfer({ pen, close, onReplace }: { pen: Pen; close: () => void; onReplace: () => void }) {
+function Transfer({ pen, part, close, onReplace }: { pen: Pen; part: boolean; close: () => void; onReplace: () => void }) {
   const t = useTexts(penTexts);
   const selection = useEditor((s) => s.selection);
   const others = useEditor((s) => s.doc.layers.length > 1);
   const copied = useInk((s) => s.copied);
   const first = selection[0];
+  const picked = useStudio((s) => s.dims);
+  const dims = part ? (first ?? null) : picked;
   const then = (run: () => void) => (): void => {
     run();
     close();
@@ -126,11 +131,14 @@ function Transfer({ pen, close, onReplace }: { pen: Pen; close: () => void; onRe
   return (
     <div className="pen-section">
       <h3 className="ui-group-title">{t.transfer}</h3>
-      <Row icon="kopie" keys="Alt+Mod+C" disabled={!first} onClick={then(() => copyInk(first!))}>{t.copy}</Row>
-      <Row icon="einfuegen" keys="Alt+Mod+V" disabled={!copied || !first} onClick={then(() => pasteInk(selection, historyLabel(selection, 'mit kopiertem Stift', 'Pasted pen to')))}>{t.paste}</Row>
-      <Row icon="pipette" keys="I" disabled={!first || !others} onClick={then(() => setStudio({ pipette: true }))}>{t.pickUp}</Row>
+      <Row icon="kopie" keys="Alt+Mod+C" disabled={!first} onClick={then(() => copyPen(dims))}>{t.copy}</Row>
+      <Row icon="einfuegen" keys="Alt+Mod+V" disabled={!copied || !first} onClick={then(() => pastePen(dims))}>{t.paste}</Row>
+      <Row icon="pipette" keys="I" disabled={!first || !others} onClick={then(() => {
+        if (dims) pickDims(dims);
+        setStudio({ pipette: true });
+      })}>{t.pickUp}</Row>
       <Row icon="pfeilR" disabled={selection.length < 2} onClick={then(() => pickInk(first!, selection, { de: 'Stift auf markierte Ebenen', en: 'Pen to selected layers' }))}>{t.toSelected}</Row>
-      <Row icon="alleKopie" disabled={!first || !others} onClick={then(() => pickInk(first!, null, { de: 'Stift auf alle Ebenen', en: 'Pen to all layers' }))}>{t.toAll}</Row>
+      <Row icon="alleKopie" disabled={!first || !others} onClick={then(() => penToAll(dims))}>{t.toAll}</Row>
       <Row icon="ersetzen" disabled={!pen} onClick={onReplace}>{t.replace}</Row>
     </div>
   );
