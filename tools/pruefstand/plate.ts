@@ -25,10 +25,12 @@ if (process.argv[2] === '--fotos') {
 const first = Number(process.argv[2] ?? 100);
 const count = Number(process.argv[3] ?? 30);
 const STRANGE = 30;
-const scores = await pool([...SCENES.map((_, i) => i), ...Array.from({ length: count }, (_, i) => SCENES.length + first + i), ...Array.from({ length: STRANGE }, (_, i) => -1 - i)].map((i) => () => one<PlateScore>('plate-one.ts', i)));
+const BOXED = 30;
+const scores = await pool([...SCENES.map((_, i) => i), ...Array.from({ length: count }, (_, i) => SCENES.length + first + i), ...Array.from({ length: STRANGE }, (_, i) => -1 - i), ...Array.from({ length: BOXED }, (_, i) => -1000 - first - i)].map((i) => () => one<PlateScore>('plate-one.ts', i)));
 const named = scores.slice(0, SCENES.length);
 const drawn = scores.slice(SCENES.length, SCENES.length + count);
-const strange = scores.slice(SCENES.length + count);
+const strange = scores.slice(SCENES.length + count, SCENES.length + count + STRANGE);
+const boxed = scores.slice(SCENES.length + count + STRANGE);
 
 const mm = (list: readonly (number | null)[]): string => list.map((v) => (v === null ? '–' : n(v, 2))).join(' · ') || '–';
 /** Ohne Frage und ohne Vorbehalt ausgegeben: Darauf verlässt sich, wer nicht nachmisst. */
@@ -46,6 +48,7 @@ const md = [
   summary('Benannt', named),
   summary(`Ausgelost (${first}–${first + count - 1})`, drawn),
   summary('Fremde Matte oder schlechte Aufnahme', strange),
+  summary('Große Kästchen auf dem Blatt', boxed),
   '',
   ...head(['Szene', 'Mittel (mm)', 'schlechteste Ecke (mm)', 'selbst geschätzt (mm)', 'Rückfrage oder Vorbehalt', 'Plätze', 'wie erwartet']),
   ...named.map((s) => line([s.title, mm(s.mean), mm(s.worst), mm(s.estimate), [...s.asked, ...new Set(s.doubts)].join(', ') || '–', s.ruling.trim() || (s.places.expected ? `${s.places.found}/${s.places.expected}` : '–'), s.ok ? 'ja' : '**nein**'])),
@@ -53,7 +56,7 @@ const md = [
   `Rechenzeit je Foto (sechs zugleich): ${n(scores.reduce((a, s) => a + s.ms, 0) / scores.length / 1000, 1)} s.`,
 ].join('\n');
 console.log(md);
-const odd = [...named, ...drawn].filter((s) => !s.ok);
+const odd = [...named, ...drawn, ...boxed].filter((s) => !s.ok);
 console.log(`\nNicht wie erwartet: ${odd.length}\n${odd.map((s) => JSON.stringify(s)).join('\n')}`);
 console.log(`\nFremde Matte:\n${strange.map((s) => `${s.title} | ${[...s.asked, ...s.doubts].join(', ') || 'sicher'} | ${mm(s.worst)}`).join('\n')}`);
 const out = new URL('../../.pruefstand/', import.meta.url);

@@ -83,6 +83,7 @@ export const SCENES: Scene[] = [
   { id: 'dunkel', title: 'Dunkel und verrauscht', shot: { sheets: [a4(115, 148, -5)], light: [0.5, 0.42, 0.35, 0.45], noise: 6, blur: 1.4, k1: -0.02 }, expected: [NONE] },
   { id: 'gross', title: '12 Megapixel', shot: { sheets: [a4(115, 148, -5)], width: 3000, k1: -0.02 }, expected: [NONE] },
   { id: 'formular', title: 'Formular A4, schief, Lichtverlauf', shot: { sheets: [a4(112, 150, 4, { print: formDe })], light: [1, 0.7, 0.55, 0.8], k1: -0.02 }, expected: [formExpected] },
+  { id: 'karte', title: 'Paketkarte mit großem Kästchen neben liniertem A5', shot: { width: 1300, k1: -0.02, sheets: [{ w: 148, h: 210, x: 85, y: 118, rotation: -3.2, rgb: WHITE, print: ruled(148, 210, 9.5, 30) }, { w: 105, h: 148, x: 232, y: 105, rotation: 2.4, rgb: WHITE, print: { lines: [...rect(12, 34, 81, 13), ...rect(12, 78, 81, 50)] } }] }, expected: [NONE, { lines: [], boxes: [[12, 34, 81, 13], [12, 78, 81, 50]] }], ruling: [['lined', 9.5, 30], null] },
   { id: 'form-en', title: 'Formular US Half Letter, Schatten quer darüber', shot: { sheets: [a4(140, 150, -6, { w: 165, h: 215.9, print: formEn })], shadow: { x: 190, y: 160, r: 60, dim: 0.5 }, k1: 0.02 }, expected: [formEnExpected] },
   { id: 'brief', title: 'Eng bedruckter Brief: Textzeilen sind keine Linien', shot: { sheets: [a4(112, 150, 2, { print: letter })], k1: -0.02 }, expected: [NONE] },
   { id: 'liniert', title: 'Liniert 9 mm, gewellt', shot: { sheets: [a4(112, 150, -3, { wave: 1.5, print: ruled(210, 297, 9, 28) })], light: [1, 0.75, 0.6, 0.85], k1: -0.02 }, expected: [NONE], ruling: [['lined', 9, 28]] },
@@ -194,4 +195,17 @@ export function strangeScene(i: number): Scene {
   ];
   const [name, change] = kinds[i % kinds.length]!;
   return { ...base, id: `fremd-${i}`, title: `${name}: ${base.title}`, shot: { ...base.shot, ...change, look: { ...base.shot.look, ...change.look } } };
+}
+
+/** Dieselben Fotos wie `randomScene`, aber auf jedem Blatt stehen große Kästchen, die selbst wie Blätter aussehen. */
+export function boxedScene(i: number): Scene {
+  const scene = randomScene(i);
+  const sheet = scene.shot.sheets[0]!;
+  const rng = rngAt(9201, i);
+  const [m, gap] = [14, 10];
+  const split = rng() < 0.5 ? sheet.h * (0.3 + 0.4 * rng()) : sheet.h - m;
+  const boxes: [number, number, number, number][] = [[m, m, sheet.w - 2 * m, split - m]];
+  if (split < sheet.h - m) boxes.push([m, split + gap, sheet.w - 2 * m, sheet.h - m - split - gap]);
+  const print = { lines: boxes.flatMap((b) => rect(...b)) };
+  return { ...scene, id: `kasten-${i}`, title: `${scene.title}, große Kästchen`, shot: { ...scene.shot, sheets: [{ ...sheet, print }] }, expected: [null], ruling: [null] };
 }

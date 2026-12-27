@@ -174,7 +174,10 @@ export function findSheets(img: Rgba, fit: Fit, marks: readonly Point[], known: 
       if (cut) found ??= overhanging(img, fit, quad);
       if (!found || bare(found.corners) || !within(PLATE, centreOf(found.corners))) continue;
       mark(taken, w, h, found.corners);
-      out.push(found);
+      // Was ganz auf einem sicheren Blatt liegt, gehört dazu.
+      const inside = (a: FoundSheet, b: FoundSheet): boolean => !b.doubts.length && a.corners.every((p) => depth(b.corners, p) > -1);
+      if (out.some((s) => inside(found, s))) continue;
+      out.splice(0, out.length, ...out.filter((s) => !inside(s, found)), found);
     }
   };
   for (const level of levels) search((beyond) => select(level, beyond), level);
@@ -335,20 +338,22 @@ function cutOff(img: Rgba, lens: Lens, q: Quad): boolean {
   }));
 }
 
-/** Ausgleichsgeraden an den vier Kanten und ihre Schnittpunkte; `share` ist der Anteil jeder Kante, an dem wirklich ein harter Rand liegt. */
-function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q: Quad; noise: number; share: number[] } | null {
+/** Ausgleichsgeraden an den vier Kanten und ihre Schnittpunkte; `share` ist der Anteil jeder Kante, an dem wirklich ein harter Rand liegt, `printed` der, hinter dem dasselbe Papier weitergeht. */
+function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q: Quad; noise: number; share: number[]; printed: number[] } | null {
   const at = imager(fit.lens);
   const shade = shader(img, at);
   const N = 60;
   const wide = Math.ceil((0.8 * N) / (2 * reach));
   const noise: number[] = [];
   const share: number[] = [];
+  const printed: number[] = [];
   const lines = rough.map((a, i) => {
     const b = rough[(i + 1) % 4]!;
     const len = dist(a, b);
     const along: Point = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
     const outward: Point = [along[1], -along[0]];
     const hits: Point[] = [];
+    let same = 0;
     const K = Math.max(24, Math.round(len / 4));
     for (let k = 0; k < K; k++) {
       const t = len * (0.05 + (0.9 * (k + 0.5)) / K);
@@ -367,6 +372,8 @@ function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q:
         return v.slice(i, i + wide).every((q) => far(q, own) > limit && far(q, inner) > limit);
       });
       if (j < 0) continue;
+      const beyond = j + Math.ceil((1.8 * N) / (2 * reach));
+      if (beyond + wide <= N && far(mean(beyond, beyond + wide), inner) < limit) same++;
       // Der Rand liegt auf halbem Weg zur Farbe gleich dahinter, was auch immer weiter außen kommt.
       const outer = v[Math.min(N, j + wide - 1)]!;
       const axis = outer.map((x, c) => x - inner[c]!);
@@ -385,13 +392,14 @@ function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q:
       const off = hits.map(([x, y]) => Math.abs((x - line[0]) * line[3] - (y - line[1]) * line[2]));
       noise.push(median(off));
       share.push(off.filter((d) => d < 0.8).length / K);
+      printed.push(same / hits.length);
     }
     return line;
   });
   const corners = lines.map((l, i) => intersect(lines[(i + 3) % 4]!, l));
   // Fast parallele Geraden schneiden sich irgendwo weit draußen; das ist kein Blatt.
   if (corners.some((p) => !p || Math.hypot(p[0] - 150, p[1] - 150) > 600)) return null;
-  return { q: corners as Quad, noise: Math.max(...noise), share };
+  return { q: corners as Quad, noise: Math.max(...noise), share, printed };
 }
 
 /**
@@ -401,8 +409,10 @@ function trace(img: Rgba, fit: Fit, rough: Quad, level: number, reach = 4): { q:
 export function measure(img: Rgba, fit: Fit, rough: Quad, level = 40, strict = false): FoundSheet | null {
   // Etwas Helles neben dem Blatt zieht die grobe Ecke weg; vom ersten Ergebnis aus passt der Suchbereich.
   const near = trace(img, fit, rough, level, 7);
-  const { q: found, noise, share } = (near && trace(img, fit, near.q, level)) ?? { q: null, noise: 0, share: [] };
+  const { q: found, noise, share, printed } = (near && trace(img, fit, near.q, level)) ?? { q: null, noise: 0, share: [], printed: [] };
   if (!found) return null;
+  // Eine lange gedruckte Linie sieht aus wie ein Blattrand, ein großes Kästchen wie ein kleines Blatt.
+  if (strict && printed.some((v) => v > 0.5)) return null;
   let q = found;
 
   // Oben links ist die Ecke, von der aus das Blatt am wenigsten gedreht liegt.

@@ -2,7 +2,7 @@
 
 Stand 27.12.2026. Neu messen:
 
-- `pnpm platte` – nachgebaute Fotos, Bilder landen in `.pruefstand/`; `pnpm platte 100 90` lost ab Nummer 100 neunzig aus.
+- `pnpm platte` – nachgebaute Fotos, Bilder landen in `.pruefstand/`; `pnpm platte 200 90` lost ab Nummer 200 neunzig aus.
 - `pnpm platte --fotos <ordner> [bilder-ordner]` – die beiden echten Fotos mit je 39 Fällen (braucht ImageMagick). Die Fotos
   liegen nicht im Repo, im Skript steht nur die gemessene Lage. Bilder entstehen nur, wenn ein Ordner dafür genannt ist.
 
@@ -36,15 +36,21 @@ Tabelle sagen nur, dass beide Rechnungen übereinstimmen.
 
 | Fotos | Anzahl | ohne Rückfrage | Fehler Mittel (mm) | schlechteste Ecke (mm) | sicher gemeldet, aber ≥ 2 mm | Plätze gefunden |
 |---|--:|--:|--:|--:|--:|--:|
-| Benannte Szenen | 38 | 32 | 0,11 | **0,70** | **0** | 37/37 |
-| Ausgelost 100–189 | 90 | 86 | 0,08 | **0,27** | **0** | 243/243 |
+| Benannte Szenen | 39 | 33 | 0,10 | **0,70** | **0** | 39/39 |
+| Ausgelost 200–289 | 90 | 89 | 0,09 | **0,44** | **0** | 230/231 |
 | Fremde Matte oder schlechte Aufnahme | 30 | 7 | 0,06 | **0,15** | **0** | – |
-| *Vorige Erkennung, dieselben 90 Fotos* | 90 | 16 | 0,12 | 0,29 | 0 | 134/196 |
+| Große Kästchen auf dem Blatt, 200–229 | 30 | 30 | 0,10 | **0,36** | **0** | – |
 
 Fehler gelten für Fotos ohne Rückfrage und Vorbehalt; gemessen wird der Abstand jeder ausgegebenen Blattecke von der wahren.
-Zum Einstellen dienten die benannten Szenen und die Nummern 0 bis 59, **100 bis 189 wurden erst am Ende einmal gerechnet**.
-Von diesen 90 tragen vier einen Vorbehalt: dreimal „Umriss unklar“ (Blattrand 6 bis 54 mm daneben), einmal ein erfundenes
-zweites Blatt mit „Blattrand unklar“, das echte liegt dort auf 0,1 mm richtig.
+Der eine Vorbehalt unter den 90 heißt „Umriss unklar“ (Blattrand 16 mm daneben).
+
+**Was zum Einstellen diente:** die benannten Szenen, ausgelost 0 bis 59 und die Kästchen 0 bis 59. Die Nummern 200 bis 289 und die
+Kästchen 200 bis 229 wurden erst am Endstand gerechnet, danach änderte sich nichts mehr. Die fremden Matten liefen beim Einstellen mit.
+
+**Vorher und nachher** auf denselben 90 Fotos (100 bis 189, mit Folie, Magneten und Überstand): Die vorige Erkennung las 16 ohne
+Rückfrage und fand 134 von 196 Plätzen, die neue las 86 und fand 243 von 243. Diese Reihe lief vor der letzten Änderung. Erst ein
+Browsertest zeigte danach, dass ein großes gedrucktes Kästchen als eigenes Blatt galt oder den Blattrand verzog; seither gibt es die
+Reihe mit großen Kästchen.
 
 Ausgelost werden Blatt, Lage und Drehung, beide Matten, Schutzfolie mit Falten und Spiegelung, Magnete (auch an Ecken und halb
 über dem Rand), Überstand, Untergrund (hell, dunkel, gemustert), Licht, Schatten, Perspektive und Verzeichnung. Fremde Matte oder
@@ -72,6 +78,7 @@ Grün: Blatt, blau: Kästchen, orange: Schreiblinie, rot: Umriss der ganzen Plat
 | Dunkel und verrauscht | 0,10 | 0,11 | 0,30 | – | – | ja |
 | 12 Megapixel | 0,10 | 0,15 | 0,30 | – | – | ja |
 | Formular A4, schief, Lichtverlauf | 0,10 | 0,14 | 0,30 | – | 16/16 | ja |
+| Paketkarte mit großem Kästchen neben liniertem A5 | 0,01 · 0,00 | 0,01 · 0,00 | 0,20 · 0,20 | – | lined 9.51 / 29.9 | ja |
 | Formular US Half Letter, Schatten quer darüber | 0,19 | 0,22 | 0,20 | – | 5/5 | ja |
 | Eng bedruckter Brief: Textzeilen sind keine Linien | 0,09 | 0,14 | 0,30 | – | – | ja |
 | Liniert 9 mm, gewellt | 0,14 | 0,20 | 0,40 | – | lined 9.01 / 27.9 | ja |
@@ -134,5 +141,6 @@ hinteren linken Ecke der Arbeitsfläche, y nach vorn:
 - Blätter, die an die Schriftfelder stoßen, starke Spiegelungen und dunkles Papier im Schatten führen gelegentlich zum Vorbehalt.
   Die Ecken sind dann nur ein Anfang zum Nachziehen.
 - Freie Formate misst die App auf 0,2 bis 0,3 mm genau, genormte rasten ein.
-- Karo im Schatten wird selten nicht als Liniatur erkannt (1 von 150); die Lage stimmt auch dann.
+- Karo wird selten übersehen oder als Liniatur gelesen (2 von 240 Fotos), ein Platz fehlte in 1 von 474 Fällen; die Lage stimmt auch dann.
+- Ein kleines Blatt, das ganz auf einem größeren liegt, meldet die App nicht: Es ist von einem gedruckten Kästchen nicht zu unterscheiden.
 - Nicht nachgebaut: Klebereste, Hände oder Werkzeug im Bild.
