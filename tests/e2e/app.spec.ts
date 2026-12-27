@@ -114,6 +114,8 @@ test('Auswählen, ziehen, abbrechen, widerrufen', async ({ page }) => {
 test('Kopieren, einsetzen, duplizieren, löschen, Reihenfolge', async ({ page }) => {
   await brief(page);
   await page.mouse.click(...HOUSE);
+  // Die Liste lädt nach dem Fenster.
+  await expect(page.getByRole('treegrid').getByRole('row').first()).toBeVisible();
   const start = await rows(page);
   // Ohne Rechte auf die Systemzwischenablage: Der Browser reicht dieselben Ereignisse durch.
   await page.evaluate(() => {
@@ -151,7 +153,7 @@ test('Dateien fallen lassen: SVG wird Ebene, Unbekanntes meldet sich', async ({ 
   await expect(field(page, 'Breite')).toHaveValue(`120,0${nb}mm`);
   await drop('musik.xyz', '', 'nichts');
   await expect(page.locator('.ui-toast')).toContainText('musik.xyz');
-  expect(await rows(page)).toHaveLength(1);
+  await expect.poll(() => rows(page)).toHaveLength(1);
 });
 
 test('Befehlssuche und Menüs nur mit der Tastatur', async ({ page }) => {
