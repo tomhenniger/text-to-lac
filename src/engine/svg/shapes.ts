@@ -68,6 +68,10 @@ export function readSvg(source: string): SvgContent {
     }
     const scale = Math.sqrt(Math.abs(own[0] * own[3] - own[1] * own[2])) || 1;
     const lines = geometry(n, tol / scale, budget);
+    if (lines && n.name !== 'path') {
+      budget.points -= lines[0]!.length;
+      if (budget.points < 0) throw tooComplex();
+    }
     if (!lines?.length || style.get('visibility') === 'hidden') return;
     const fill = n.name === 'line' ? null : color(style.get('fill') ?? '#000', style, 'fill-opacity');
     const width = parseFloat(style.get('stroke-width') ?? '1');
@@ -95,8 +99,6 @@ function geometry(n: XmlNode, tol: number, budget: Budget): Stroke[] | null {
     case 'polyline':
     case 'polygon': {
       const v = numbers(n.attrs.get('points') ?? '');
-      budget.points -= v.length >> 1;
-      if (budget.points < 0) throw tooComplex();
       const pts = Array.from({ length: v.length >> 1 }, (_, i): Point => [v[i * 2]!, v[i * 2 + 1]!]);
       if (pts.length < 2) return null;
       return [n.name === 'polygon' ? [...pts, pts[0]!] : pts];
@@ -164,7 +166,7 @@ function computeStyle(n: XmlNode, inherited: Style, rules: Rules): Style {
     const v = n.attrs.get(p);
     if (v !== undefined) out.set(p, v.trim());
   }
-  const classes = (n.attrs.get('class') ?? '').split(/\s+/);
+  const classes = [...new Set((n.attrs.get('class') ?? '').split(/\s+/, 50))];
   const id = n.attrs.get('id');
   // Vom schwachen zum starken Selektor, innerhalb einer Stufe gilt die spätere Regel.
   for (const level of [['*'], [n.name], classes.map((c) => `.${c}`), id ? [`#${id}`] : []])

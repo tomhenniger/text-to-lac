@@ -5,7 +5,7 @@ import { field } from '../imaging/raster.ts';
 import { hexToRgb } from '../output/lac.ts';
 import { bool, flag, label as L, num, number, type Param, type ParamValues, resolveParams, select, str } from '../params.ts';
 import type { Drawing, Point, Stroke } from '../types.ts';
-import { readSvg, type SvgShape } from './shapes.ts';
+import { readSvg, type SvgContent, type SvgShape } from './shapes.ts';
 
 export const SVG_PARAMS: readonly Param[] = [
   select('mode', L('Darstellung', 'Rendering'), [['outline', 'Umrisse und Linien', 'Outlines and lines'], ['centerline', 'Mittellinie (gefüllte Schrift, Signaturen)', 'Centreline (filled lettering, signatures)'], ['fill', 'Flächen füllen', 'Fill areas']], 'outline', { v1: 'inpSvgMode' }),
@@ -25,9 +25,10 @@ export interface SvgDrawing extends Drawing {
 }
 
 /** Zeichnet eine SVG-Datei auf die gegebene Breite. Der Inhalt bestimmt den Rahmen, nicht die leere Fläche darum. */
-export function svgStrokes(source: string, width: number, params: ParamValues): SvgDrawing {
+export const svgStrokes = (source: string, width: number, params: ParamValues): SvgDrawing => drawShapes(readSvg(source), width, params);
+
+export function drawShapes(content: SvgContent, width: number, params: ParamValues): SvgDrawing {
   const p = resolveParams(SVG_PARAMS, params);
-  const content = readSvg(source);
   const { hasText } = content;
   // Ein rein weißes Logo ist für dunklen Grund gemeint: dann ist Weiß die Tinte.
   const inverted = content.shapes.every((s) => isPaper(s.stroke ?? s.fill!));
