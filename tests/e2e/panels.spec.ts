@@ -24,6 +24,8 @@ const text = {
   type: 'text', text: 'Hallo Oma', fontId: 'EMSAllure', size: 5, width: null, align: 'left', lineHeight: 1.8, letterSpacing: 0, wordSpacing: 1, slant: 0, connect: 0, seed: 1, onRuling: false, arrange: 'lines',
   variation: { rotation: 0, size: 0, baseline: 0, spacing: 0, drift: 0, wobble: 0, slant: 0 }, circle: { radius: 30, inside: false, repeat: false }, lineOffsets: [], glyphOverrides: [],
 } as const;
+/** Eigene Maße am Winkel: ein Kreis, und einer, den es nicht mehr gibt. So trägt die Zeile alle Knöpfe und den längsten Text. */
+const OWN = 'fd 62 0 30 4.5\nfr 1 0 1 77.7';
 const INKS = ['#23408f', '#a63a26', '#2c6a4a', '#1a6d7f', '#93600f', '#b03d66'];
 const layers = [
   { ...base('text', 'Text'), ...text, pens: { marks: INKS.slice(1, 4).map((color, i) => ({ from: i * 2, to: i * 2 + 1, pen: { color, width: 0.5 } })), auto: null } },
@@ -33,7 +35,7 @@ const layers = [
   { ...base('svg', 'Vektorbild'), type: 'svg', source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1L9 9"/></svg>', width: 40, params: {} },
   { ...base('pfad', 'Skizze mit einem sehr langen Namen, der nie in die Zeile passt'), type: 'path', paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
   { ...base('fest', 'Gesperrt'), type: 'path', locked: true, paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
-  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10' }), assetId: 'winkel' },
+  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10', ownDims: OWN }), assetId: 'winkel' },
   ...GENERATORS.map((g) => ({ ...base(g.id, g.id), type: 'generator', generator: g.id, params: startValues(g, 'de', g.id === 'model' ? { layout: 'grid', shading: 'hatch', views: '30/20;-120/40' } : {}), assetId: null })),
 ] as unknown as Layer[];
 const ANGLE = readFileSync(fileURLToPath(new URL('../fixtures/winkel.3mf', import.meta.url))).toString('base64');
@@ -84,6 +86,10 @@ const walk = async (page: Page): Promise<string[]> => {
     await check(l.name);
     if (l.id === 'blatt') {
       await expect(props.getByText(/^(10:1 passt nicht auf|10:1 does not fit)/)).toBeVisible();
+      await expect(props.getByText(/passt nicht mehr zum Modell|no longer matches the model/)).toBeVisible();
+      await check('Ansichtenblatt, Maße');
+      await props.getByRole('button', { name: /^(Maß hinzufügen|Add dimension)$/ }).click();
+      await check('Ansichtenblatt, Maß setzen');
       await props.getByRole('button', { name: /^(Weitere Einstellungen|More settings)$/ }).click();
       await check('Ansichtenblatt, alles offen');
     }
@@ -142,6 +148,13 @@ for (const lang of ['de', 'en'] as const) {
           await expect(page.locator(SIDE).first()).toBeVisible();
           await check(view);
         }
+        await openFile(page, project(layers.filter((l) => l.id === 'blatt')), 'Breite');
+        await settled(page);
+        await page.getByRole('application').click({ position: { x: viewport.width / 3, y: 160 } });
+        await check('Ansichtenblatt');
+        await page.getByRole('button', { name: /^(Neu einstellen|Change settings)$/ }).click();
+        await expect(page.getByText(/passt nicht mehr zum Modell|no longer matches the model/)).toBeVisible();
+        await check('Ansichtenblatt, Maße');
         await page.goto(`${page.url().split('?')[0]!}?ansicht=nachzeichnen`);
         const chooser = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: /^(Bild wählen|Choose a picture)$/ }).click();

@@ -44,6 +44,8 @@ export interface Round {
   open: [boolean, boolean];
   /** Stetig angrenzende Fläche an beiden Seiten des Bogens: eine Ausrundung, keine Kante. */
   tangent: boolean;
+  /** Torus: Punkt in der Mitte des Profils, als Abstand von der Achse und Höhe. */
+  top?: readonly [number, number];
   facets: number[];
   /** Zusammenhängende Rundungen mit gleichem Halbmesser haben dieselbe Nummer. */
   chain: number;
@@ -620,7 +622,12 @@ function* find(mesh: Mesh): Job<Features> {
     const { sweep, mid } = around(facets, axis, at);
     if (sweep < 20 || to - from < noise * 4) return false;
     const [k, r0] = line!;
-    if (arc) add(facets, { kind: 'torus', axis, at, r: (arc as Circle).r, r2: (arc as Circle).x, from: (arc as Circle).y, to: (arc as Circle).y, sweep, mid, tangent: true });
+    if (arc) {
+      const { x, y, r } = arc as Circle;
+      const [u, v] = facets.flatMap(tipsOf).map(on).reduce<[number, number]>((m, q) => [m[0] + q[0] - x, m[1] + q[1] - y], [0, 0]);
+      const l = Math.hypot(u, v) || 1;
+      add(facets, { kind: 'torus', axis, at, r, r2: x, from: y, to: y, sweep, mid, tangent: true, top: [x + (u / l) * r, y + (v / l) * r] });
+    }
     else add(facets, { kind: 'cone', axis, at, r: k! * from + r0!, r2: k! * to + r0!, from, to, sweep, mid, tangent: false });
     return true;
   };
@@ -730,7 +737,7 @@ function shapes(found: readonly Round[], noise: number, measure: (facets: readon
       const facets = part.flatMap((r) => r.facets);
       const base = part.reduce((m, r) => (r.facets.length > m.facets.length ? r : m));
       const m = measure(facets, base.axis, base.at);
-      const ring: Round = { ...base, kind: 'torus', r: a.r, r2: a.x, from: a.y, to: a.y, sweep: m.sweep, mid: m.mid, tangent: a.tangent, facets };
+      const ring: Round = { ...base, kind: 'torus', r: a.r, r2: a.x, from: a.y, to: a.y, sweep: m.sweep, mid: m.mid, tangent: a.tangent, top: line[(a.from + a.to) >> 1]!, facets };
       out.push({ ...ring, hollow: m.hollow(ring) });
     }
     for (const [i, r] of rows.entries()) {

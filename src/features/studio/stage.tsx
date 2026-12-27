@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { report } from '../../app/notify.ts';
 import { useOptionsBar, useStageParts } from '../../app/stage.ts';
 import { chooseTool, SELECT, useTool } from '../../app/tool.ts';
+import { stopDims } from '../../app/dims/state.ts';
 import { sheet } from '../../app/ui-state.ts';
+import { fillsPaper } from '../../engine/plot/fill.ts';
 import { useEditor } from '../../store/editor.ts';
 import { useSettings } from '../../store/settings.ts';
 import { useTexts } from '../../i18n/index.ts';
@@ -50,13 +52,17 @@ export default function StudioFoot() {
       ) : undefined,
     [editing, covered],
   );
-  const special = pipette ? 'pipette' : pick === 'stroke' && toolId === SELECT ? 'stroke' : null;
-  const [tools, setTools] = useState<{ pipette?: CanvasTool; stroke?: CanvasTool }>({});
+  const measured = toolId === SELECT && only !== undefined && fillsPaper(only);
+  const special = pipette ? 'pipette' : pick === 'stroke' && toolId === SELECT ? 'stroke' : measured ? 'dims' : null;
+  const [tools, setTools] = useState<{ pipette?: CanvasTool; stroke?: CanvasTool; dims?: CanvasTool }>({});
   const tool = covered && !editing ? coveredTool : special ? tools[special] : undefined;
   useEffect(() => {
     if (special === 'pipette') void import('./pipette.ts').then((m) => setTools((t) => ({ ...t, pipette: m.pipetteTool })), report);
     if (special === 'stroke') void import('./stroke-tool.ts').then((m) => setTools((t) => ({ ...t, stroke: m.strokeTool })), report);
-  }, [special]);
+    if (special !== 'dims') return;
+    void import('./dims-tool.ts').then((m) => setTools((t) => ({ ...t, dims: m.dimsTool })), report);
+    return stopDims;
+  }, [special, only?.id]);
   useEffect(() => useStageParts.setState({ tool, over, overlays: penUp }), [tool, over, penUp]);
   useEffect(
     () => () => {

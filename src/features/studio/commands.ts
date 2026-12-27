@@ -1,6 +1,7 @@
 import { openFiles, pickFiles } from '../../app/files.ts';
 import type { Command, Context } from '../../app/feature.ts';
 import { align, type Edge, historyLabel, movable, raised, removeLayers, reorder, setLocked, setVisible, turn } from '../../app/layers.ts';
+import { useDims } from '../../app/dims/state.ts';
 import { useRenaming } from '../../app/ui-state.ts';
 import { chooseTool, SELECT } from '../../app/tool.ts';
 import type { Label, Layer } from '../../engine/types.ts';
@@ -23,6 +24,8 @@ const inner = (c: Context): (() => unknown) | null => {
   if (c.tool === 'bezier' && useDraft.getState().count) return async () => (await import('./bezier-tool.ts')).stepBack();
   if (c.tool === 'nodes' && useNodes.getState().anchors.length) return async () => (await import('./node-tool.ts')).deleteAnchors();
   if (c.tool === SELECT && useStudio.getState().pick === 'stroke' && useStrokes.getState().picked.length) return async () => (await import('./stroke-tool.ts')).deleteStrokes();
+  // Auf dem Ansichtenblatt gilt die Taste dem gewählten Maß und nie dem Blatt, solange eins entsteht.
+  if (useDims.getState().picked || useDims.getState().adding) return async () => (await import('./dims-tool.ts')).deletePicked();
   return null;
 };
 /** Öffnet, was die Ebene ausmacht: Text zum Schreiben, einen Pfad zum Biegen, eine Nachzeichnung neben ihrem Foto. */
@@ -71,7 +74,7 @@ const convert = async (ids: readonly string[], everyColor: boolean): Promise<voi
 export const layerCommands: readonly Command[] = [
   ...NEW.map(([tool, icon, label], order): Command => ({ id: `studio.new-${tool}`, menu: 'layer', sub: 'new-layer', order, icon, label, words: 'neu einfügen insert add', when: pro, run: () => chooseTool(tool) })),
   { id: 'studio.new-file', menu: 'layer', sub: 'new-layer', group: 10, order: 0, icon: 'datei', label: { de: 'Aus Datei …', en: 'From file…' }, words: 'import svg bild modell ton image model audio', when: pro, run: async () => openFiles(await pickFiles()) },
-  { id: 'studio.rename', menu: 'layer', group: 0, order: 20, icon: 'text', label: { de: 'Umbenennen …', en: 'Rename…' }, words: 'name', shortcut: 'Enter', when: pro, enabled: (c) => c.layers.length === 1 && c.tool === SELECT, run: (c) => useRenaming.setState({ id: c.layers[0]!.id }) },
+  { id: 'studio.rename', menu: 'layer', group: 0, order: 20, icon: 'text', label: { de: 'Umbenennen …', en: 'Rename…' }, words: 'name', shortcut: 'Enter', when: pro, enabled: (c) => c.layers.length === 1 && c.tool === SELECT && !useDims.getState().adding, run: (c) => useRenaming.setState({ id: c.layers[0]!.id }) },
   { id: 'studio.delete', menu: 'layer', group: 0, order: 30, icon: 'papierkorb', label: { de: 'Löschen', en: 'Delete' }, words: 'entfernen remove', shortcut: 'Backspace', also: ['Delete'], enabled: (c) => free(c) || inner(c) !== null, run: (c) => (inner(c) ?? (() => removeLayers(c.selection)))() },
   { id: 'studio.forward', menu: 'layer', group: 10, order: 0, icon: 'hoch', label: { de: 'Nach vorn', en: 'Bring forward' }, words: 'reihenfolge oben order up', shortcut: 'Mod+]', when: pro, enabled: some, run: step(1) },
   { id: 'studio.backward', menu: 'layer', group: 10, order: 10, icon: 'runter', label: { de: 'Nach hinten', en: 'Send backward' }, words: 'reihenfolge unten order down', shortcut: 'Mod+[', when: pro, enabled: some, run: step(-1) },

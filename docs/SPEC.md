@@ -252,11 +252,16 @@ Vorgabewerten schon gut aus.
 - *Schattierung*: Licht von wählbarer Seite, Schraffur, Kreuzschraffur in Tonstufen, Schraffur entlang der
   Oberfläche, Punktieren; Schlagschatten wahlweise; immer kombinierbar mit Kanten und Umriss
 - *Ansichtenblatt*: mehrere Ansichten auf einem Blatt, als technische Zeichnung (Vorne, Seite, Oben,
-  Isometrie, Hauptmaße, Schriftfeld, auf Wunsch Schnitt) oder als freies
+  Isometrie, Maße, Schriftfeld, auf Wunsch Schnitt) oder als freies
   Raster (Drehfolge, eigene Ansichten), jede Ansicht mit eigenem Stil
   - Die technische Zeichnung füllt immer den beschreibbaren Bereich des Papiers. Lage, Größe und Drehung liegen fest und
     werden beim Zeichnen aus dem Papier abgeleitet (`src/engine/plot/fill.ts`), nicht gespeichert.
-  - Der Maßstab ist der größte genormte, bei dem alles passt. Ein zu großer von Hand wird gemeldet und ersetzt.
+  - Der Maßstab ist der größte genormte, bei dem Ansichten und Außenmaße passen, bis zu zwei Stufen kleiner, wenn dadurch
+    mehr Maße Platz finden. Ein zu großer von Hand wird gemeldet und ersetzt.
+  - Maße: keine, Außenmaße oder alle (Vorgabe). Durchmesser, Radien, Lagen, Absätze, Tiefen, Senkungen, Fasen und Winkel
+    werden am Modell erkannt, gleiche zusammengefasst. Jedes lässt sich ausschalten und an seiner Linie verschieben.
+  - Eigene Maße entstehen durch Klicken auf Kreise, Kanten und Ecken. Der Wert wird immer am Modell gemessen, nie getippt.
+  - Was keinen Platz findet, steht in der Liste mit Hinweis statt übereinander auf dem Blatt.
   - Die Drehfolge füllt das Blatt beim Umschalten und lässt sich danach frei bewegen.
 - Beschriftung wahlweise in der eigenen Handschrift
 
