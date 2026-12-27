@@ -26,6 +26,8 @@ export interface Chunk {
   path: Path2D;
   box: Box;
   color: string | null;
+  /** Breite des eigenen Stifts in mm; null = die der Ebene. */
+  width: number | null;
   points: number;
 }
 interface Shape {
@@ -49,7 +51,7 @@ function toChunks(group: StrokeGroup): Chunk[] {
       if (s.length === 1) path.lineTo(s[0]![0], s[0]![1] + 1e-3);
       for (let i = 1; i < s.length; i++) path.lineTo(s[i]![0], s[i]![1]);
     }
-    out.push({ path, box: bbox(part)!, color: group.color, points });
+    out.push({ path, box: bbox(part)!, color: group.pen?.color ?? group.color, width: group.pen?.width ?? null, points });
     part = [];
     points = 0;
   };

@@ -41,12 +41,12 @@ function* paint(ctx: CanvasRenderingContext2D, p: Picture): Generator<number> {
     const a = (t.rotation * Math.PI) / 180;
     const [cos, sin] = [Math.cos(a) * t.scale, Math.sin(a) * t.scale];
     ctx.setTransform(cos, sin, -sin, cos, t.x, t.y);
-    ctx.lineWidth = Math.max(item.width, HAIRLINE / c.scale) / item.transform.scale;
     const toRegion = compose({ x: c.x, y: c.y, scale: c.scale, rotation: 0 }, item.transform);
     const reach = grow(region, item.width * c.scale);
     for (const k of shapeOf(item.groups).chunks as Chunk[]) {
       if (!overlaps(transformBox(k.box, toRegion), reach)) continue;
       ctx.strokeStyle = k.color ?? item.color;
+      ctx.lineWidth = Math.max(k.width ?? item.width, HAIRLINE / c.scale) / item.transform.scale;
       ctx.stroke(k.path);
       yield k.points;
     }

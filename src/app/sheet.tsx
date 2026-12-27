@@ -40,12 +40,13 @@ export function gestureStep(ids: readonly string[], kind: TransformKind | 'frame
 }
 
 const onTransform = (next: ReadonlyMap<string, Transform>, kind: TransformKind, phase: Phase): void => gestureStep([...next.keys()], kind, phase, (l) => ({ ...l, transform: next.get(l.id)! }));
-/** Seitlicher Griff eines Textes: neue Breite, und links gezogen rückt der Ursprung mit. */
+/** Seitlicher Griff eines Textes: neue Breite, und links gezogen rückt der Ursprung mit. Ein Rahmen ändert auch seine Höhe. */
 const onResize = (id: string, frame: Box, phase: Phase): void =>
   gestureStep([id], 'frame', phase, (l) => {
     if (l.type !== 'text') return l;
-    const [x, y] = transformer(l.transform)([frame.minX, 0]);
-    return { ...l, width: Math.round((frame.maxX - frame.minX) * 10) / 10, transform: { ...l.transform, x, y } };
+    const [x, y] = transformer(l.transform)([frame.minX, l.frame ? frame.minY : 0]);
+    const round = (v: number): number => Math.round(v * 10) / 10;
+    return { ...l, width: round(frame.maxX - frame.minX), ...(l.frame && { frame: { ...l.frame, height: round(frame.maxY - frame.minY) } }), transform: { ...l.transform, x, y } };
   });
 
 /** Was sich beim Widerrufen und Wiederholen geändert hat, samt alter Lage. */

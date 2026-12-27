@@ -31,14 +31,31 @@ const ROTATE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:/
 
 export const selectedItems = (view: SheetView): SceneItem[] => view.props!.items.filter((i) => view.props!.selection.includes(i.id));
 
+/** Was eine Ansicht statt des Auswählens tun will. */
+export interface SelectHooks {
+  /** Klick auf eine Ebene, ohne sie zu ziehen. */
+  onClick?: (id: string, point: Point) => void;
+  /** Klick auf freie Stelle (`box` ist null) oder dort aufgezogener Rahmen. */
+  onBlank?: (box: Box | null, point: Point) => void;
+  /** Zählt diese Stelle im Rahmen einer Ebene als frei? */
+  isBlank?: (id: string, point: Point) => boolean;
+  /** Rahmen und Griffe erst zeigen, wenn etwas gezogen wird. */
+  isQuiet?: () => boolean;
+}
+
 /** Auswählen, Verschieben, Skalieren, Drehen, Aufziehen. */
-export function createSelectTool(): CanvasTool {
+export function createSelectTool({ onClick, onBlank, isBlank, isQuiet }: SelectHooks = {}): CanvasTool {
   let g: Gesture | null = null;
   /** Auswahl vor der Geste: Kommt ein zweiter Finger dazu, war es keine. */
   let before: readonly string[] = [];
   let shown: { x: SnapLine | null; y: SnapLine | null; since: { x: number; y: number }; gone: number } = { x: null, y: null, since: { x: 0, y: 0 }, gone: 0 };
 
+  const pick = (view: SheetView, point: Point, reach: number): SceneItem | undefined => {
+    const { items } = view.props!;
+    return itemAt(isBlank ? items.filter((i) => !isBlank(i.id, point)) : items, point, reach) ?? undefined;
+  };
   const frameOf = (view: SheetView, live = false): Frame | null => {
+    if (isQuiet?.() && !(g?.kind === 'move' && g.moved)) return null;
     const items = selectedItems(view);
     const now = performance.now();
     if (items.length === 1) {
@@ -158,6 +175,7 @@ export function createSelectTool(): CanvasTool {
       send(view, g.start, around(c, 1, by), 'rotate', phase);
     } else if (g?.kind === 'marquee') {
       g.to = e.point;
+      if (onBlank) return;
       const box = boxOf([g.from, g.to]);
       const hit = view.props!.items.filter((i) => !i.locked && sheetBox(i) && overlaps(sheetBox(i)!, box)).map((i) => i.id);
       const { keep } = g;
@@ -171,7 +189,8 @@ export function createSelectTool(): CanvasTool {
     id: 'auswahl',
     cursor(e, view) {
       if (g?.kind === 'rotate') return ROTATE;
-      if (g?.kind === 'marquee' || !e || !view.props) return 'default';
+      const blank = onBlank ? 'text' : 'default';
+      if (g?.kind === 'marquee' || !e || !view.props) return blank;
       const f = frameOf(view);
       const h = g?.kind === 'scale' ? { handle: g.handle, rotate: false } : handleAt(view, e);
       if (h?.rotate) return ROTATE;
@@ -179,7 +198,7 @@ export function createSelectTool(): CanvasTool {
         const angle = (Math.atan2(h.handle[1], h.handle[0]) * 180) / Math.PI + f.transform.rotation;
         return cursors[((Math.round(angle / 45) % 4) + 4) % 4]!;
       }
-      return !view.props.readOnly && itemAt(view.props.items, e.point, 4 / view.camera.scale) ? 'move' : 'default';
+      return !view.props.readOnly && pick(view, e.point, 4 / view.camera.scale) ? 'move' : blank;
     },
     down(e, view) {
       const p = view.props!;
@@ -200,7 +219,7 @@ export function createSelectTool(): CanvasTool {
         }
         return true;
       }
-      const hit = itemAt(p.items, e.point, (e.pointer === 'touch' ? 12 : 4) / view.camera.scale);
+      const hit = pick(view, e.point, (e.pointer === 'touch' ? 12 : 4) / view.camera.scale);
       if (hit) {
         const was = p.selection;
         if (e.shift || e.mod) {
@@ -220,7 +239,7 @@ export function createSelectTool(): CanvasTool {
       }
       if (e.pointer === 'touch') return false;
       const keep = e.shift || e.mod ? p.selection : [];
-      if (!keep.length && p.selection.length) p.onSelect?.([]);
+      if (!onBlank && !keep.length && p.selection.length) p.onSelect?.([]);
       g = { kind: 'marquee', from: e.point, to: e.point, keep };
       return true;
     },
@@ -228,9 +247,15 @@ export function createSelectTool(): CanvasTool {
     up(e, view) {
       if (g?.kind === 'move' && !g.moved) {
         // Erst beim Loslassen, denn auch auf den zweiten Druck darf ein Ziehen folgen.
-        if (g.double) view.props!.onActivate?.(g.clicked);
+        if (onClick) onClick(g.clicked, e.point);
+        else if (g.double) view.props!.onActivate?.(g.clicked);
         // Klick auf eine von mehreren ausgewählten Ebenen wählt nur sie.
         else if (view.props!.selection.length > 1) view.props!.onSelect?.([g.clicked]);
+      } else if (g?.kind === 'marquee' && onBlank) {
+        const box = boxOf([g.from, e.point]);
+        const large = Math.min(box.maxX - box.minX, box.maxY - box.minY) * view.camera.scale > 12;
+        g = null;
+        onBlank(large ? box : null, e.point);
       } else move(e, view, 'end');
       showLines(null, null);
       g = null;
@@ -244,7 +269,7 @@ export function createSelectTool(): CanvasTool {
       g = null;
       view.hold([]);
     },
-    tap: (_, view) => view.props!.onSelect?.([]),
+    tap: (e, view) => (onBlank ? onBlank(null, e.point) : view.props!.onSelect?.([])),
     key(e, view) {
       const p = view.props!;
       if (e.key === 'Escape' && p.selection.length) {

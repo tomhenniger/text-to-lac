@@ -20,7 +20,7 @@ export function sceneItem(layer: Layer, drawn: Drawn | undefined): SceneItem {
     color: layer.pen.color,
     width: layer.pen.width,
     locked: layer.locked,
-    ...(box && { frame: { minX: 0, minY: 0, maxX: layer.width!, maxY: Math.max(drawing?.h ?? 0, layer.size) }, resizable: true }),
+    ...(box && { frame: { minX: 0, minY: 0, maxX: layer.width!, maxY: layer.frame?.height ?? Math.max(drawing?.h ?? 0, layer.size) }, resizable: true }),
   };
   memo.set(layer, { drawing, item });
   return item;

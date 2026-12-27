@@ -18,7 +18,7 @@ import { texts } from './texts.ts';
 
 const write = async (): Promise<void> => {
   await newDocument();
-  await (await import('./new-text.ts')).addTextLayer();
+  await (await import('./text-model.ts')).addPageText();
   // Die leere Ebene gehört zum neuen Blatt: Rückgängig beginnt bei der ersten eigenen Änderung.
   useEditor.setState({ past: [] });
   go('text');

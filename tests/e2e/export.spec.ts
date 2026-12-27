@@ -1,7 +1,7 @@
 import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures.ts';
-import { accessible, open, openBrief, type Settings, settled } from './helpers.ts';
+import { accessible, open, openBrief, openFile, recipeFile, type Settings, settled } from './helpers.ts';
 
 test.use({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
 
@@ -20,9 +20,7 @@ const exporting = async (page: Page): Promise<void> => {
 /** A4 hoch: oben steht der Titel dort, wo der Stift nicht hinkommt. */
 const recipe = async (page: Page, settings: Settings = {}): Promise<void> => {
   await open(page, settings);
-  await page.getByRole('button', { name: /Text schreiben|Write text/ }).click();
-  await page.getByLabel(/^(Dein Text|Your text)$/).fill(REZEPT);
-  await settled(page);
+  await openFile(page, recipeFile(REZEPT), 'Rezept');
   await page.getByRole('button', { name: /Bambu Suite/ }).click();
   await expect(page.getByRole('alert')).toContainText(/außerhalb|outside/);
   await settled(page);
@@ -86,7 +84,7 @@ test('Überstand sperrt; Schieben löst und lässt sich widerrufen', async ({ pa
   const button = page.getByRole('button', { name: 'Datei sichern' });
   await expect(button).toBeDisabled();
   // Blatt drehen, schieben, verkleinern, abschneiden: alles steht zur Wahl
-  for (const way of ['Blatt gedreht auflegen', 'Nach unten schieben', 'Auf 85 % verkleinern', 'Überstehendes abschneiden']) await expect(page.getByRole('button', { name: way })).toBeVisible();
+  for (const way of ['Blatt gedreht auflegen', 'Nach unten schieben', /Auf \d+ % verkleinern/, 'Überstehendes abschneiden']) await expect(page.getByRole('button', { name: way })).toBeVisible();
   await page.getByRole('button', { name: 'Nach unten schieben' }).click();
   await expect(page.getByText('Alles liegt im Zeichenbereich')).toBeVisible();
   await expect(button).toBeEnabled();
@@ -94,19 +92,19 @@ test('Überstand sperrt; Schieben löst und lässt sich widerrufen', async ({ pa
   await expect(page.getByRole('alert')).toContainText('außerhalb');
 });
 
-for (const way of ['Blatt gedreht auflegen', 'Auf 85 % verkleinern', 'Überstehendes abschneiden'])
+for (const way of ['Blatt gedreht auflegen', /Auf \d+ % verkleinern/, 'Überstehendes abschneiden'])
   test(`Überstand: ${way} gibt die Datei frei`, async ({ page }) => {
     await recipe(page);
     await page.getByRole('button', { name: way }).click();
     const { name, data } = await save(page);
-    expect(name).toBe('Ohne Titel.lac');
+    expect(name).toBe('Rezept.lac');
     expect(model(data).obj.length).toBeGreaterThan(0);
   });
 
 test('Gesperrt für die Maschine, als SVG geht es trotzdem', async ({ page }) => {
   await recipe(page);
   await page.getByRole('radio', { name: 'Vektorgrafik' }).click();
-  expect((await save(page)).name).toBe('Ohne Titel.svg');
+  expect((await save(page)).name).toBe('Rezept.svg');
 });
 
 test('Simulation: startet nie von selbst, spielt, hält am Stiftwechsel, Tastatur springt', async ({ page }) => {
