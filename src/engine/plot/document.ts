@@ -17,6 +17,8 @@ export interface Sources {
   image(id: string): Rgba | undefined;
   /** Datei eines Generators (STL, Audio, Bild, Spotify-Code). */
   asset(id: string): GeneratorInput | undefined;
+  /** Schnell und grob, solange am Modell gedreht wird. */
+  preview?: boolean;
 }
 
 export interface LayerDrawing extends Drawing {
@@ -59,7 +61,7 @@ export function drawLayer(layer: Layer, paper: Paper, src: Sources, onProgress?:
     case 'generator': {
       const input = layer.assetId ? src.asset(layer.assetId) : undefined;
       if (layer.assetId && !input) return { ...EMPTY, unavailable: 'asset' };
-      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null }) };
+      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full' }, onProgress) };
     }
     case 'path': {
       const groups = new Map<string | null, StrokeGroup>();

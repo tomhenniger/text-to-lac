@@ -86,7 +86,7 @@ nächste Auftrag startet ihn neu.
 | `route` | Gruppen | Gruppen mit kurzen Leerfahrten |
 | `lac`, `png` | Gruppen | Bytes |
 | `template` | `SheetRequest` | PDF |
-| `checkMesh` | STL | Dreieckszahl |
+| `checkMesh` | STL, OBJ oder 3MF, Dateiname | Dreiecke und Schäden im Netz |
 
 ## Zeichnen und ausgeben
 
@@ -170,7 +170,8 @@ const controls = TRACE_PARAMS.filter((p) => isVisible(p, trace.params));
 ```
 
 `GENERATORS[…].needs` sagt, ob ein Generator eine Datei braucht (`mesh`, `audio`, `image`, `code`) und welche
-Endungen passen. Das 3D-Modell dreht man mit `orbit(view, dx, dy)` und `MODEL_VIEWS` aus `generators/model.ts`.
+Endungen passen. Das 3D-Modell dreht man mit `orbit(view, dx, dy)` aus `model3d/camera.ts`; `preview: true` am Auftrag `draw`
+zeichnet solange grob. Mehr in `ENGINE-GENERATOREN.md`.
 
 ## Von Hand bearbeiten
 

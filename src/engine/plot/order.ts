@@ -80,8 +80,37 @@ export function orderStrokes(strokes: readonly Stroke[], from: Point): Stroke[] 
     grid.remove(e ^ 1);
     at = grid.pts[e ^ 1]!;
   }
-  improve(order, flip, grid.pts, near, from);
+  improve(order, flip, grid.pts, near, from, SWAP_BUDGET);
   return Array.from(order, (s) => (flip[s] ? list[s]!.slice().reverse() : list[s]!));
+}
+
+/** Rundweg-artiger Weg durch einzelne Punkte. Beginnt entlang einer Hilbertkurve statt beim nächsten Nachbarn: Der
+ *  lässt am Ende weite Rückwege quer durchs Bild übrig, die 2-opt nicht mehr auflöst. */
+export function orderPoints(points: readonly Point[], effort: number): Point[] {
+  const n = points.length;
+  if (n < 3) return points.slice();
+  const strokes = points.map((p): Stroke => [p]);
+  const box = points.reduce((b, p) => [Math.min(b[0]!, p[0]), Math.min(b[1]!, p[1]), Math.max(b[2]!, p[0]), Math.max(b[3]!, p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const scale = 1023 / Math.max(box[2]! - box[0]!, box[3]! - box[1]!, 1e-9);
+  const rank = points.map((p) => hilbert(Math.floor((p[0] - box[0]!) * scale), Math.floor((p[1] - box[1]!) * scale)));
+  const order = Int32Array.from(points.keys()).sort((a, b) => rank[a]! - rank[b]!);
+  const near = neighbours(strokes);
+  improve(order, new Uint8Array(n), points.flatMap((p) => [p, p]), near, points[order[0]!]!, effort);
+  return Array.from(order, (i) => points[i]!);
+}
+
+/** Stelle einer Zelle auf der Hilbertkurve über 1024 × 1024 Zellen. */
+function hilbert(x: number, y: number): number {
+  let d = 0;
+  for (let s = 512; s > 0; s >>= 1) {
+    const [rx, ry] = [x & s ? 1 : 0, y & s ? 1 : 0];
+    d += s * s * ((3 * rx) ^ ry);
+    if (ry === 0) {
+      if (rx === 1) [x, y] = [1023 - x, 1023 - y];
+      [x, y] = [y, x];
+    }
+  }
+  return d;
 }
 
 const neighbours = (list: readonly Stroke[]): number[][] => {
@@ -89,7 +118,7 @@ const neighbours = (list: readonly Stroke[]): number[][] => {
   return grid.pts.map((p, e) => grid.near(p, NEIGHBOURS, e >> 1));
 };
 
-function improve(order: Int32Array, flip: Uint8Array, pts: readonly Point[], near: readonly number[][], from: Point): void {
+function improve(order: Int32Array, flip: Uint8Array, pts: readonly Point[], near: readonly number[][], from: Point, effort: number): void {
   const n = order.length;
   const pos = new Int32Array(n);
   order.forEach((s, i) => (pos[s] = i));
@@ -97,7 +126,7 @@ function improve(order: Int32Array, flip: Uint8Array, pts: readonly Point[], nea
   const entry = (i: number): number => order[i]! * 2 + flip[order[i]!]!;
   const exit = (i: number): number => entry(i) ^ 1;
   const gap = (a: Point, b: number): number => dist(a, pts[b]!);
-  let budget = SWAP_BUDGET;
+  let budget = effort;
   /** Nur Striche, an deren Nachbarschaft sich etwas geändert hat, werden wieder geprüft. */
   const active = new Uint8Array(n).fill(1);
   const reverse = (l: number, r: number): void => {

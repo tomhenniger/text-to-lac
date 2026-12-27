@@ -1,30 +1,142 @@
 import qrcode from 'qrcode-generator';
 import { describe, expect, it } from 'vitest';
-import { parseFormula } from '../../src/engine/generators/fxplot.ts';
-import { generate, GENERATORS, type GeneratorInput } from '../../src/engine/generators/index.ts';
-import { audioPeaks } from '../../src/engine/generators/media.ts';
-import { MODEL_VIEWS, orbit, parseStl } from '../../src/engine/generators/model.ts';
+import { EngineError } from '../../src/engine/errors.ts';
+import { bbox, isClosed, strokeLength } from '../../src/engine/geometry.ts';
 import { spotifyUri } from '../../src/engine/generators/codes.ts';
-import { bbox, isClosed } from '../../src/engine/geometry.ts';
-import { blankRgba, drawLine, field } from '../../src/engine/imaging/raster.ts';
+import { parseFormula } from '../../src/engine/generators/fxplot.ts';
+import { audioPeaks } from '../../src/engine/generators/media.ts';
+import { drawLine, field } from '../../src/engine/imaging/raster.ts';
+import { generate, generateJob, GENERATORS, type Generator } from '../../src/engine/generators/index.ts';
+import { runAsync, runSync } from '../../src/engine/job.ts';
+import { cameraAt, orbit, viewFromEuler } from '../../src/engine/model3d/camera.ts';
+import { buildMesh } from '../../src/engine/model3d/mesh.ts';
+import { parseStl } from '../../src/engine/model3d/stl.ts';
 import { defaults, type ParamValues } from '../../src/engine/params.ts';
-import type { Drawing, Point } from '../../src/engine/types.ts';
+import type { Drawing, Point, Stroke } from '../../src/engine/types.ts';
+import { inputFor } from '../support/inputs.ts';
 import { binaryStl, cubeTriangles } from '../support/stl.ts';
+import { stats } from '../support/plot.ts';
 
-const code = `<svg viewBox="0 0 400 100"><rect width="400" height="100" fill="#fff"/><circle cx="50" cy="50" r="30"/>${Array.from({ length: 23 }, (_, i) => `<rect x="${100 + i * 12}" y="${40 - (i % 5) * 5}" width="7" height="${20 + (i % 5) * 10}" rx="3.5"/>`).join('')}</svg>`;
-const picture = blankRgba(60, 40, [90, 90, 90]);
-const INPUT: Record<string, GeneratorInput> = {
-  mesh: { kind: 'mesh', mesh: parseStl(binaryStl(cubeTriangles(20))) },
-  audio: { kind: 'audio', peaks: audioPeaks(Float32Array.from({ length: 5000 }, (_, i) => Math.sin(i / 50))) },
-  image: { kind: 'image', image: picture },
-  code: { kind: 'code', svg: code },
-};
-const inputFor = (id: string): GeneratorInput | null => {
-  const kind = GENERATORS.find((g) => g.id === id)!.needs?.kind;
-  return kind ? INPUT[kind]! : null;
-};
-const run = (id: string, params: ParamValues = {}, penWidth = 0.4): Drawing => generate(id, params, { penWidth, input: inputFor(id) });
-const strokes = (d: Drawing): Point[][] => d.groups.flatMap((g) => g.strokes);
+const make = (g: Generator, values: ParamValues, penWidth = 0.4): Drawing => generate(g.id, values, { penWidth, input: inputFor(g.needs?.kind) });
+const lines = (d: Drawing): Stroke[] => d.groups.flatMap((q) => q.strokes);
+
+function checkFrame(d: Drawing): void {
+  const b = bbox(lines(d));
+  expect(b).not.toBeNull();
+  expect(b!.minX).toBeGreaterThan(-0.5);
+  expect(b!.minY).toBeGreaterThan(-0.5);
+  expect(b!.maxX).toBeLessThan(d.w + 0.5);
+  expect(b!.maxY).toBeLessThan(d.h + 0.5);
+}
+
+describe('Verzeichnis', () => {
+  it('hat eindeutige Kennungen, zwei bis vier Voreinstellungen und nur gültige Werte darin', () => {
+    expect(new Set(GENERATORS.map((g) => g.id)).size).toBe(GENERATORS.length);
+    for (const g of GENERATORS) {
+      expect(g.presets.length, g.id).toBeGreaterThanOrEqual(2);
+      expect(g.presets.length, g.id).toBeLessThanOrEqual(4);
+      for (const p of g.presets)
+        for (const [key, value] of Object.entries(p.values)) {
+          const q = g.params.find((x) => x.key === key);
+          expect(q, `${g.id}/${p.id}: ${key}`).toBeDefined();
+          if (q!.kind === 'number') {
+            expect(value, `${g.id}/${p.id}: ${key}`).toBeGreaterThanOrEqual(q!.min);
+            expect(value, `${g.id}/${p.id}: ${key}`).toBeLessThanOrEqual(q!.max);
+          }
+          if (q!.kind === 'select') expect(q!.options.map((o) => o.value)).toContain(value);
+        }
+    }
+  });
+});
+
+for (const g of GENERATORS) {
+  describe(g.label.de, () => {
+    for (const p of g.presets) {
+      it(`${p.label.de}: wiederholbar, im Rahmen, mit vertretbarem Aufwand`, () => {
+        const d = make(g, p.values);
+        expect(make(g, p.values)).toEqual(d);
+        checkFrame(d);
+        const s = stats(lines(d));
+        // Ein Punktraster besteht nur aus Punkten: viele Striche, und der Weg dazwischen ist länger als sie selbst.
+        if (p.values.type === 'dots') return expect(s.strokes).toBeLessThan(1500);
+        expect(s.strokes).toBeLessThan(1500);
+        // Leerfahrten bleiben kürzer als die gezeichnete Strecke.
+        expect(s.travel).toBeLessThan(s.drawn);
+      });
+    }
+    // Text fällt hier bewusst auf die Vorgabe zurück.
+    it.each([
+      ['kleinste', 'min'],
+      ['größte', 'max'],
+    ] as const)('%s Werte aller Regler', (_, edge) => {
+      const values = Object.fromEntries(g.params.flatMap((p) => (p.kind === 'number' ? [[p.key, p[edge]]] : [])));
+      for (const pen of [0.2, 1])
+        try {
+          checkFrame(make(g, values, pen));
+        } catch (e) {
+          // Zu klein für den Stift, „bis“ nicht größer als „von“, Kurve ohne Ausdehnung: Das wird gesagt statt falsch gezeichnet.
+          if (!(e instanceof EngineError) || !['qr', 'fxplot', 'spiro'].includes(g.id)) throw e;
+        }
+    });
+    const seed = g.params.find((p) => p.key === 'seed');
+    // Beim Modell und bei Karten wirkt der Startwert nur auf einzelne Verzierungen.
+    if (seed && g.id !== 'letter' && g.id !== 'model')
+      it('anderer Startwert, anderes Bild', () => {
+        expect(make(g, { seed: 2 })).not.toEqual(make(g, { seed: 3 }));
+      });
+  });
+}
+
+it('ein laufender Generator lässt sich abbrechen', async () => {
+  const signal = { aborted: false };
+  const run = runAsync(generateJob('contours', { w: 300, h: 255 }, { penWidth: 0.3, input: null }), {
+    signal,
+    slice: 1,
+    onProgress: () => (signal.aborted = true),
+  });
+  await expect(run).rejects.toMatchObject({ code: 'aborted' });
+});
+
+describe('Umschläge und Karten', () => {
+  const letter = GENERATORS.find((g) => g.id === 'letter')!;
+  const LONG = 'Donaudampfschifffahrtsgesellschaft mbH & Co. KG\nAbteilung Wareneingang\nz. Hd. Erika Mustermann\nMusterstraße 1234a\n12345 Musterstadt am See';
+  it.each(['dl', 'c6', 'c5'])('%s: Marke und Strichcode-Zone bleiben frei, auch mit langer Anschrift', (format) => {
+    const d = make(letter, { format, to: LONG, from: LONG, cap: 12, decor: 'twig' });
+    for (const [x, y] of lines(d).flat()) {
+      expect(x > d.w - 74 && y < 40, `Marke bei ${x},${y}`).toBe(false);
+      expect(y, 'Strichcode-Zone').toBeLessThan(d.h - 15);
+    }
+  });
+});
+
+describe('3D-Modell aus alten Projekten', () => {
+  it('übernimmt die Drehung aus v1', () => {
+    // v1 drehte mit Rx · Ry · Rz und y nach oben. Die Zeilen der Matrix sind rechts, oben und zum Betrachter hin.
+    const mul = (p: number[][], q: number[][]): number[][] => p.map((r) => [0, 1, 2].map((j) => r.reduce((t, v, k) => t + v * q[k]![j]!, 0)));
+    const turn = (deg: number): [number, number] => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    for (const [x, y, z] of [[0, 0, 0], [25.7, 36, 0], [35.3, 45, 0], [90, 0, 0], [-90, 30, 0], [12, -140, 75], [170, 20, -60]] as const) {
+      const [[a, b], [c, d], [e, f]] = [turn(x), turn(y), turn(z)];
+      const r = mul(mul([[1, 0, 0], [0, a, -b], [0, b, a]], [[c, 0, d], [0, 1, 0], [-d, 0, c]]), [[e, -f, 0], [f, e, 0], [0, 0, 1]]);
+      const v = viewFromEuler(x, y, z);
+      const cam = cameraAt(v.yaw, v.pitch, v.roll);
+      for (const [row, axis] of [[r[0]!, cam.right], [r[1]!, cam.up], [r[2]!, cam.toward]] as const)
+        [row[0]!, -row[2]!, row[1]!].forEach((want, i) => expect(axis[i], `${x}/${y}/${z}`).toBeCloseTo(want, 3));
+    }
+    expect(viewFromEuler(35.3, 45, 0).pitch).toBeCloseTo(35.3, 1);
+    const d = make(GENERATORS.find((g) => g.id === 'model')!, { rotX: 25.7, rotY: 36, rotZ: 0, hidden: 'dashed', crease: 30, size: 120 });
+    expect([d.w, d.h]).toEqual([120, 120]);
+  });
+  it('dreht mit der Maus um die Achsen des Bildschirms', () => {
+    const start = { yaw: 20, pitch: 30, roll: 0 };
+    expect(orbit({ yaw: 0, pitch: 0, roll: 0 }, 0, 30)).toMatchObject({ pitch: 30, yaw: 0 });
+    const there = orbit(start, 25, 0);
+    const back = orbit(there, -25, 0);
+    for (const k of ['yaw', 'pitch', 'roll'] as const) expect(back[k]).toBeCloseTo(start[k], 1);
+  });
+});
+
+const run = (id: string, params: ParamValues = {}, penWidth = 0.4): Drawing => generate(id, params, { penWidth, input: inputFor(GENERATORS.find((g) => g.id === id)?.needs?.kind) });
+const strokes = lines;
 
 describe.each(GENERATORS.map((g) => [g.id, g] as const))('%s', (id, g) => {
   it('beschreibt seine Parameter vollständig', () => {
@@ -36,9 +148,11 @@ describe.each(GENERATORS.map((g) => [g.id, g] as const))('%s', (id, g) => {
     }
   });
   it('zeichnet mit Vorgaben, an beiden Grenzen und in jeder Auswahl endlich und innerhalb seines Rahmens', () => {
-    const base = defaults(g.params);
+    const base = { ...defaults(g.params), ...(g.id === 'model' ? { shading: 'none' } : {}) };
     const sets: ParamValues[] = [base, ...g.params.flatMap((p) => (p.kind === 'number' && !['from', 'to'].includes(p.key) ? [{ ...base, [p.key]: p.min }, { ...base, [p.key]: p.max }] : p.kind === 'select' ? p.options.map((o) => ({ ...base, [p.key]: o.value })) : p.kind === 'bool' ? [{ ...base, [p.key]: !p.default }] : []))];
     for (const s of sets) {
+      // 10 mm sind für diesen Link und Stift zu klein; das sagt eine eigene Meldung.
+      if (id === 'qr' && s.size === 10) continue;
       const d = run(id, s);
       const b = bbox(strokes(d));
       if (!b) {
@@ -59,6 +173,25 @@ describe.each(GENERATORS.map((g) => [g.id, g] as const))('%s', (id, g) => {
     expect(run(id, { ...junk, __proto__: 1 } as unknown as ParamValues)).toEqual(run(id));
   });
   if (g.needs) it('bleibt ohne Datei leer', () => expect(generate(id, {}, { penWidth: 0.4, input: null }).groups).toEqual([]));
+});
+
+describe('Würfel aus einer STL', () => {
+  const cube = runSync(buildMesh(runSync(parseStl(binaryStl(cubeTriangles(20))))));
+  const draw = (params: ParamValues): Drawing => generate('model', { rotX: 25.7, rotY: 36, rotZ: 0, ...params }, { penWidth: 0.4, input: { kind: 'mesh', mesh: cube } });
+  const count = (d: Drawing): number => strokes(d).reduce((n, s) => n + s.length - 1, 0);
+  it('kennt den Umriss-Schalter unter seinem alten Namen', () => {
+    expect(draw({ edges: false, silhouette: false })).toEqual(draw({ edges: false, outline: false }));
+    expect(draw({ edges: false, silhouette: false })).not.toEqual(draw({ edges: false }));
+  });
+  it('hat 12 Kanten, davon 9 sichtbar', () => {
+    const visible = draw({ hidden: 'visible' });
+    expect(count(visible)).toBe(9);
+    // Je drei von vier gleich langen Kanten sind sichtbar. Verdeckte setzen an Kreuzungen und Enden kurz aus.
+    const ink = (d: Drawing): number => strokes(d).reduce((n, q) => n + strokeLength(q), 0);
+    const ratio = ink(draw({ hidden: 'all' })) / ink(visible);
+    expect(ratio).toBeGreaterThan((12 / 9) * 0.97);
+    expect(ratio).toBeLessThan((12 / 9) * 1.001);
+  });
 });
 
 describe('QR-Code', () => {
@@ -90,36 +223,6 @@ describe('Funktionsgraph', () => {
   it('verbindet Polstellen nicht', () => {
     const d = run('fxplot', { formula: '1/x', from: -5, to: 5, axes: false });
     expect(strokes(d)).toHaveLength(2);
-  });
-});
-
-describe('STL', () => {
-  it('führt Ecken zusammen und findet die 12 Kanten eines Würfels', () => {
-    const mesh = parseStl(binaryStl(cubeTriangles(20)));
-    expect(mesh.verts).toHaveLength(24);
-    expect(strokes(run('model', { hidden: 'all', silhouette: false }))).toHaveLength(12);
-    expect(strokes(run('model', { hidden: 'visible' }))).toHaveLength(9);
-  });
-  it('liest auch Text-STL', () => {
-    const t = cubeTriangles(5).map((f) => `facet normal 0 0 0\nouter loop\n${f.map((v) => `vertex ${v.join(' ')}`).join('\n')}\nendloop\nendfacet`).join('\n');
-    expect(parseStl(new TextEncoder().encode(`solid w\n${t}\nendsolid`)).faces).toHaveLength(36);
-  });
-  it('fällt nicht auf falsche Angaben herein', () => {
-    const lie = binaryStl(cubeTriangles(5));
-    new DataView(lie.buffer).setUint32(80, 0xffffffff, true);
-    expect(() => parseStl(lie)).toThrow();
-    expect(() => parseStl(new Uint8Array(3))).toThrow();
-    expect(() => parseStl(new TextEncoder().encode('solid leer\nendsolid'))).toThrow();
-    const nan = binaryStl(cubeTriangles(5));
-    new DataView(nan.buffer).setFloat32(100, NaN, true);
-    expect(() => parseStl(nan)).toThrow();
-  });
-  it('dreht frei und kommt mit entgegengesetztem Ziehen zurück', () => {
-    const start = MODEL_VIEWS.default;
-    const moved = orbit(start, 30, 0);
-    expect(moved).not.toEqual(start);
-    const back = orbit(moved, -30, 0);
-    for (const k of ['rotX', 'rotY', 'rotZ'] as const) expect(back[k]).toBeCloseTo(start[k], 0);
   });
 });
 

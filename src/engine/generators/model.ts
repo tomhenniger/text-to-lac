@@ -1,249 +1,282 @@
-import { EngineError } from '../errors.ts';
-import { dist, lerp } from '../geometry.ts';
-import { bool, flag, label as L, num, number, type ParamValues, select, str } from '../params.ts';
-import type { Point, Stroke } from '../types.ts';
-import { drawing, sizeParam } from './common.ts';
+import { type Job, part } from '../job.ts';
+import { cameraAt, center, viewFromEuler } from '../model3d/camera.ts';
+import { coarsen, type Mesh, yUpToZUp } from '../model3d/mesh.ts';
+import { renderView, type SectionPlane, type Shading, type ViewStyle } from '../model3d/render.ts';
+import { gridSheet, type GridView, technicalSheet } from '../model3d/sheet.ts';
+import { bool, flag, label, num, number, type ParamValues, select, str, text } from '../params.ts';
+import type { Drawing } from '../types.ts';
+import { bbox, mapStrokes } from '../geometry.ts';
+import { drawing } from './common.ts';
 import type { Generator } from './types.ts';
 
-export const MAX_TRIANGLES = 400_000;
-export const MAX_STL_BYTES = 60e6;
+const SHADINGS = [
+  ['none', 'Keine', 'None'],
+  ['hatch', 'Schraffur', 'Hatching'],
+  ['cross', 'Kreuzschraffur', 'Cross-hatching'],
+  ['surface', 'Entlang der Oberfläche', 'Along the surface'],
+  ['stipple', 'Punkte', 'Stippling'],
+] as const satisfies readonly [Shading, string, string][];
 
-/** Dreiecksnetz mit zusammengeführten Ecken, um die Mitte zentriert. */
-export interface Mesh {
-  verts: Float64Array;
-  /** Drei Eckennummern je Dreieck. */
-  faces: Int32Array;
-  /** Je Kante Anfang, Ende und die beiden Dreiecke (-1 = Rand). */
-  edges: Int32Array;
-  normals: Float64Array;
-  /** Halbmesser der Umkugel. */
-  radius: number;
+const single = { visibleIf: { key: 'layout', in: ['single'] } };
+const sheet = { visibleIf: { key: 'layout', in: ['technical'] } };
+const grid = { visibleIf: { key: 'layout', in: ['grid'] } };
+const turning = { visibleIf: { key: 'layout', in: ['single', 'grid'] } };
+const shaded = { visibleIf: { key: 'shading', in: ['hatch', 'cross', 'surface', 'stipple'] } };
+
+/** Eigene Ansichten: je Zeile „Drehung Neigung [Stil] [Beschriftung]“, etwa „45 30 cross von vorn“. */
+export function parseViews(source: string): { yaw: number; pitch: number; shading: Shading | null; caption: string }[] {
+  return source
+    .split(/[\n;]/)
+    .map((l) => /^\s*(-?\d{1,3}(?:\.\d+)?)[\s/]+(-?\d{1,2}(?:\.\d+)?)(?:\s+(none|hatch|cross|surface|stipple)\b)?\s*(.*)$/.exec(l))
+    .filter((m) => m !== null)
+    .slice(0, 24)
+    .map((m) => ({ yaw: Number(m[1]), pitch: Number(m[2]), shading: (m[3] as Shading | undefined) ?? null, caption: m[4]!.trim().slice(0, 40) }));
 }
 
-const bad = (de: string, en: string): EngineError => new EngineError('stl', { de, en });
+/** Für eine Oberfläche, die Ansichten einzeln sammelt. */
+export const formatViews = (views: readonly { yaw: number; pitch: number; shading: Shading | null; caption: string }[]): string =>
+  views.map((v) => [v.yaw, v.pitch, v.shading ?? '', v.caption].filter((x) => x !== '').join(' ')).join('\n');
 
-function readTriangles(bytes: Uint8Array): Float32Array {
-  if (bytes.length > MAX_STL_BYTES) throw bad('Die STL-Datei ist größer als 60 MB.', 'The STL file is larger than 60 MB.');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const tooMany = (n: number): EngineError => bad(`Das Modell hat ${n.toLocaleString('de')} Dreiecke, mehr als ${MAX_TRIANGLES.toLocaleString('de')} gehen nicht.`, `The model has ${n.toLocaleString('en')} triangles; the limit is ${MAX_TRIANGLES.toLocaleString('en')}.`);
-  const count = bytes.length >= 84 ? view.getUint32(80, true) : 0;
-  // Die Zahl im Kopf gilt nur, wenn die Datei wirklich so viele Dreiecke enthält.
-  if (count > 0 && 84 + count * 50 <= bytes.length && bytes.length - 84 - count * 50 < 1024) {
-    if (count > MAX_TRIANGLES) throw tooMany(count);
-    const out = new Float32Array(count * 9);
-    for (let t = 0; t < count; t++) for (let k = 0; k < 9; k++) out[t * 9 + k] = view.getFloat32(84 + t * 50 + 12 + k * 4, true);
-    return out;
+function styleOf(v: ParamValues): ViewStyle {
+  return {
+    outline: flag(v, 'outline'),
+    outlineWeight: num(v, 'outlineWeight'),
+    edges: flag(v, 'edges'),
+    crease: num(v, 'crease'),
+    hidden: str(v, 'hidden') as ViewStyle['hidden'],
+    shading: str(v, 'shading') as Shading,
+    light: { yaw: num(v, 'lightYaw'), pitch: num(v, 'lightPitch') },
+    contrast: num(v, 'contrast'),
+    density: num(v, 'density'),
+    shadow: flag(v, 'shadow'),
+    angle: num(v, 'hatchAngle'),
+    seed: num(v, 'seed'),
+  };
+}
+
+/** v1 speicherte die Drehung als Winkel um drei Achsen und zeichnete ohne Schattierung und mit einfachem Umriss. */
+function upgrade(raw: ParamValues): ParamValues {
+  const angle = (key: string): number => (Number.isFinite(Number(raw[key])) ? Number(raw[key] ?? 0) : 0);
+  if (!('rotX' in raw || 'rotY' in raw || 'rotZ' in raw) || 'yaw' in raw) return raw;
+  return { shading: 'none', shadow: false, outlineWeight: 1, crease: 30, ...(raw.silhouette !== undefined && { outline: raw.silhouette }), ...raw, ...viewFromEuler(angle('rotX'), angle('rotY'), angle('rotZ')) };
+}
+
+const radii = new WeakMap<Mesh, number>();
+function radius(m: Mesh): number {
+  const known = radii.get(m);
+  if (known) return known;
+  const c = center(m);
+  let r = 0;
+  for (let i = 0; i < m.pos.length; i += 3) r = Math.max(r, Math.hypot(m.pos[i]! - c[0], m.pos[i + 1]! - c[1], m.pos[i + 2]! - c[2]));
+  radii.set(m, r);
+  return r;
+}
+
+const PREVIEW_TRIANGLES = 12_000;
+const coarse = new WeakMap<Mesh, Mesh>();
+const turned = new WeakMap<Mesh, Mesh>();
+
+function* prepare(m: Mesh, zUp: boolean, preview: boolean): Job<Mesh> {
+  let mesh = m;
+  if (!zUp) {
+    mesh = turned.get(m) ?? yUpToZUp(m);
+    turned.set(m, mesh);
   }
-  const text = new TextDecoder().decode(bytes);
-  if (!/^\s*solid/i.test(text)) throw bad('Das ist keine vollständige STL-Datei.', 'This is not a complete STL file.');
-  const list: number[] = [];
-  for (const m of text.matchAll(/vertex[ \t]+(\S{1,40})[ \t]+(\S{1,40})[ \t]+(\S{1,40})/gi)) {
-    list.push(Number(m[1]), Number(m[2]), Number(m[3]));
-    if (list.length > MAX_TRIANGLES * 9) throw tooMany(list.length / 9);
-  }
-  return Float32Array.from(list.slice(0, list.length - (list.length % 9)));
-}
-
-export function parseStl(bytes: Uint8Array): Mesh {
-  const raw = readTriangles(bytes);
-  if (raw.length < 9) throw bad('In der STL-Datei sind keine Dreiecke.', 'The STL file contains no triangles.');
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < raw.length; i++) {
-    const v = raw[i]!;
-    if (!Number.isFinite(v)) throw bad('Die STL-Datei enthält ungültige Zahlen.', 'The STL file contains invalid numbers.');
-    lo[i % 3] = Math.min(lo[i % 3]!, v);
-    hi[i % 3] = Math.max(hi[i % 3]!, v);
-  }
-  const span = Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
-  if (!(span > 0)) throw bad('Das Modell hat keine Ausdehnung.', 'The model has no extent.');
-  // STL kennt keine gemeinsamen Ecken. Ein Raster von 1/100000 der Größe führt sie zusammen; drei 17-Bit-Zahlen passen in ein double.
-  const grid = 1e5 / span;
-  const seen = new Map<number, number>();
-  const verts: number[] = [];
-  const faces: number[] = [];
-  for (let t = 0; t < raw.length; t += 9) {
-    const ids = [0, 3, 6].map((o) => {
-      const q = [0, 1, 2].map((k) => Math.round((raw[t + o + k]! - lo[k]!) * grid));
-      const key = (q[0]! * 131072 + q[1]!) * 131072 + q[2]!;
-      let id = seen.get(key);
-      if (id === undefined) {
-        id = verts.length / 3;
-        seen.set(key, id);
-        for (let k = 0; k < 3; k++) verts.push(raw[t + o + k]! - (lo[k]! + hi[k]!) / 2);
-      }
-      return id;
-    });
-    if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) faces.push(...ids);
-  }
-  if (!faces.length) throw bad('In der STL-Datei sind keine Dreiecke.', 'The STL file contains no triangles.');
-  const n = verts.length / 3;
-  let radius = 0;
-  for (let i = 0; i < verts.length; i += 3) radius = Math.max(radius, Math.hypot(verts[i]!, verts[i + 1]!, verts[i + 2]!));
-  const normals = new Float64Array(faces.length);
-  const edgeAt = new Map<number, number>();
-  const edges: number[] = [];
-  for (let f = 0; f < faces.length; f += 3) {
-    const [a, b, c] = [faces[f]! * 3, faces[f + 1]! * 3, faces[f + 2]! * 3];
-    const u = [0, 1, 2].map((k) => verts[b + k]! - verts[a + k]!);
-    const v = [0, 1, 2].map((k) => verts[c + k]! - verts[a + k]!);
-    const m = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-    const l = Math.hypot(...m) || 1;
-    for (let k = 0; k < 3; k++) normals[f + k] = m[k]! / l;
-    for (let k = 0; k < 3; k++) {
-      const p = faces[f + k]!;
-      const q = faces[f + ((k + 1) % 3)]!;
-      const key = Math.min(p, q) * n + Math.max(p, q);
-      const at = edgeAt.get(key);
-      if (at === undefined) {
-        edgeAt.set(key, edges.length);
-        edges.push(p, q, f / 3, -1);
-      } else if (edges[at + 3] === -1) edges[at + 3] = f / 3;
-    }
-  }
-  return { verts: Float64Array.from(verts), faces: Int32Array.from(faces), edges: Int32Array.from(edges), normals, radius };
-}
-
-type Matrix3 = readonly number[];
-const DEG = Math.PI / 180;
-
-/** Drehung wie in v1 (Euler XYZ), zeilenweise. */
-function rotation(x: number, y: number, z: number): Matrix3 {
-  const [a, b, c, d, e, f] = [Math.cos(x * DEG), Math.sin(x * DEG), Math.cos(y * DEG), Math.sin(y * DEG), Math.cos(z * DEG), Math.sin(z * DEG)];
-  return [c * e, -c * f, d, a * f + b * e * d, a * e - b * f * d, -b * c, b * f - a * e * d, b * e + a * f * d, a * c];
-}
-const multiply = (p: Matrix3, q: Matrix3): Matrix3 => Array.from({ length: 9 }, (_, i) => [0, 1, 2].reduce((s, k) => s + p[Math.floor(i / 3) * 3 + k]! * q[k * 3 + (i % 3)]!, 0));
-
-export interface View {
-  rotX: number;
-  rotY: number;
-  rotZ: number;
-}
-export const MODEL_VIEWS = {
-  default: { rotX: 25.7, rotY: 36, rotZ: 0 },
-  front: { rotX: 0, rotY: 0, rotZ: 0 },
-  top: { rotX: 90, rotY: 0, rotZ: 0 },
-  iso: { rotX: 35.3, rotY: 45, rotZ: 0 },
-} as const satisfies Record<string, View>;
-
-/** Freies Drehen mit der Maus: `dx`, `dy` in Grad um die Bildschirmachsen. */
-export function orbit(view: View, dx: number, dy: number): View {
-  const m = multiply(multiply(rotation(0, dx, 0), rotation(dy, 0, 0)), rotation(view.rotX, view.rotY, view.rotZ));
-  const y = Math.asin(Math.max(-1, Math.min(1, m[2]!)));
-  const flat = Math.abs(m[2]!) > 0.99999;
-  const round = (r: number): number => Math.round((r / DEG) * 100) / 100;
-  return { rotX: round(flat ? Math.atan2(m[7]!, m[4]!) : Math.atan2(-m[5]!, m[8]!)), rotY: round(y), rotZ: round(flat ? 0 : Math.atan2(-m[1]!, m[0]!)) };
-}
-
-/** Kleinster Abstand, ab dem etwas als davor gilt, als Anteil des Halbmessers. */
-const BIAS = 0.012;
-const DEPTH_SIZE = 900;
-
-/** Tiefenbild der gedrehten Ecken: je Pixel der Punkt, der dem Betrachter am nächsten ist. */
-function depthMap(mesh: Mesh, view: Float64Array): Float32Array {
-  const depth = new Float32Array(DEPTH_SIZE * DEPTH_SIZE).fill(-Infinity);
-  const px = (v: number): number => ((v / mesh.radius + 1) / 2) * (DEPTH_SIZE - 1);
-  for (let f = 0; f < mesh.faces.length; f += 3) {
-    const [a, b, c] = [mesh.faces[f]! * 3, mesh.faces[f + 1]! * 3, mesh.faces[f + 2]! * 3];
-    const [ax, ay, bx, by, cx, cy] = [px(view[a]!), px(view[a + 1]!), px(view[b]!), px(view[b + 1]!), px(view[c]!), px(view[c + 1]!)];
-    const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (Math.abs(area) < 1e-9) continue;
-    const y1 = Math.min(DEPTH_SIZE - 1, Math.ceil(Math.max(ay, by, cy)));
-    const x1 = Math.min(DEPTH_SIZE - 1, Math.ceil(Math.max(ax, bx, cx)));
-    for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= y1; y++)
-      for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= x1; x++) {
-        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / area;
-        const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / area;
-        if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
-        const z = u * view[a + 2]! + v * view[b + 2]! + (1 - u - v) * view[c + 2]!;
-        if (z > depth[y * DEPTH_SIZE + x]!) depth[y * DEPTH_SIZE + x] = z;
-      }
-  }
-  return depth;
-}
-
-function dashes(a: Point, b: Point, dash: number): Stroke[] {
-  const l = dist(a, b);
-  const out: Stroke[] = [];
-  for (let t = 0; t < l; t += dash * 1.7) out.push([lerp(a, b, t / l), lerp(a, b, Math.min(1, (t + dash) / l))]);
-  return out;
+  if (!preview) return mesh;
+  const small = coarse.get(mesh) ?? (yield* coarsen(mesh, PREVIEW_TRIANGLES));
+  coarse.set(mesh, small);
+  return small;
 }
 
 export const model: Generator = {
   id: 'model',
-  label: L('3D-Modell als Zeichnung', '3D model as drawing'),
-  needs: { kind: 'mesh', label: L('STL-Datei', 'STL file'), accept: '.stl,model/stl' },
+  label: label('3D-Modell', '3D model'),
+  hint: label(
+    'STL, OBJ oder 3MF als Zeichnung: eine Ansicht, ein technisches Blatt oder mehrere Ansichten im Raster.',
+    'STL, OBJ or 3MF as a drawing: one view, a technical sheet or several views in a grid.',
+  ),
+  category: 'model',
+  needs: { kind: 'mesh', label: label('3D-Modell', '3D model'), accept: '.stl,.obj,.3mf,model/stl,model/obj,model/3mf' },
   params: [
-    sizeParam(),
-    number('crease', L('Kantenwinkel', 'Edge angle'), 1, 90, 1, 30, '°', { v1: 'inpModelCrease', hint: L('Kanten zwischen flacheren Flächen fallen weg.', 'Edges between flatter faces are dropped.') }),
-    bool('silhouette', L('Außenkontur', 'Silhouette'), true, { v1: 'inpModelSilhouette' }),
-    select('hidden', L('Verdeckte Kanten', 'Hidden edges'), [['all', 'Alle zeichnen (Drahtgitter)', 'Draw all (wireframe)'], ['visible', 'Nur sichtbare', 'Visible only'], ['dashed', 'Verdeckte gestrichelt', 'Hidden dashed']], 'visible', { v1: 'inpModelHidden' }),
-    bool('zUp', L('Z zeigt nach oben', 'Z points up'), true, { v1: 'inpModelZup' }),
-    number('rotX', L('Drehung X', 'Rotation X'), -180, 180, 0.1, MODEL_VIEWS.default.rotX, '°'),
-    number('rotY', L('Drehung Y', 'Rotation Y'), -180, 180, 0.1, MODEL_VIEWS.default.rotY, '°'),
-    number('rotZ', L('Drehung Z', 'Rotation Z'), -180, 180, 0.1, MODEL_VIEWS.default.rotZ, '°'),
+    select(
+      'layout',
+      label('Blatt', 'Sheet'),
+      [
+        ['single', 'Eine Ansicht', 'Single view'],
+        ['technical', 'Technische Zeichnung', 'Technical drawing'],
+        ['grid', 'Mehrere Ansichten', 'Several views'],
+      ],
+      'single',
+    ),
+    number('size', label('Größe', 'Size'), 20, 280, 1, 120, 'mm', { v1: 'inpSize', ...single }),
+    number('w', label('Blattbreite', 'Sheet width'), 60, 300, 1, 277, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
+    number('h', label('Blatthöhe', 'Sheet height'), 60, 255, 1, 190, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
+    number('yaw', label('Drehung', 'Rotation'), -180, 180, 0.1, 35, '°', turning),
+    number('pitch', label('Neigung', 'Tilt'), -90, 90, 0.1, 25, '°', turning),
+    number('roll', label('Rollen', 'Roll'), -180, 180, 0.1, 0, '°', turning),
+    number('perspective', label('Perspektive', 'Perspective'), 0, 100, 1, 0, '%', {
+      hint: label('0 = parallel, sonst je größer, desto näher steht der Betrachter.', '0 = parallel; the higher, the closer the viewer.'),
+      ...turning,
+    }),
+    bool('zUp', label('Z zeigt nach oben', 'Z points up'), true, { v1: 'inpModelZup' }),
+
+    bool('outline', label('Umriss', 'Outline'), true, { v1: 'inpModelSilhouette' }),
+    number('outlineWeight', label('Außenkontur', 'Outer contour'), 1, 3, 1, 2, '×', { visibleIf: { key: 'outline', in: [true] } }),
+    bool('edges', label('Kanten', 'Edges'), true),
+    number('crease', label('Kanten ab Knick', 'Edges from angle'), 1, 90, 1, 35, '°', { v1: 'inpModelCrease' }),
+    select(
+      'hidden',
+      label('Verdeckte Linien', 'Hidden lines'),
+      [
+        ['visible', 'Weglassen', 'Omit'],
+        ['dashed', 'Gestrichelt', 'Dashed'],
+        ['all', 'Alle zeichnen (Drahtgitter)', 'Draw all (wireframe)'],
+      ],
+      'visible',
+      { v1: 'inpModelHidden' },
+    ),
+
+    select('shading', label('Schattierung', 'Shading'), SHADINGS, 'hatch'),
+    number('lightYaw', label('Licht von links/rechts', 'Light from left/right'), -180, 180, 5, -40, '°', shaded),
+    number('lightPitch', label('Licht von oben', 'Light from above'), 5, 90, 5, 45, '°', shaded),
+    number('density', label('Dichte', 'Density'), 0.4, 2, 0.1, 1, '×', shaded),
+    number('contrast', label('Kontrast', 'Contrast'), 0.4, 2.5, 0.1, 1, '×', shaded),
+    number('hatchAngle', label('Richtung der Schraffur', 'Hatching angle'), -90, 90, 5, -45, '°', { visibleIf: { key: 'shading', in: ['hatch', 'cross'] } }),
+    bool('shadow', label('Schlagschatten', 'Cast shadow'), true, shaded),
+    number('seed', label('Startwert', 'Seed'), 1, 9999, 1, 1, '', { visibleIf: { key: 'shading', in: ['stipple'] } }),
+
+    select(
+      'section',
+      label('Schnitt', 'Section'),
+      [
+        ['none', 'Kein Schnitt', 'None'],
+        ['x', 'Längs, von der Seite gesehen', 'Lengthwise, seen from the side'],
+        ['y', 'Quer, von vorn gesehen', 'Crosswise, seen from the front'],
+        ['z', 'Waagerecht, von oben gesehen', 'Horizontal, seen from above'],
+      ],
+      'none',
+      single,
+    ),
+    bool('sheetSection', label('Seitenansicht als Schnitt A–A', 'Side view as section A–A'), false, sheet),
+    number('sectionAt', label('Lage des Schnitts', 'Position of the section'), 2, 98, 1, 50, '%'),
+
+    select(
+      'scale',
+      label('Maßstab', 'Scale'),
+      [
+        ['auto', 'Größter passender', 'Largest that fits'],
+        ...[10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01].map((s): [string, string, string] => {
+          const t = s >= 1 ? `${s}:1` : `1:${1 / s}`;
+          return [String(s), t, t];
+        }),
+      ],
+      'auto',
+      sheet,
+    ),
+    select(
+      'method',
+      label('Anordnung', 'Arrangement'),
+      [
+        ['first', 'Europa (Projektionsmethode 1)', 'Europe (first angle)'],
+        ['third', 'USA (Projektionsmethode 3)', 'USA (third angle)'],
+      ],
+      'first',
+      sheet,
+    ),
+    bool('dimensions', label('Hauptmaße', 'Overall dimensions'), true, sheet),
+    bool('frame', label('Rahmen', 'Frame'), true, sheet),
+    bool('titleBlock', label('Schriftfeld', 'Title block'), true, sheet),
+    text('title', label('Benennung', 'Title'), '', { maxLength: 60, visibleIf: { key: 'titleBlock', in: [true] } }),
+    text('author', label('Gezeichnet von', 'Drawn by'), '', { maxLength: 40, visibleIf: { key: 'titleBlock', in: [true] } }),
+    text('date', label('Datum', 'Date'), '', { maxLength: 20, visibleIf: { key: 'titleBlock', in: [true] } }),
+
+    number('count', label('Ansichten', 'Views'), 1, 24, 1, 8, '', grid),
+    number('columns', label('Spalten', 'Columns'), 1, 8, 1, 4, '', grid),
+    number('gap', label('Abstand', 'Gap'), 0, 40, 1, 10, 'mm', grid),
+    number('turn', label('Drehung insgesamt', 'Total rotation'), 0, 360, 5, 360, '°', grid),
+    text('views', label('Eigene Ansichten', 'Custom views'), '', {
+      maxLength: 1500,
+      multiline: true,
+      placeholder: '0 0 hatch\n90 0\n45 35 cross',
+      hint: label(
+        'Je Zeile: Drehung, Neigung, dann wahlweise Stil (none, hatch, cross, surface, stipple) und Beschriftung.',
+        'Per line: rotation, tilt, then optionally a style (none, hatch, cross, surface, stipple) and a caption.',
+      ),
+      ...grid,
+    }),
   ],
-  run(p, { input }) {
-    if (input?.kind !== 'mesh') return drawing([], 0, 0);
-    return projectMesh(input.mesh, p);
+  presets: [
+    { id: 'drawing', label: label('Schraffierte Zeichnung', 'Hatched drawing'), values: { layout: 'single', shading: 'hatch', shadow: true, hidden: 'visible' } },
+    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'visible' } },
+    { id: 'blueprint', label: label('Technische Zeichnung', 'Technical drawing'), values: { layout: 'technical', hidden: 'dashed', shading: 'none', outlineWeight: 2, crease: 25 } },
+    {
+      id: 'turnaround',
+      label: label('Drehfolge', 'Turnaround'),
+      values: { layout: 'grid', count: 8, columns: 4, shading: 'cross', shadow: false, hidden: 'visible', pitch: 15, outlineWeight: 1 },
+    },
+  ],
+  upgrade,
+  *run(v, c): Job<Drawing> {
+    if (c.input?.kind !== 'mesh') return drawing([], 0, 0);
+    const preview = c.quality === 'preview';
+    const mesh = yield* part(prepare(c.input.mesh, flag(v, 'zUp'), preview), 0, 0.05);
+    let style = styleOf(v);
+    // Beim Drehen zählt die Form: Punkte und Schatten kommen erst mit dem fertigen Bild.
+    if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shadow: false, shading: style.shading === 'stipple' ? 'hatch' : style.shading, density: Math.min(0.7, style.density) };
+    const pen = c.penWidth;
+    const distance = num(v, 'perspective') > 0 ? 8 / (1 + num(v, 'perspective') * 0.06) : null;
+    const [w, h] = [num(v, 'w'), num(v, 'h')];
+    const layout = str(v, 'layout');
+    if (layout === 'technical') {
+      const plain: ViewStyle = { ...style, shading: 'none', shadow: false };
+      const r = yield* part(
+        technicalSheet(
+          mesh,
+          {
+            w,
+            h,
+            scale: str(v, 'scale') === 'auto' ? null : Number(str(v, 'scale')),
+            method: str(v, 'method') as 'first' | 'third',
+            dimensions: flag(v, 'dimensions'),
+            frame: flag(v, 'frame'),
+            titleBlock: flag(v, 'titleBlock'),
+            section: flag(v, 'sheetSection') ? num(v, 'sectionAt') / 100 : null,
+            ortho: plain,
+            iso: { ...style, hidden: 'visible', shadow: false },
+            text: { title: str(v, 'title'), author: str(v, 'author'), date: str(v, 'date') },
+          },
+          pen,
+          c.lang,
+          c.lettering,
+        ),
+        0.05,
+        1,
+      );
+      return drawing(r.strokes, w, h);
+    }
+    if (layout === 'grid') {
+      const custom = parseViews(str(v, 'views'));
+      const n = num(v, 'count');
+      const total = num(v, 'turn');
+      const views: GridView[] = custom.length
+        ? custom.map((q) => ({ yaw: q.yaw, pitch: q.pitch, roll: 0, caption: q.caption, style: { ...style, shading: q.shading ?? style.shading } }))
+        : Array.from({ length: n }, (_, i) => ({ yaw: num(v, 'yaw') + (total * i) / (total === 360 ? n : Math.max(1, n - 1)), pitch: num(v, 'pitch'), roll: num(v, 'roll'), caption: '', style }));
+      const r = yield* part(gridSheet(mesh, { w, h, columns: num(v, 'columns'), gap: num(v, 'gap'), distance, views }, pen, c.lettering), 0.05, 1);
+      return drawing(r.strokes, w, h);
+    }
+    const camera = cameraAt(num(v, 'yaw'), num(v, 'pitch'), num(v, 'roll'), distance);
+    const size = num(v, 'size');
+    // Umkugel statt Rahmen: Beim Drehen bleiben Größe und Lage ruhig.
+    const scale = size / (2 * radius(mesh));
+    const axis = 'xyz'.indexOf(str(v, 'section'));
+    const plane: SectionPlane | null = axis >= 0 ? { axis: axis as 0 | 1 | 2, at: num(v, 'sectionAt') / 100 } : null;
+    const r = yield* part(renderView(mesh, camera, scale, style, pen, plane), 0.05, 1);
+    const ink = bbox(r.strokes) ?? r.box;
+    const half = { x: Math.max(size / 2, -ink.minX, ink.maxX), y: Math.max(size / 2, -ink.minY, ink.maxY) };
+    return drawing(
+      mapStrokes(r.strokes, ([x, y]) => [x + half.x, y + half.y]),
+      half.x * 2,
+      half.y * 2,
+    );
   },
 };
-
-function projectMesh(mesh: Mesh, p: ParamValues): ReturnType<Generator['run']> {
-  const size = num(p, 'size');
-  const turn = multiply(rotation(num(p, 'rotX'), num(p, 'rotY'), num(p, 'rotZ')), flag(p, 'zUp') ? [1, 0, 0, 0, 0, 1, 0, -1, 0] : [1, 0, 0, 0, 1, 0, 0, 0, 1]);
-  const view = new Float64Array(mesh.verts.length);
-  for (let i = 0; i < view.length; i += 3) for (let r = 0; r < 3; r++) view[i + r] = turn[r * 3]! * mesh.verts[i]! + turn[r * 3 + 1]! * mesh.verts[i + 1]! + turn[r * 3 + 2]! * mesh.verts[i + 2]!;
-  const facing = (f: number): number => turn[6]! * mesh.normals[f * 3]! + turn[7]! * mesh.normals[f * 3 + 1]! + turn[8]! * mesh.normals[f * 3 + 2]!;
-  const flat = Math.cos(num(p, 'crease') * DEG);
-  const mode = str(p, 'hidden');
-  const depth = mode === 'all' ? null : depthMap(mesh, view);
-  const visible = (x: number, y: number, z: number): boolean => {
-    const px = Math.round(((x / mesh.radius + 1) / 2) * (DEPTH_SIZE - 1));
-    const py = Math.round(((y / mesh.radius + 1) / 2) * (DEPTH_SIZE - 1));
-    // Die eigene Fläche liegt neben der Kante oft schon näher. Es zählt deshalb die fernste Fläche ringsum; Hintergrund macht sichtbar.
-    let far = Infinity;
-    for (let v = py - 1; v <= py + 1; v++)
-      for (let u = px - 1; u <= px + 1; u++) {
-        const d = u < 0 || v < 0 || u >= DEPTH_SIZE || v >= DEPTH_SIZE ? -Infinity : depth![v * DEPTH_SIZE + u]!;
-        if (d < far) far = d;
-      }
-    return z >= far - BIAS * mesh.radius;
-  };
-  // Die Umkugel bestimmt die Größe: Beim Drehen bleibt das Modell gleich groß und an seinem Platz.
-  const k = size / (2 * mesh.radius);
-  const paper = (x: number, y: number): Point => [size / 2 + x * k, size / 2 - y * k];
-  const dash = Math.max(1.2, size * 0.012);
-  const out: Stroke[] = [];
-  for (let e = 0; e < mesh.edges.length; e += 4) {
-    const [f, g] = [mesh.edges[e + 2]!, mesh.edges[e + 3]!];
-    const dot = g < 0 ? -1 : mesh.normals[f * 3]! * mesh.normals[g * 3]! + mesh.normals[f * 3 + 1]! * mesh.normals[g * 3 + 1]! + mesh.normals[f * 3 + 2]! * mesh.normals[g * 3 + 2]!;
-    const outline = flag(p, 'silhouette') && g >= 0 && facing(f) > 1e-9 !== facing(g) > 1e-9 && dot < 0.99999;
-    if (dot > flat && !outline) continue;
-    const [a, b] = [mesh.edges[e]! * 3, mesh.edges[e + 1]! * 3];
-    const at = (t: number): [number, number, number] => [view[a]! + (view[b]! - view[a]!) * t, view[a + 1]! + (view[b + 1]! - view[a + 1]!) * t, view[a + 2]! + (view[b + 2]! - view[a + 2]!) * t];
-    const flatPoint = (t: number): Point => {
-      const [x, y] = at(t);
-      return paper(x, y);
-    };
-    const length = dist(flatPoint(0), flatPoint(1));
-    if (length < 0.02) continue;
-    if (!depth) {
-      out.push([flatPoint(0), flatPoint(1)]);
-      continue;
-    }
-    const n = Math.max(1, Math.min(400, Math.ceil((length / size) * 200)));
-    const sight = Array.from({ length: n }, (_, i) => visible(...at((i + 0.5) / n)));
-    const stub = Math.ceil(n * Math.min(1, (0.015 * size) / length));
-    let from = 0;
-    for (let i = 1; i <= n; i++) {
-      if (i < n && sight[i] === sight[from]) continue;
-      // Sehr kurze sichtbare Reste an verdeckten Kanten sind Rundungsfehler des Tiefenbilds.
-      const seen = sight[from]! && (i - from === n || i - from > stub);
-      if (seen) out.push([flatPoint(from / n), flatPoint(i / n)]);
-      else if (mode === 'dashed') out.push(...dashes(flatPoint(from / n), flatPoint(i / n), dash));
-      from = i;
-    }
-  }
-  return drawing(out, size, size);
-}

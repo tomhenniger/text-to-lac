@@ -45,5 +45,5 @@ U. S. National Bureau of Standards; Datenformat von James Hurt, Cognition, Inc. 
 
 ## Nur beim Bauen und Testen
 
-Vite, Vitest, Playwright, TypeScript, ESLint mit typescript-eslint, Tailwind CSS und fake-indexeddb. Sie
+Vite, Vitest, Playwright, TypeScript, ESLint mit typescript-eslint, Tailwind CSS, fake-indexeddb und jsqr (Apache-2.0). Sie
 gehören nicht zum ausgelieferten Programm; Tailwind erzeugt nur das Stylesheet.

@@ -1,8 +1,8 @@
 import { EngineError } from '../engine/errors.ts';
 import type { FontFace } from '../engine/font/face.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
-import { parseStl } from '../engine/generators/model.ts';
 import type { GeneratorInput } from '../engine/generators/index.ts';
+import { loadModel } from '../engine/model3d/load.ts';
 import { shrink } from '../engine/imaging/image.ts';
 import { extractPalette } from '../engine/imaging/palette.ts';
 import type { Rgba } from '../engine/imaging/raster.ts';
@@ -54,7 +54,7 @@ const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
     const a = await read('assets', id);
     switch (a?.kind) {
       case 'mesh':
-        return { kind: 'mesh', mesh: parseStl(new Uint8Array(a.data)) };
+        return { kind: 'mesh', mesh: await loadModel(new Uint8Array(a.data), a.name) };
       case 'audio':
         return { kind: 'audio', peaks: audioFromBytes(a.data) };
       case 'code':
@@ -68,14 +68,14 @@ const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
 
 type Handlers = { [K in JobKind]: (input: Jobs[K][0], progress: (done: number) => void) => Jobs[K][1] | Promise<Jobs[K][1]> };
 const handlers: Handlers = {
-  async draw({ layer, paper }, progress) {
+  async draw({ layer, paper, preview = false }, progress) {
     const need = needs(layer);
     const [font, img, asset]: [FontFace | null, Rgba | undefined, GeneratorInput | undefined] = await Promise.all([
       need.font === null ? null : loadFont(need.font),
       need.image === null ? undefined : image(need.image),
       need.asset === null ? undefined : generatorInput(need.asset),
     ]);
-    return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset }, progress);
+    return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
   },
   scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
@@ -85,7 +85,7 @@ const handlers: Handlers = {
   lac: async ({ groups }) => buildLac(groups, await thumbnail(groups)),
   png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),
   template: (request) => createTemplatePdf(request),
-  checkMesh: ({ data }) => parseStl(new Uint8Array(data)).faces.length / 3,
+  checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
 };
 
 const needs = (l: Layer): { font: string | null; image: string | null; asset: string | null } => ({

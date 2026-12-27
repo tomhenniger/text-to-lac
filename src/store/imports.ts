@@ -2,6 +2,7 @@ import { EngineError } from '../engine/errors.ts';
 import { spotifyUri } from '../engine/generators/codes.ts';
 import { audioPeaks } from '../engine/generators/media.ts';
 import { checkImage } from '../engine/imaging/header.ts';
+import { MAX_MODEL_BYTES, modelFormat } from '../engine/model3d/load.ts';
 import { readSvg } from '../engine/svg/shapes.ts';
 import { MAX_SVG_BYTES } from '../engine/svg/xml.ts';
 import { tasks } from '../workers/client.ts';
@@ -19,9 +20,10 @@ export async function addImage(file: File): Promise<string> {
 }
 
 export async function addMesh(file: File): Promise<string> {
+  if (file.size > MAX_MODEL_BYTES) throw tooLarge(200);
   const data = await file.arrayBuffer();
-  await tasks.run('checkMesh', { data });
-  return addAsset('mesh', file.name, 'model/stl', data);
+  await tasks.run('checkMesh', { data, name: file.name });
+  return addAsset('mesh', file.name, `model/${modelFormat(new Uint8Array(data), file.name)}`, data);
 }
 
 /** Abgelegt werden nur die Spitzen, nicht die Aufnahme. */

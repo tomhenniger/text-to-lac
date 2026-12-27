@@ -14,13 +14,22 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - **Sperre vor dem Export**: Was außerhalb der Maschine liegt, wird gemeldet und nicht geschrieben.
 - Projekte, Schriften und Dateien liegen in IndexedDB, mit Verlauf und Gesamtsicherung. Daten aus v1 werden beim
   ersten Start übernommen und bleiben liegen.
+- **3D-Modelle neu:** STL, OBJ und 3MF, mit Schraffur, Kreuzschraffur, Linien entlang der Oberfläche, Punkten und Schlagschatten. Dazu technische Zeichnungen mit Maßen und Schriftfeld, Schnitte und Drehfolgen.
+- **Neue Generatoren:** Höhenlinien, Strömungsfeld, Gebirgslinien, Truchet-Kacheln, Voronoi-Zellen, Mandala, Harmonograph, Pflanzen, Umschläge und Karten.
+- **QR-Codes** in vier Füllarten. Ist der Code für den Stift zu klein, nennt die App die Mindestgröße.
+- **Alle Generatoren** haben zwei bis vier fertige Voreinstellungen.
 
 ## Bugfixes
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.
+- Labyrinth, Spirograph, Raumfüller, Funktionsgraph, Klangwelle, Papier und Stifttest zeichnen sauberer und mit besseren Vorgaben.
+- Striche, die auf sich selbst umkehren, verlieren im Export nicht mehr ihre Spitze.
+- „Bild in einem Zug“ zieht keine langen Querlinien mehr durchs Bild.
 
 ## Sonstiges
 
 - Neues Gerüst mit Vite, React und TypeScript. Schwere Arbeit läuft im Worker und lässt sich abbrechen.
 - Strenge CSP mit Trusted Types, kein Drittskript, jede importierte Datei wird geprüft.
 - Automatische Prüfung und Ausrollen über GitHub Actions, Dependabot, CodeQL, `SECURITY.md`, `THIRD_PARTY.md`.
+- Alte 3D-Projekte behalten ihre Drehung.
+- Schnittstellen und Messwerte: `docs/ENGINE-GENERATOREN.md`.

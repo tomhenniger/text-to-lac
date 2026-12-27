@@ -1,4 +1,4 @@
-import { type Box, clipSegment } from '../geometry.ts';
+import { type Box, clipSegment, mapStrokes } from '../geometry.ts';
 import { bool, flag, label as L, num, number, select, str } from '../params.ts';
 import type { Point, Stroke } from '../types.ts';
 import { drawing, sizeParam } from './common.ts';
@@ -9,11 +9,19 @@ const DOT = 0.15;
 export const paper: Generator = {
   id: 'paper',
   label: L('Papier und Raster', 'Paper and grids'),
+  hint: L('Punktraster, Karo, Noten- oder Schreiblinien für ein leeres Blatt.', 'Dot grid, squares, staves or writing lines for a blank sheet.'),
+  category: 'paper',
   params: [
-    select('type', L('Art', 'Type'), [['dots', 'Punktraster', 'Dot grid'], ['lines', 'Linien', 'Lines'], ['karo', 'Karo', 'Squares'], ['iso', 'Isometrisch', 'Isometric'], ['noten', 'Notenlinien', 'Music staves'], ['mm', 'Millimeterpapier', 'Graph paper']], 'dots', { v1: 'inpPaperType' }),
+    select('type', L('Art', 'Type'), [['dots', 'Punktraster', 'Dot grid'], ['lines', 'Linien', 'Lines'], ['karo', 'Karo', 'Squares'], ['iso', 'Isometrisch', 'Isometric'], ['noten', 'Notenlinien', 'Music staves'], ['guide', 'Schreiblinien (Kalligrafie)', 'Writing guides (calligraphy)'], ['mm', 'Millimeterpapier', 'Graph paper']], 'dots', { v1: 'inpPaperType' }),
     sizeParam(),
     number('height', L('Höhe', 'Height'), 10, 300, 1, 200, 'mm', { v1: 'inpPaperH' }),
     number('spacing', L('Abstand', 'Spacing'), 1, 20, 0.5, 5, 'mm', { v1: 'inpPaperSpace' }),
+  ],
+  presets: [
+    { id: 'journal', label: L('Bullet Journal', 'Bullet journal'), values: { type: 'dots', size: 148, height: 210, spacing: 5 } },
+    { id: 'music', label: L('Notenblatt', 'Music sheet'), values: { type: 'noten', size: 180, height: 240, spacing: 2 } },
+    { id: 'guide', label: L('Schreibübung', 'Writing practice'), values: { type: 'guide', size: 180, height: 240, spacing: 6 } },
+    { id: 'iso', label: L('Isometrie', 'Isometric'), values: { type: 'iso', size: 180, height: 180, spacing: 6 } },
   ],
   run(p, { penWidth }) {
     const w = num(p, 'size');
@@ -42,7 +50,16 @@ export const paper: Generator = {
           if (seg && Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) > 0.5) out.push(seg);
         }
     } else if (type === 'noten') for (let y = gap * 1.75; y + 4 * gap <= h + 1e-6; y += 7.5 * gap) for (let i = 0; i < 5; i++) across(y + i * gap);
-    else {
+    else if (type === 'guide') {
+      // Ober-, Mittel-, Grund- und Unterlinie im Verhältnis 2 : 3 : 2, dazu Hilfsstriche für die Neigung.
+      for (let y = gap; y + 2.4 * gap <= h + 1e-6; y += 3.4 * gap) {
+        const [top, middle, base, low] = [y, y + 0.7 * gap, y + 1.7 * gap, y + 2.4 * gap];
+        across(base);
+        for (const v of [top, low]) for (let x = 0; x < w; x += 4) out.push([[x, v], [Math.min(w, x + 1.2), v]]);
+        across(middle);
+        for (let x = 0; x < w - gap; x += Math.max(20, gap * 4)) out.push([[x, low], [x + (low - top) * Math.tan((20 * Math.PI) / 180), top]]);
+      }
+    } else {
       // Jede fünfte Linie doppelt gezogen wirkt kräftiger, ohne den Stift zu wechseln.
       const bold = (v: number, i: number, max: number): number[] => (i % 5 ? [v] : [v, Math.min(max, v + penWidth * 0.5)]);
       steps(w, 0).flatMap((v, i) => bold(v, i, w)).forEach(down);
@@ -52,26 +69,11 @@ export const paper: Generator = {
   },
 };
 
-/** Ziffern als Siebensegment: braucht keine Schrift. */
-const SEGMENTS: Readonly<Record<string, string>> = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'gfabcd' };
-const BAR: Readonly<Record<string, [Point, Point]>> = { a: [[0, 0], [1, 0]], b: [[1, 0], [1, 1]], c: [[1, 1], [1, 2]], d: [[0, 2], [1, 2]], e: [[0, 1], [0, 2]], f: [[0, 0], [0, 1]], g: [[0, 1], [1, 1]] };
-function digits(text: string, x: number, y: number, size: number): Stroke[] {
-  const out: Stroke[] = [];
-  for (const c of text) {
-    if (c === '.') {
-      out.push([[x - size * 0.1, y + size * 2], [x + size * 0.1, y + size * 2]]);
-      x += size * 0.6;
-      continue;
-    }
-    for (const s of SEGMENTS[c] ?? '') out.push(BAR[s]!.map(([u, v]): Point => [x + u * size, y + v * size]));
-    x += size * 1.6;
-  }
-  return out;
-}
-
 export const pentest: Generator = {
   id: 'pentest',
   label: L('Stifttest', 'Pen test'),
+  hint: L('Zeigt, wie breit dein Stift wirklich schreibt, ab welchem Abstand Flächen zulaufen und ob Maße stimmen.', 'Shows how wide your pen really draws, at which spacing areas fill in and whether dimensions are right.'),
+  category: 'paper',
   params: [
     number('size', L('Breite', 'Width'), 60, 280, 1, 160, 'mm', { v1: 'inpSize' }),
     number('square', L('Quadratgröße', 'Square size'), 10, 30, 1, 18, 'mm', { v1: 'ptSqSize' }),
@@ -81,7 +83,11 @@ export const pentest: Generator = {
     bool('marks', L('Passkreuze in den Ecken', 'Registration marks'), true, { v1: 'ptRegistration' }),
     bool('serpentine', L('Füllung in einem Zug', 'Fill in one stroke'), true, { v1: 'ptSerpentine' }),
   ],
-  run(p, { penWidth }) {
+  presets: [
+    { id: 'full', label: L('Ausführlich', 'Full'), values: { size: 160, square: 18, rings: 5 } },
+    { id: 'small', label: L('Klein', 'Small'), values: { size: 100, square: 12, scale: 80, rings: 3, gap: 6, marks: false } },
+  ],
+  run(p, { penWidth, lettering }) {
     const w = num(p, 'size');
     const gap = num(p, 'gap');
     const margin = 6;
@@ -103,7 +109,7 @@ export const pentest: Generator = {
         const run: Stroke = [[cx, y + inset], [cx, y + square - inset]];
         return i % 2 ? run.reverse() : run;
       });
-      out.push(...(flag(p, 'serpentine') ? [lines.flat()] : lines), ...digits(s.toFixed(1), x, y + square + 2, 1.4));
+      out.push(...(flag(p, 'serpentine') ? [lines.flat()] : lines), ...mapStrokes(lettering(s.toFixed(1).replace('.', ','), 2.6).strokes, ([px, py]) => [x + px, y + square + 2 + py]));
       x += square + between;
     }
     y += square + 5 + gap;
