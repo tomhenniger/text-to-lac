@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { PROBE_TEXTS } from '../../../src/engine/align/texts.ts';
-import type { HandFont, Lang } from '../../../src/engine/types.ts';
+import { type FontFace, faceOf } from '../../../src/engine/font/face.ts';
+import type { Lang } from '../../../src/engine/types.ts';
 import { fontScript, type Script, toHandFont, ujiScripts } from './scripts.ts';
 import { HAND, type Hand, type Page, writePage } from './writer.ts';
 
@@ -70,7 +71,7 @@ export function handFor(c: Case): Hand {
   };
 }
 
-export function build(c: Case): { page: Page; start: HandFont[] } {
+export function build(c: Case): { page: Page; start: FontFace[] } {
   const real = c.source.includes('_');
   const script = real ? ujiAll().get(c.source)! : fontScript(c.source);
   const family = c.source.replace(/^EMS|^Hershey/, '').slice(0, 5);
@@ -82,7 +83,7 @@ export function build(c: Case): { page: Page; start: HandFont[] } {
         : c.start === 'schlecht'
           ? [fontScript(BAD[c.source]!)]
           : ALL.filter((n) => real || !n.includes(family)).map(fontScript);
-  return { page: writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan }), start: start.map((s) => toHandFont([s], s.name)) };
+  return { page: writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan }), start: start.map((s) => faceOf(toHandFont([s], s.name))) };
 }
 
 export const label = (c: Case): string => `${c.source} ${c.joined ? 'verbunden' : 'Druck'} ${c.start}${c.scan ? ' Scan' : ''} ${c.lang} #${c.seed}`;

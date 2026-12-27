@@ -1,3 +1,4 @@
+import { Aligner } from '../engine/align/align.ts';
 import { EngineError } from '../engine/errors.ts';
 import type { FontFace } from '../engine/font/face.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
@@ -11,7 +12,8 @@ import { ExportBlockedError } from '../engine/output/guard.ts';
 import { thumbnail, toPng } from '../engine/output/picture.ts';
 import { drawLayer, planRoute } from '../engine/plot/document.ts';
 import { scanPage } from '../engine/scan/index.ts';
-import { createTemplatePdf } from '../engine/template/pdf.ts';
+import { scanSamplePage } from '../engine/scan/sample.ts';
+import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
 import type { Layer } from '../engine/types.ts';
 import { read } from '../store/db.ts';
@@ -66,6 +68,9 @@ const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
     }
   });
 
+/** Stand der Textprobe; ein Abbruch beendet den Worker und damit auch ihn. */
+let aligner: Aligner | null = null;
+
 type Handlers = { [K in JobKind]: (input: Jobs[K][0], progress: (done: number) => void) => Jobs[K][1] | Promise<Jobs[K][1]> };
 const handlers: Handlers = {
   async draw({ layer, paper }, progress) {
@@ -85,6 +90,19 @@ const handlers: Handlers = {
   lac: async ({ groups }) => buildLac(groups, await thumbnail(groups)),
   png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),
   template: (request) => createTemplatePdf(request),
+  sampleTemplate: (request) => createSamplePdf(request),
+  scanSample: async ({ file }, onProgress) => scanSamplePage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  async align({ fonts, edits, ...input }, progress) {
+    const start = (await Promise.all(fonts.map((id) => loadFont(id)))).filter((f) => f !== null);
+    aligner = new Aligner({ ...input, start });
+    for (const p of aligner.run()) progress(p.done);
+    for (const e of edits ?? []) aligner.edit(e);
+    return aligner.result();
+  },
+  alignEdit(edit) {
+    if (!aligner) throw new EngineError('align-gone', { de: 'Die Zuordnung muss neu gerechnet werden.', en: 'The matching has to be calculated again.' });
+    return edit.type === 'refine' ? aligner.refine() : aligner.edit(edit);
+  },
   checkMesh: ({ data }) => parseStl(new Uint8Array(data)).faces.length / 3,
 };
 

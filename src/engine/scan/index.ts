@@ -52,12 +52,13 @@ export function scanPage(img: Rgba, opt: ScanOptions = {}): ScannedPage {
   if (img.w * img.h > MAX_PIXELS) throw new EngineError('image-too-large', { de: 'Das Bild hat mehr als 50 Megapixel.', en: 'The image has more than 50 megapixels.' });
   if (Math.min(img.w, img.h) < 700) throw new EngineError('scan-too-small', { de: 'Das Bild ist zu klein. Nimm das Original der Kamera, nicht eine verkleinerte Kopie.', en: 'The image is too small. Use the original photo, not a resized copy.' });
   const { sheet, align } = locate(img);
+  if (sheet.id?.extent === 'sample') throw new EngineError('scan-is-sample', { de: 'Das ist eine Seite der Textprobe. Lies sie dort ein.', en: 'This page belongs to the writing sample. Import it there.' });
   const warp = flatten(img, sheet, align);
   opt.onProgress?.(0.08);
   return { sheet, cells: readCells(img, sheet, align, warp, opt), blurMm: align.blurMm, pxPerMm: align.pxPerMm };
 }
 
-function locate(img: Rgba): { sheet: Sheet; align: Alignment } {
+export function locate(img: Rgba): { sheet: Sheet; align: Alignment } {
   const pages = FORMATS.map((f) => {
     const { w, h } = pageSize(f);
     return { positions: markerPositions(w, h), size: 6 };
@@ -109,7 +110,7 @@ function readId(img: Rgba, h: Homography, pageW: number): Sheet | null {
 }
 
 /** Misst an Grundlinien und Rahmen, wie weit das Papier von der Ebene abweicht. */
-function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) => Point {
+export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) => Point {
   const h = align.toImage;
   const reach = 1.3;
   const N = 40;
@@ -145,7 +146,8 @@ function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) => Point
   for (const c of sheet.cells) {
     const y = offset([c.x + c.inkX, c.y + c.baseY], [c.x + c.w - 1, c.y + c.baseY], [0, 1]);
     if (y !== null) dy.push({ x: c.x + c.w / 2, y: c.y + c.baseY, v: y });
-    const x = offset([c.x, c.y + 0.6], [c.x, c.y + c.h - 0.6], [1, 0]);
+    // Die linierte Seite hat keine senkrechten Linien.
+    const x = sheet.id?.extent === 'sample' ? null : offset([c.x, c.y + 0.6], [c.x, c.y + c.h - 0.6], [1, 0]);
     if (x !== null) dx.push({ x: c.x, y: c.y + c.h / 2, v: x });
   }
   // Die Eckmarken sind durch die Entzerrung schon genau und halten die Fläche am Rand fest.
@@ -212,16 +214,16 @@ const shared = (a: Point, b: Point, from: SheetCell, own: SheetCell): boolean =>
 };
 
 /** Rauschen aus dem mittleren Betrag kleiner Werte; Tinte bedeckt nie die Hälfte eines Kästchens. */
-const spreadOf = (f: Field): number => quantile(f.data.map(Math.abs), 0.5) * 1.48;
+export const spreadOf = (f: Field): number => quantile(f.data.map(Math.abs), 0.5) * 1.48;
 
 /** Farbe der kräftigsten Tinte der Seite als Lichtverlust je Kanal. */
-function inkColor(cells: readonly Extracted[]): { rgb: Point | number[] } {
+export function inkColor(cells: readonly { ch: Channels; cell: Pick<SheetCell, 'inkX' | 'inkY'> }[], margin = PAD, scale = SCALE): { rgb: Point | number[] } {
   const px: { v: number; rgb: [number, number, number] }[] = [];
   for (const { ch, cell } of cells) {
     const [r, g, b] = ch;
-    const x0 = Math.round((PAD + cell.inkX) * SCALE);
-    for (let y = Math.round((PAD + cell.inkY) * SCALE); y < r.h - PAD * SCALE; y += 3)
-      for (let x = x0; x < r.w - PAD * SCALE; x += 3) {
+    const x0 = Math.round((margin + cell.inkX) * scale);
+    for (let y = Math.round((margin + cell.inkY) * scale); y < r.h - margin * scale; y += 3)
+      for (let x = x0; x < r.w - margin * scale; x += 3) {
         const i = y * r.w + x;
         const v = r.data[i]! + g.data[i]! + b.data[i]!;
         if (v > 0.45) px.push({ v, rgb: [r.data[i]!, g.data[i]!, b.data[i]!] });
@@ -234,7 +236,7 @@ function inkColor(cells: readonly Extracted[]): { rgb: Point | number[] } {
 }
 
 /** Anteil der Tintenfarbe je Pixel; fremde Farben (Hilfslinien, Flecken) zählen weniger, das Rauschen mittelt sich. */
-function project(ch: Channels, rgb: readonly number[]): Field {
+export function project(ch: Channels, rgb: readonly number[]): Field {
   const n = rgb.reduce((s, v) => s + v * v, 0);
   const [r, g, b] = ch;
   const [kr, kg, kb] = rgb.map((v) => v / n) as [number, number, number];

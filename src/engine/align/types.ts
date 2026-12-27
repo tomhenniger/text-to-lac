@@ -1,4 +1,5 @@
-import type { GlyphPosition, HandFont, Stroke } from '../types.ts';
+import type { FontFace } from '../font/face.ts';
+import type { GlyphPosition, Stroke } from '../types.ts';
 
 /** Ein geschriebener Strich in mm auf dem Blatt, y nach unten. Zeit (ms) und Druck (0..1) je Punkt, wenn bekannt. */
 export interface PenStroke {
@@ -7,11 +8,13 @@ export interface PenStroke {
   pressure?: readonly number[];
 }
 
+export type StartFont = Pick<FontFace, 'metrics' | 'glyphs'>;
+
 export interface AlignInput {
   text: string;
   strokes: readonly PenStroke[];
   /** Startvorlagen, eigene zuerst; jede Schrift wird für sich entzerrt. */
-  start: readonly HandFont[];
+  start: readonly StartFont[];
   /** Bekannte Grundlinien (y in mm bei x = 0, Anstieg je mm) einer linierten Vorlage. */
   baselines?: readonly { y: number; slope: number }[];
 }

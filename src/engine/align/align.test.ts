@@ -3,6 +3,7 @@ import { fontScript, toHandFont } from '../../../tests/support/textprobe/scripts
 import { judge, score } from '../../../tests/support/textprobe/metric.ts';
 import { HAND, type Page, writePage } from '../../../tests/support/textprobe/writer.ts';
 import { bbox } from '../geometry.ts';
+import { type FontFace, faceOf } from '../font/face.ts';
 import type { HandFont } from '../types.ts';
 import { Aligner } from './align.ts';
 import { harvest } from './harvest.ts';
@@ -10,7 +11,8 @@ import { strokesOf } from './pieces.ts';
 import { coverage, PROBE_TEXTS, words } from './texts.ts';
 import type { AlignInput, AlignResult } from './types.ts';
 
-const font = (...names: string[]): HandFont[] => names.map((n) => toHandFont([fontScript(n)], n));
+const hand = (name: string): HandFont => toHandFont([fontScript(name)], name);
+const font = (...names: string[]): FontFace[] => names.map((n) => faceOf(hand(n)));
 function solve(input: AlignInput): { a: Aligner; result: AlignResult; steps: number[] } {
   const a = new Aligner(input);
   const steps = [...a.run()].map((p) => p.done);
@@ -37,14 +39,14 @@ describe('Probetexte', () => {
 });
 
 describe('Zuordnung', () => {
-  const hand = { ...HAND, trouble: 0.02, dotDrift: 0.3, skewDeg: 0.8, slantDeg: 6 };
+  const style = { ...HAND, trouble: 0.02, dotDrift: 0.3, skewDeg: 0.8, slantDeg: 6 };
   let print: Page;
   let joined: Page;
   let p: ReturnType<typeof solve>;
   let c: ReturnType<typeof solve>;
   beforeAll(() => {
-    print = writePage(PROBE_TEXTS.de, fontScript('EMSNixish'), hand, 21);
-    joined = writePage(PROBE_TEXTS.en, fontScript('HersheySans1'), { ...hand, connect: 0.85 }, 22, { scan: true });
+    print = writePage(PROBE_TEXTS.de, fontScript('EMSNixish'), style, 21);
+    joined = writePage(PROBE_TEXTS.en, fontScript('HersheySans1'), { ...style, connect: 0.85 }, 22, { scan: true });
     p = solve({ text: print.text, strokes: print.strokes, start: font('HersheySans1', 'EMSTech') });
     c = solve({ text: joined.text, strokes: joined.strokes, start: font('EMSReadability') });
   });
@@ -79,9 +81,9 @@ describe('Zuordnung', () => {
   });
 
   it('übergibt sichere Treffer an die Schrift, begrenzt und ohne die Grundschrift zu ändern', () => {
-    const [base] = font('HersheySans1');
-    const before = structuredClone(base!);
-    const h = harvest(p.result, print.strokes, base!, { lang: 'de', source: 'screen', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
+    const base = hand('HersheySans1');
+    const before = structuredClone(base);
+    const h = harvest(p.result, print.strokes, base, { lang: 'de', source: 'screen', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
     expect(base).toEqual(before);
     const e = h.font.glyphs.find((g) => g.key === 'e')!;
     const fresh = e.variants.filter((v) => v.source === 'screen');
@@ -103,7 +105,7 @@ describe('Zuordnung', () => {
     expect(h.pairs.length).toBeGreaterThan(50);
   });
   it('nimmt Verbindungen als eigene Glyphen auf', () => {
-    const h = harvest(c.result, joined.strokes, font('EMSReadability')[0]!, { lang: 'en', source: 'paper', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
+    const h = harvest(c.result, joined.strokes, hand('EMSReadability'), { lang: 'en', source: 'paper', id: 'tp', now: '2026-12-27T00:00:00.000Z' });
     expect(h.added.some((a) => a.key.length > 1)).toBe(true);
     expect(h.font.style.connect).toBeGreaterThan(0.25);
   });

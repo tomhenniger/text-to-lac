@@ -1,20 +1,11 @@
 import { bbox, resample, simplify } from '../geometry.ts';
 import type { Glyph, GlyphEntry, GlyphPosition, HandFont, Lang, Point, Stroke, StyleProfile } from '../types.ts';
+import { LSB, RSB } from '../font/face.ts';
+import { JOINS, WORDS } from '../template/charset.ts';
 import { slantOf } from './frame.ts';
 import { strokesOf } from './pieces.ts';
 import { apart, DIM, dotsOf, splat, type Template, template } from './shape.ts';
 import type { AlignedLetter, AlignResult, PenStroke } from './types.ts';
-
-/** Buchstabenfolgen, die als eigene Glyphe lohnen, wenn sie in einem Zug geschrieben sind. */
-export const LIGATURES: Readonly<Record<Lang, readonly string[]>> = {
-  de: ['sch', 'ch', 'ck', 'ei', 'ie', 'en', 'er', 'st', 'tt', 'll', 'ff', 'ss', 'nn', 'mm', 'te', 'an', 'un'],
-  en: ['ing', 'th', 'he', 'er', 'an', 'in', 'on', 'ou', 'll', 'ee', 'oo', 'ss', 'tt', 'ff', 'st', 'ch', 'sh'],
-};
-/** Ganze Wörter; das Schreiben setzt sie nur an Wortgrenzen ein. */
-export const WHOLE_WORDS: Readonly<Record<Lang, readonly string[]>> = {
-  de: ['und', 'der', 'die', 'das', 'ist', 'ein', 'wir', 'mit', 'es', 'für', 'auf'],
-  en: ['the', 'and', 'of', 'to', 'in', 'is', 'was', 'you', 'for', 'we', 'our'],
-};
 
 /** Abstand eines Buchstabenpaars in Font-Einheiten, zusätzlich zu Vorbreiten und `style.letterSpacing`. */
 export interface PairSpacing {
@@ -42,7 +33,6 @@ export interface HarvestOptions {
   perPosition?: number;
 }
 
-const SIDE = 45;
 const median = (v: readonly number[]): number => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0;
 /** Streuung aus dem mittleren Abstand, unempfindlich gegen Ausreißer; entspricht der Standardabweichung. */
 const spreadOf = (v: readonly number[]): number => {
@@ -98,7 +88,7 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
     if (v.length) bearing.set(key, { left: median(v.map((x) => x.left)), right: median(v.map((x) => x.right)) });
   }
   const all = [...bearing.values()];
-  const usual = all.length ? { left: median(all.map((b) => b.left)), right: median(all.map((b) => b.right)) } : { left: SIDE, right: SIDE };
+  const usual = all.length ? { left: median(all.map((b) => b.left)), right: median(all.map((b) => b.right)) } : { left: LSB, right: RSB };
   const side = (c: string): { left: number; right: number } => bearing.get(c) ?? usual;
 
   const gaps: { left: string; right: string; gap: number }[] = [];
@@ -142,9 +132,9 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
         bottom: Math.min(...ts.map((t) => t.bottom)),
       });
     };
-    if (WHOLE_WORDS[opts.lang].includes(bare)) group(bare, 0, 'any');
+    if (WORDS[opts.lang].includes(bare)) group(bare, 0, 'any');
     const chars = w.letters.map((l) => l.char);
-    for (const key of LIGATURES[opts.lang]) {
+    for (const key of JOINS[opts.lang]) {
       const n = key.length;
       for (let i = 0; i + n <= chars.length; i++) {
         if (chars.slice(i, i + n).join('') !== key) continue;
@@ -162,7 +152,8 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
     (byPair.get(k) ?? byPair.set(k, []).get(k)!).push(g.gap - letterSpacing);
   }
 
-  const entries = new Map<string, GlyphEntry>(base.glyphs.map((g) => [g.key, { key: g.key, variants: [...g.variants] }]));
+  // Dieselbe Textprobe noch einmal zu übernehmen ersetzt ihre Formen, statt sie zu verdoppeln.
+  const entries = new Map<string, GlyphEntry>(base.glyphs.map((g) => [g.key, { key: g.key, variants: g.variants.filter((v) => !v.id.startsWith(`${opts.id}-`)) }]));
   const added: Harvest['added'] = [];
   for (const [key, list] of pool) {
     const chosen = choose(list, [...key].length > 1 ? 2 : (opts.perPosition ?? 3));
@@ -213,7 +204,7 @@ export function harvest(result: AlignResult, input: readonly PenStroke[], base: 
 
   const chars = new Set(result.words.flatMap((w) => w.letters.map((l) => l.char)));
   return {
-    font: { ...base, updatedAt: opts.now, glyphs: [...entries.values()], style },
+    font: { ...base, updatedAt: opts.now, glyphs: [...entries.values()].filter((e) => e.variants.length), style },
     pairs: [...byPair].flatMap(([k, v]) => {
       const [left, right] = [...k];
       return v.length > 1 ? [{ left: left!, right: right!, gap: round(median(v)), count: v.length }] : [];

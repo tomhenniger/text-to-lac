@@ -1,6 +1,6 @@
 import { EngineError } from '../errors.ts';
 import { bbox, clamp, dist, resample } from '../geometry.ts';
-import type { HandFont, Point, Stroke } from '../types.ts';
+import type { Point, Stroke } from '../types.ts';
 import { confidenceOf, SURE, type Traits } from './confidence.ts';
 import { findFrame, type Frame, slantOf } from './frame.ts';
 import { buildInk, type Ink, marksAmong, splitAtom, STEP } from './ink.ts';
@@ -9,7 +9,7 @@ import { slicePiece } from './pieces.ts';
 import { assignMarks, type Dotted } from './marks.ts';
 import { apart, DIM, DOT, dotsOf, splat, type Template, template } from './shape.ts';
 import { positionIn, words } from './texts.ts';
-import type { AlignedLetter, AlignedWord, AlignInput, AlignProgress, AlignResult, Piece } from './types.ts';
+import type { AlignedLetter, AlignedWord, AlignInput, AlignProgress, AlignResult, Piece, StartFont } from './types.ts';
 
 /** Zeilen in drei Gruppen: Gelerntes gilt nie für die Zeilen, aus denen es stammt. */
 const FOLDS = 3;
@@ -65,12 +65,12 @@ const marksOf = (c: string): 0 | 1 | 2 => {
   return d.length < 2 || bodyOf(c).length === d.length ? 0 : d.includes('\u0308') ? 2 : 1;
 };
 
-function startTemplates(fonts: readonly HandFont[]): Map<string, Template[]> {
+function startTemplates(fonts: readonly StartFont[]): Map<string, Template[]> {
   const out = new Map<string, Template[]>();
   fonts.forEach((font, rank) => {
     const xh = font.metrics.xHeight;
-    const slant = slantOf(font.glyphs.filter((g) => [...g.key].length === 1).flatMap((g) => g.variants.flatMap((v) => v.strokes.map((s) => s.map(([x, y]): Point => [x / xh, -y / xh])))), STEP);
-    for (const { key, variants } of font.glyphs) {
+    const slant = slantOf([...font.glyphs].filter(([key]) => [...key].length === 1).flatMap(([, variants]) => variants.flatMap((v) => v.strokes.map((s) => s.map(([x, y]): Point => [x / xh, -y / xh])))), STEP);
+    for (const [key, variants] of font.glyphs) {
       if ([...key].length !== 1) continue;
       for (const g of variants.slice(0, 6)) {
         const flat = g.strokes.map((s) => s.map(([x, y]): Point => [(x - y * slant) / xh, y / xh]));

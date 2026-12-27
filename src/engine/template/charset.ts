@@ -22,11 +22,11 @@ const EXTENDED = 'éèêáàâçñæøåÉÈÀÇÑÆØÅ–„“‚‘’…*#�
 /** Die Zeichen, die eine einfache Schrift abdeckt. */
 export const BASIC_CHARS = LOWER + UPPER + DIGITS + GERMAN_LOWER + GERMAN_UPPER + PUNCTUATION;
 
-const JOINS: Record<Lang, string[]> = {
+export const JOINS: Record<Lang, string[]> = {
   de: ['ch', 'sch', 'ck', 'ei', 'ie', 'en', 'er', 'st', 'tt', 'll', 'ff', 'ss', 'nn', 'mm', 'te', 'ge', 'be', 'un', 'in', 'an', 'au', 'eu', 'ng', 'sp', 'tz', 'pf', 'qu'],
   en: ['th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ing', 'st', 'ou', 'ea', 'll', 'tt', 'ff', 'ss', 'ee', 'oo', 'ch', 'sh', 'wh', 'ck', 'gh', 'ow', 'qu'],
 };
-const WORDS: Record<Lang, string[]> = {
+export const WORDS: Record<Lang, string[]> = {
   de: ['und', 'der', 'die', 'das', 'ist', 'nicht', 'ich', 'ein', 'mit', 'für', 'auf', 'von', 'den', 'dem', 'wir', 'dir'],
   en: ['the', 'and', 'for', 'you', 'that', 'with', 'have', 'are', 'not', 'this', 'but', 'from', 'your', 'all', 'was', 'we'],
 };
