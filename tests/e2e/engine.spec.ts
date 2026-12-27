@@ -6,6 +6,8 @@ import { createSheets, sheetArt } from '../../src/engine/template/sheet.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { DRAWINGS, renderDrawing } from '../support/drawings.ts';
 import { loadLegacy } from '../support/legacy.ts';
+import { formEn } from '../support/plate-scenes.ts';
+import { photographPlate } from '../support/plate.ts';
 import { binaryStl, cubeTriangles } from '../support/stl.ts';
 import { handwrite, photograph, SCANNER } from '../support/synth.ts';
 import { v1Font, v1Layout } from '../support/v1-data.ts';
@@ -157,7 +159,8 @@ test('Vorlage, 3D-Modell, Foto-Stil, SVG und Vorschau im Worker', async ({ page 
 test('Papier-Foto einlesen und damit schreiben', async ({ page }) => {
   const v1 = loadLegacy('fonts.js');
   const sheet = createSheets({ extent: 'basic', lang: 'de', format: 'A4', positions: false })[0]!;
-  const strokes = sheet.cells.filter((c) => c.kind === 'glyph').slice(0, 40).flatMap((c, i): Stroke[] => (handwrite(v1.SL_FONTS.EMSFelix!, c.key, 5, rngAt(1, i))?.strokes ?? []).map((s) => s.map(([x, y]): Point => [x + c.x + c.inkX + 1, y + c.y + c.baseY])));
+  const cells = sheet.cells.filter((c) => c.kind === 'glyph').slice(0, 40);
+  const strokes = cells.flatMap((c, i): Stroke[] => (handwrite(v1.SL_FONTS.EMSFelix!, c.key, 5, rngAt(1, i))?.strokes ?? []).map((s) => s.map(([x, y]): Point => [x + c.x + c.inkX + 1, y + c.y + c.baseY])));
   const photo = await encodePng(photograph(sheetArt(sheet, 1), [{ strokes, ink: { rgb: [30, 40, 110], width: 0.5 } }], { ...SCANNER, pxPerMm: 8 }, 1));
   await openHarness(page);
   const out = await page.evaluate(async (data) => {
@@ -170,9 +173,9 @@ test('Papier-Foto einlesen und damit schreiben', async ({ page }) => {
     const face = (await hs.fonts.loadFont('hw_foto'))!;
     const layer = { id: 'x', name: '', visible: true, locked: false, transform: { x: 0, y: 0, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer('abc', face) };
     const d = await hs.client.drawing.run('draw', { layer, paper: hs.papers.newPaper() });
-    return { glyphs: font.glyphs.length, steps: steps.length, strokes: d.groups[0]?.strokes.length ?? 0, missing: d.missing };
+    return { keys: font.glyphs.map((g) => g.key).sort(), steps: steps.length, strokes: d.groups[0]?.strokes.length ?? 0, missing: d.missing };
   }, base64(photo));
-  expect(out.glyphs).toBe(21);
+  expect(out.keys).toEqual(cells.map((c) => c.key).sort());
   expect(out.steps).toBeGreaterThan(1);
   expect(out.strokes).toBeGreaterThan(2);
   expect(out.missing).toEqual([]);
@@ -215,6 +218,35 @@ test('Zeichnung nachzeichnen, Blatt finden, Dateien der Generatoren', async ({ p
   expect(out).toMatchObject({ corners: 4, tsp: 1, wave: 160 });
   expect(out.traced).toBeGreaterThan(80);
   expect(out.palette).toBeGreaterThan(0);
+});
+
+test('Platte fotografieren: Lage, Blatt drehen, Unterlage, nur das Blatt', async ({ page }) => {
+  const { image } = photographPlate({ width: 1300, k1: -0.02, sheets: [{ w: 165, h: 215.9, x: 140, y: 150, rotation: -6, rgb: [242, 240, 234], print: formEn }] });
+  const png = await encodePng(image);
+  await openHarness(page);
+  const out = await page.evaluate(async (data) => {
+    const { hs } = window;
+    const { tasks } = hs.client;
+    const imageId = await hs.imports.addImage(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], 'platte.png'));
+    const steps: number[] = [];
+    const r = await tasks.run('plate', { imageId }, { onProgress: (d) => steps.push(d) });
+    const { lens } = r;
+    const sheet = r.sheets[0];
+    if (!lens || !sheet) return null;
+    const corners = hs.plate.sheetCorners(lens, sheet);
+    const again = await tasks.run('plateSheet', { imageId, lens, corners });
+    const side = await tasks.run('turnSheet', { imageId, lens, sheet, quarter: 1 });
+    const under = await hs.imports.addImage(new File([await tasks.run('plateImage', { imageId, lens })], 'unterlage.png'));
+    const paper = hs.plate.paperFrom(sheet, hs.papers.newPaper());
+    const loose = await tasks.run('looseSheet', { imageId, corners, paper });
+    hs.editor.edit('Foto', (d) => ({ ...d, paper, underlay: hs.plate.plateUnderlay(under, paper) }));
+    await hs.editor.flush();
+    const saved = await hs.library.loadDoc(hs.editor.useEditor.getState().doc.id);
+    return { ask: r.ask, steps: steps.length, places: [sheet, again, loose!.sheet].map((x) => x.places.length), side: side.pose.w, rotation: saved?.paper.rotation, under: saved?.underlay?.width };
+  }, base64(png));
+  expect(out).toMatchObject({ ask: [], places: [5, 5, 5], side: 215.9, under: 335 });
+  expect(out!.steps).toBeGreaterThan(0);
+  expect(out!.rotation).toBeCloseTo(-6, 0);
 });
 
 test('Abbruch, Zeitgrenze und Ersetzen wartender Aufträge', async ({ page }) => {

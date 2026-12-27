@@ -1,5 +1,5 @@
 import type { FontFace } from './font/face.ts';
-import { type Box, bbox, clamp, mapStrokes, transformer } from './geometry.ts';
+import { type Box, bbox, clamp, mapStrokes, sheetToMat, transformer } from './geometry.ts';
 import { MAT } from './machine/a2l.ts';
 import { NO_OFFSET, type Offset, reachable } from './output/guard.ts';
 import { newTextLayer } from './text/defaults.ts';
@@ -13,8 +13,12 @@ export interface Cell {
 }
 const at = (side: Side, lo: number, hi: number, size: number): number => (side === 'start' ? lo : side === 'end' ? hi - size : (lo + hi - size) / 2);
 
-/** Legt das Blatt an eine Ecke, Kante oder die Mitte der Matte (Anlegeecke). */
-export const placePaper = (paper: Paper, { h, v }: Cell): Paper => ({ ...paper, matX: at(h, 0, MAT.w, paper.w), matY: at(v, 0, MAT.h, paper.h) });
+/** Legt das Blatt an eine Ecke, Kante oder die Mitte der Matte (Anlegeecke). Schief liegt es danach nicht mehr. */
+export function placePaper(paper: Paper, { h, v }: Cell): Paper {
+  const rotation = (((Math.round(paper.rotation / 90) * 90) % 360) + 360) % 360;
+  const b = bbox([([[0, 0], [paper.w, 0], [paper.w, paper.h], [0, paper.h]] as Point[]).map(sheetToMat({ matX: 0, matY: 0, rotation }))])!;
+  return { ...paper, rotation, matX: at(h, 0, MAT.w, b.maxX - b.minX) - b.minX, matY: at(v, 0, MAT.h, b.maxY - b.minY) - b.minY };
+}
 
 export interface Margins {
   left: number;
@@ -32,16 +36,23 @@ export function paperMargins(paper: Paper): Margins {
 
 /**
  * Fläche auf dem Blatt, auf der Text stehen soll: innerhalb der Ränder und dort, wo der Stift hinkommt. Der A2L erreicht
- * die obersten 45 mm der Matte nicht, bei A4 hoch fehlt deshalb immer ein Streifen.
+ * die obersten 45 mm der Matte nicht, bei A4 hoch fehlt deshalb immer ein Streifen. Liegt das Blatt gedreht, weicht je
+ * Grenze die Seite zurück, die weniger Fläche kostet.
  */
 export function writableArea(paper: Paper, offset: Offset = NO_OFFSET, margins = paperMargins(paper)): Box {
   const a = reachable('draw', offset);
-  return {
-    minX: Math.max(margins.left, a.minX - paper.matX),
-    minY: Math.max(margins.top, a.minY - paper.matY),
-    maxX: Math.min(paper.w - margins.right, a.maxX - paper.matX),
-    maxY: Math.min(paper.h - margins.bottom, a.maxY - paper.matY),
-  };
+  const box: Box = { minX: margins.left, minY: margins.top, maxX: paper.w - margins.right, maxY: paper.h - margins.bottom };
+  const angle = (paper.rotation * Math.PI) / 180;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)) as [number, number];
+  // Jede Grenze der Maschine als nx·x + ny·y <= limit in Blattmaßen.
+  const limits: [number, number, number][] = [[c, -s, a.maxX - paper.matX], [-c, s, paper.matX - a.minX], [s, c, a.maxY - paper.matY], [-s, -c, paper.matY - a.minY]];
+  for (const [nx, ny, limit] of limits) {
+    const over = nx * (nx > 0 ? box.maxX : box.minX) + ny * (ny > 0 ? box.maxY : box.minY) - limit;
+    if (over <= 0) continue;
+    if (ny === 0 || (nx !== 0 && (box.maxY - box.minY) * Math.abs(ny) <= (box.maxX - box.minX) * Math.abs(nx))) box[nx > 0 ? 'maxX' : 'minX'] -= over / nx;
+    else box[ny > 0 ? 'maxY' : 'minY'] -= over / ny;
+  }
+  return box;
 }
 
 /** Schriftgröße, die auf dieses Blatt passt: auf Linien etwa halbe Zeilenhöhe, sonst nach der Blattbreite. */

@@ -5,6 +5,8 @@ import type { Offset, PlotGroup } from '../engine/output/guard.ts';
 import type { Frame } from '../engine/output/picture.ts';
 import type { LayerDrawing } from '../engine/plot/document.ts';
 import type { MeshReport } from '../engine/model3d/mesh.ts';
+import type { Lens } from '../engine/plate/lens.ts';
+import type { PlateReading, PlateSheet, Turn } from '../engine/plate/index.ts';
 import type { ScannedPage } from '../engine/scan/index.ts';
 import type { SamplePage } from '../engine/scan/sample.ts';
 import type { SampleRequest } from '../engine/template/pdf.ts';
@@ -19,6 +21,15 @@ export interface Jobs {
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
   detectSheet: [{ imageId: string }, Quad | null];
+  /** Foto der Platte lesen; `corners` und `turn` sind die Antworten auf `PlateReading.ask`. */
+  plate: [{ imageId: string; corners?: Quad; turn?: Turn }, PlateReading];
+  /** Blatt mit nachgezogenen Ecken (0..1 im Foto) neu lesen; `snap: false` nimmt sie genau so. */
+  plateSheet: [{ imageId: string; lens: Lens; corners: Quad; snap?: boolean }, PlateSheet];
+  turnSheet: [{ imageId: string; lens: Lens; sheet: PlateSheet; quarter: number }, PlateSheet];
+  /** Die Platte entzerrt als PNG, für die Unterlage. */
+  plateImage: [{ imageId: string; lens: Lens }, Uint8Array<ArrayBuffer>];
+  /** Foto nur vom Blatt, ohne Platte: Plätze darauf, Lage aus dem Papier des Dokuments. */
+  looseSheet: [{ imageId: string; corners: Quad; paper: Paper }, { lens: Lens; sheet: PlateSheet } | null];
   palette: [{ imageId: string; count: number }, string[]];
   /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. */
   preview: [{ imageId: string; longest: number }, Rgba];
@@ -40,7 +51,7 @@ export interface Jobs {
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

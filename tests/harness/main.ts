@@ -2,6 +2,7 @@ import * as generators from '../../src/engine/generators/index.ts';
 import * as occasions from '../../src/engine/occasions.ts';
 import * as tools from '../../src/engine/output/tools.ts';
 import * as papers from '../../src/engine/papers.ts';
+import * as plate from '../../src/engine/plate/index.ts';
 import * as document_ from '../../src/engine/plot/document.ts';
 import * as defaults from '../../src/engine/text/defaults.ts';
 import * as build from '../../src/engine/font/build.ts';
@@ -33,6 +34,7 @@ const hs = {
   occasions,
   papers,
   pens,
+  plate,
   printers,
   sample,
   start,

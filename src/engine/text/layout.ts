@@ -71,6 +71,8 @@ interface Item {
   variants: number;
   space: boolean;
   advance: number;
+  /** Wievieltes Mal dieselbe Form in diesem Absatz vorkommt. */
+  turn: number;
 }
 
 const LETTER = /^[\p{L}\p{M}]$/u;
@@ -182,6 +184,7 @@ function baselines(t: Omit<TextLayer, 'type'>, ruling: RulingContext | null, top
 function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontFace, scale: number, missing: Set<string>): Item[][] {
   const out: Item[][] = [[]];
   const last = new Map<string, number>();
+  let turns = new Map<string, number>();
   const letter = (i: number): boolean => LETTER.test(chars[i] ?? '');
   const pen = penAt(t.pens, chars.length);
   const known = (key: string): boolean => face.glyphs.has(key) || SUBSTITUTE.has(key);
@@ -201,6 +204,7 @@ function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontF
       out.push([]);
       row++;
       col = 0;
+      turns = new Map();
       i++;
       continue;
     }
@@ -220,9 +224,12 @@ function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontF
     if (variants) last.set(key, variant);
     else if (!space) missing.add(key);
     const glyph = variants?.[variant] ?? null;
+    const form = `${variant}${key}`;
+    const turn = turns.get(form) ?? 0;
+    turns.set(form, turn + 1);
     const jitter = spread(r) * t.variation.spacing * t.size;
     const advance = space ? face.spaceWidth * scale * t.wordSpacing + jitter * 1.5 : (glyph ? glyph.advance * scale : t.size * 0.6) + t.letterSpacing * t.size + jitter;
-    out[row]!.push({ key, index: i, length, glyph, variant, variants: variants?.length ?? 0, space, advance: Math.max(advance, t.size * 0.02) });
+    out[row]!.push({ key, index: i, length, glyph, variant, variants: variants?.length ?? 0, space, advance: Math.max(advance, t.size * 0.02), turn });
     i += length;
     col += length;
   }
@@ -282,7 +289,6 @@ function place(item: Item, t: Omit<TextLayer, 'type'>, scale: number, x: number,
   const slow = Math.sin(x / (t.size * 1.9) + t.seed + line * 2.4);
   const dy = (slow * 0.55 + spread(r) * 0.45) * v.baseline * t.size;
   const slant = Math.tan((t.slant + spread(r) * v.slant) * DEG);
-  const phase = r() * Math.PI * 2;
   const move = t.glyphOverrides.find((o) => o.index === item.index && o.char === item.key);
   const g = item.glyph!;
   const cx = (g.advance * s) / 2;
@@ -290,8 +296,12 @@ function place(item: Item, t: Omit<TextLayer, 'type'>, scale: number, x: number,
   const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
   const ox = x + (move?.dx ?? 0);
   const oy = baseline + dy + (move?.dy ?? 0);
+  // Gibt es nur eine Form, muss die Verformung allein für Abwechslung sorgen.
+  const bend = bender(item, t.seed, v.wobble * (item.variants > 1 ? 1 : 2.5), t.size / scale);
   const strokes = g.strokes.map((st) =>
-    wobble(st.map(([gx, gy]): Point => [gx * s, -gy * s]), v.wobble * t.size, phase, t.size).map(([px, py]): Point => {
+    st.map((p): Point => {
+      const [gx, gy] = bend(p);
+      const [px, py] = [gx * s, -gy * s];
       const qx = px - py * slant - cx;
       const qy = py - cy;
       return [ox + cx + qx * cos - qy * sin, oy + cy + qx * sin + qy * cos];
@@ -311,22 +321,25 @@ function place(item: Item, t: Omit<TextLayer, 'type'>, scale: number, x: number,
   };
 }
 
-/** Sanfte Störung quer zur Linie, Anfang und Ende bleiben stehen. */
-function wobble(s: Stroke, amp: number, phase: number, size: number): Stroke {
-  if (!(amp > 0) || s.length < 2) return s;
-  const pts = subdivide(s, size * 0.09);
-  const total = strokeLength(pts);
-  let d = 0;
-  return pts.map((p, i) => {
-    if (i === 0) return p;
-    d += dist(pts[i - 1]!, p);
-    if (i === pts.length - 1) return p;
-    const u = (d * 10) / size;
-    const noise = (Math.sin(u * 2.1 + phase) * 0.6 + Math.sin(u * 5.3 + phase * 1.7) * 0.4) * Math.min(1, (6 * Math.min(d, total - d)) / size);
-    const [a, b] = [pts[i - 1]!, pts[i + 1]!];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [p[0] - ((b[1] - a[1]) / l) * noise * amp, p[1] + ((b[0] - a[0]) / l) * noise * amp];
-  });
+/**
+ * Weiche Verformung des ganzen Zeichens: ein ruhiges Feld mit Wellen so lang wie der Buchstabe. Striche, die sich
+ * berühren, bleiben beisammen, und nichts zittert. Zwei gleiche Buchstaben nacheinander weichen entgegengesetzt ab.
+ */
+function bender(item: Item, seed: number, amp: number, size: number): (p: Point) => Point {
+  if (!(amp > 0)) return (p) => p;
+  const r = rngAt(seed, 47, [...item.key].reduce((h, c) => (h * 31 + c.codePointAt(0)!) | 0, 7), item.turn >> 1);
+  const side = item.turn & 1 ? -amp : amp;
+  // Mindestens halbe Stärke, sonst fielen zwei zufällig ruhige Formen wieder zusammen.
+  const pull = (): number => (r() < 0.5 ? -1 : 1) * (0.6 + 0.4 * r()) * side;
+  const [wide, tall, lean, bow, belly, sway] = [pull(), pull(), pull(), pull(), pull(), pull()];
+  const [p, q] = [r() * Math.PI, r() * Math.PI];
+  const w = Math.max(item.glyph!.advance, 1);
+  const k = size / w;
+  return ([gx, gy]) => {
+    const u = (gx / w) * 2 - 1;
+    const v = (gy / size) * 2 - 1;
+    return [gx + ((wide * u) / Math.max(1, k) + lean * v + bow * Math.sin(v * 2.2 + p)) * size, gy + (tall * (v + 1) * 0.7 + belly * Math.sin(u * 1.9 + q) * 0.8 + sway * u * 0.5) * size];
+  };
 }
 
 const unit = (a: Point, b: Point): Point => {

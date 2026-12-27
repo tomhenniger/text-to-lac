@@ -29,7 +29,17 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - **Lage einmessen**: Der Versatz je Drucker wird gespeichert und im Export verrechnet.
 - `.lac` trägt Stift und Tempo, auf Wunsch eine Datei je Stift. Die nötigen Stifte stehen vorher in der richtigen Reihenfolge da.
 
+- **Minimum zuerst:** 31 Zeichen (englisch 30) reichen für eine benutzbare Schrift. Die einfache Vorlage zeigt sie oben,
+  mit Trennlinie zum Rest. Umlaute, Großbuchstaben und Ziffern werden bis dahin ergänzt und gekennzeichnet.
+- **Nur was ich brauche:** Bildschirm und Papiervorlage fragen nur die Zeichen eines Textes ab; dazu ein Vorschlag für den
+  nächsten lohnenden Schritt.
+- Gleiche Buchstaben werden weich verformt und sind auch bei nur einer Form keine Kopien.
+- **Platte fotografieren** (Engine): Lage auf der Matte, gedrehte und mehrere Blätter, Linien, Kästchen und Liniatur aus
+  einem Handyfoto. Ist die Lage unsicher, fragt die App nach. Blätter dürfen gedreht auf der Matte liegen.
+
 ## Bugfixes
+
+- Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.
 - Labyrinth, Spirograph, Raumfüller, Funktionsgraph, Klangwelle, Papier und Stifttest zeichnen sauberer und mit besseren Vorgaben.
@@ -42,4 +52,4 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - Strenge CSP mit Trusted Types, kein Drittskript, jede importierte Datei wird geprüft.
 - Automatische Prüfung und Ausrollen über GitHub Actions, Dependabot, CodeQL, `SECURITY.md`, `THIRD_PARTY.md`.
 - Alte 3D-Projekte behalten ihre Drehung.
-- Schnittstellen und Messwerte: `docs/ENGINE-GENERATOREN.md`.
+- Schnittstellen und Messwerte: `docs/ENGINE-GENERATOREN.md`, `docs/PRUEFSTAND-PLATTE.md`; Plattenfoto neu messen mit `pnpm platte`.

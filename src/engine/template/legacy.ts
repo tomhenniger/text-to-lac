@@ -35,5 +35,5 @@ export function legacySheet(page: number): Sheet {
       ];
     }),
   );
-  return { template: 'v1', format: 'A4', page, w: 210, h: 297, marker: { size: 6, positions: markerPositions(210, 297) }, cells, id: null };
+  return { template: 'v1', format: 'A4', page, w: 210, h: 297, marker: { size: 6, positions: markerPositions(210, 297) }, cells, divider: null, id: null };
 }

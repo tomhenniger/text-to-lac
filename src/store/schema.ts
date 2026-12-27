@@ -129,7 +129,7 @@ export const handFont: Check<HandFont> = (v, at, n) => {
 
 const mm = num(-10_000, 10_000);
 const transform = object<Transform>({ x: mm, y: mm, scale: num(0.001, 1000), rotation: num(-36_000, 36_000) });
-const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 1000), ruling: oneOf('none', 'lined', 'grid', 'dots'), rulingSpacing: num(1, 200), rulingTop: num(0, 1000), matX: mm, matY: mm });
+const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 1000), ruling: oneOf('none', 'lined', 'grid', 'dots'), rulingSpacing: num(1, 200), rulingTop: num(0, 1000), matX: mm, matY: mm, rotation: optional(num(-360, 360), 0) });
 /** Fehlt in Projekten, die es noch nicht kannten. */
 const maybe = <T>(c: Check<T>): Check<T | undefined> => (v, at, n) => (v === undefined ? undefined : c(v, at, n));
 const pen = object<Pen>({ color: hex, width: num(0.05, 20), kind: maybe(oneOf('fine', 'gel', 'marker', 'watercolor')), speed: maybe(num(PEN_SPEED.min, PEN_SPEED.max)), name: maybe(name) });

@@ -29,7 +29,7 @@ export const PAPERS: readonly PaperPreset[] = [
 export function newPaper(preset = 'A4P', w = 210, h = 297): Paper {
   const p = PAPERS.find((x) => x.id === preset);
   const [pw, ph] = p ? [p.w, p.h] : [w, h];
-  return { preset: p?.id ?? 'custom', w: pw, h: ph, ruling: 'none', rulingSpacing: 8, rulingTop: 20, matX: (MAT.w - pw) / 2, matY: (MAT.h - ph) / 2 };
+  return { preset: p?.id ?? 'custom', w: pw, h: ph, ruling: 'none', rulingSpacing: 8, rulingTop: 20, matX: (MAT.w - pw) / 2, matY: (MAT.h - ph) / 2, rotation: 0 };
 }
 
 export const newDoc = (id: string, name: string, paper = newPaper()): Doc => ({ format: 'handschrift-doc', version: 2, id, name, paper, machine: 'A2L', resolution: 4, layers: [], underlay: null });

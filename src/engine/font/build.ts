@@ -2,7 +2,7 @@ import { bbox, dist, mapStrokes, resample, strokeLength } from '../geometry.ts';
 import { smoothCurves, flattenCubics } from '../centerline/bezier.ts';
 import type { ScannedPage } from '../scan/index.ts';
 import { type Extent, slotList } from '../template/charset.ts';
-import { haveKey, UNITS_PER_MM } from '../template/sheet.ts';
+import { charsOf, haveKey, UNITS_PER_MM } from '../template/sheet.ts';
 import type { Glyph, GlyphPosition, HandFont, Lang, Point, Stroke } from '../types.ts';
 import { DEFAULT_STYLE, LSB, RSB, V1_METRICS } from './face.ts';
 import { measureStyle, type StyleSample } from './style.ts';
@@ -133,6 +133,12 @@ export interface CaptureTask {
 export function openTasks(font: HandFont, extent: Extent, lang: Lang, positions: boolean): CaptureTask[] {
   const have = coverage(font);
   return slotList(extent, lang).filter((s) => (s.kind === 'sentence' ? !font.style.measured : (s.position === 'any' || positions) && s.variant >= (have.get(haveKey(s.key, s.position)) ?? 0)));
+}
+
+/** „Nur was ich brauche“: die Zeichen eines Texts, von denen es noch keine eigene Form gibt. */
+export function textTasks(font: HandFont, text: string): CaptureTask[] {
+  const own = new Set(font.glyphs.filter((g) => g.variants.length).map((g) => g.key));
+  return charsOf(text).filter((key) => !own.has(key)).map((key) => ({ key, variant: 0, position: 'any', kind: 'glyph' }));
 }
 
 /** Formen, deren Enden sich fast berühren, gelten beim Zeichnen als ein Strich; für Editor und Radierer. */

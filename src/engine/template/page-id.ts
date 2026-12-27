@@ -16,10 +16,11 @@ export interface PageId {
 
 export const MASK_BITS = 128;
 export const ID_COLUMNS = 84;
-const VERSION = 2;
-const EXTENTS = ['basic', 'detailed', 'sample'] as const;
-/** Version, Papier, Sprache, Umfang, Seite, Start, Reserve. */
-const WIDTHS = [4, 1, 1, 2, 5, 10, 1] as const;
+const VERSION = 3;
+/** Reihenfolge steckt in gedruckten Seiten. */
+const EXTENTS: readonly PageId['extent'][] = ['basic', 'detailed', 'text', 'minimum', 'sample'];
+/** Version, Papier, Sprache, Umfang, Seite, Start. */
+const WIDTHS = [4, 1, 1, 3, 5, 10] as const;
 export const ID_BITS = WIDTHS.reduce((a, b) => a + b, 0) + MASK_BITS + 16;
 
 function crc16(bits: readonly boolean[]): number {
@@ -37,7 +38,7 @@ const toBits = (v: number, n: number): boolean[] => Array.from({ length: n }, (_
 const fromBits = (b: readonly boolean[]): number => b.reduce((v, x) => v * 2 + (x ? 1 : 0), 0);
 
 export function encodePageId(id: PageId): boolean[] {
-  const head = [VERSION, id.format === 'Letter' ? 1 : 0, id.lang === 'en' ? 1 : 0, EXTENTS.indexOf(id.extent), id.page, id.start, 0];
+  const head = [VERSION, id.format === 'Letter' ? 1 : 0, id.lang === 'en' ? 1 : 0, EXTENTS.indexOf(id.extent), id.page, id.start];
   const on = new Set(id.mask);
   const bits = [...head.flatMap((v, i) => toBits(v, WIDTHS[i]!)), ...Array.from({ length: MASK_BITS }, (_, i) => on.has(i))];
   return whiten([...bits, ...toBits(crc16(bits), 16)]);

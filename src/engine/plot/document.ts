@@ -1,6 +1,6 @@
 import type { FontFace } from '../font/face.ts';
 import { generate, type GeneratorInput } from '../generators/index.ts';
-import { bbox, mapStrokes, simplify, strokeLength, transformer } from '../geometry.ts';
+import { bbox, mapStrokes, sheetToMat, simplify, strokeLength, transformer } from '../geometry.ts';
 import type { Rgba } from '../imaging/raster.ts';
 import { type PlotGroup, sortByPen } from '../output/guard.ts';
 import { outlineOf, outsideOf, thickenStrokes } from '../bold.ts';
@@ -137,14 +137,12 @@ export const RESOLUTION_EPS = [0.3, 0.1, 0.03, 0.01, 0] as const;
 export function placeLayers(doc: Doc, drawings: ReadonlyMap<string, Drawing>): PlotGroup[] {
   const eps = RESOLUTION_EPS[doc.resolution - 1]!;
   const out: PlotGroup[] = [];
+  const toMat = sheetToMat(doc.paper);
   for (const layer of doc.layers) {
     const d = drawings.get(layer.id);
     if (!layer.visible || !d) continue;
     const move = transformer(layer.transform);
-    const place = (p: Point): Point => {
-      const [x, y] = move(p);
-      return [x + doc.paper.matX, y + doc.paper.matY];
-    };
+    const place = (p: Point): Point => toMat(move(p));
     // Nebeneinanderliegende Züge dürfen beim Vereinfachen nicht auseinanderlaufen.
     const fine = layer.lineWidth || layer.second ? 0.05 : Infinity;
     for (const g of d.groups) {

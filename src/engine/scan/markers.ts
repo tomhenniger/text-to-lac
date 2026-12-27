@@ -268,10 +268,10 @@ export function refine(img: Rgba, start: Homography, page: { positions: readonly
   return { toImage: h, blurMm: widths.length ? median(widths) : 9, pxPerMm };
 }
 
-type Line = [px: number, py: number, dx: number, dy: number];
+export type Line = [px: number, py: number, dx: number, dy: number];
 
 /** Ausgleichsgerade, zweimal ohne Ausreißer nachgerechnet. */
-function fitLine(input: Point[]): Line | null {
+export function fitLine(input: Point[]): Line | null {
   let pts = input;
   for (let round = 0; ; round++) {
     if (pts.length < 5) return null;
@@ -294,7 +294,7 @@ function fitLine(input: Point[]): Line | null {
   }
 }
 
-function intersect(a: Line | null, b: Line | null): Point | null {
+export function intersect(a: Line | null, b: Line | null): Point | null {
   if (!a || !b) return null;
   const det = a[2] * b[3] - a[3] * b[2];
   if (Math.abs(det) < 0.2) return null;

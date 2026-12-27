@@ -196,7 +196,7 @@ welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
    der Matte gleicht die Linsenverzeichnung aus, das Papier darauf wird als Blatt erkannt, auch gedreht und mehrere
    zugleich. Das Foto liegt maßstäblich unter dem Entwurf; erkannte Linien und Kästchen werden zu Plätzen, auf die man
    tippt. Es wird nie mitgezeichnet und verlässt den Browser nicht. Ecken und Blattrand lassen sich von Hand nachziehen,
-   die geschätzte Abweichung in mm steht dabei. Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
+   die geschätzte Abweichung in mm steht dabei. Ein gedreht liegendes Blatt behält seine Drehung (`Paper.rotation`). Fehlt die Platte im Bild, geht auch nur das Blatt (Lage dann über die
    Anlegeecke).
    Grund: Der A2L hat keine Kamera von oben (`support_birdseye: false`), und eine Website kommt nicht an die
    Druckerkamera. Das Foto über Bambu Handy landet erst in der Suite, also nach dem Entwurf, und bleibt die Gegenprobe.

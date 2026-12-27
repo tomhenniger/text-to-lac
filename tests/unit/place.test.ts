@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calibrationSheet, crossAt, measuredOffset } from '../../src/engine/calibration.ts';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
-import { bbox } from '../../src/engine/geometry.ts';
+import { bbox, inverseTransformer, sheetToMat } from '../../src/engine/geometry.ts';
 import { applyOffset, clipToMachine, ExportBlockedError, findViolations, type PlotGroup, shiftIntoMachine } from '../../src/engine/output/guard.ts';
 import { buildLac } from '../../src/engine/output/lac.ts';
 import { fillOccasion, letterDate, OCCASIONS, occasionPaper, reachableFields } from '../../src/engine/occasions.ts';
@@ -126,6 +126,23 @@ describe('Blatt und Ränder', () => {
     expect([down.matX, down.matY]).toEqual([0, 300 - 279.4]);
     expect(writableArea(down).minY).toBe(25.4);
   });
+  // Solche Lagen kommen aus dem Plattenfoto.
+  it.each([1, -7, 45, 90, 180, 270])('um %s° gedrehtes Blatt: Der Text bleibt auf dem Blatt und erreichbar', (rotation) => {
+    const mid = sheetToMat({ matX: 0, matY: 0, rotation })([105, 148.5]);
+    const paper: Paper = { ...newPaper('A4P'), rotation, matX: 165 - mid[0], matY: 165 - mid[1] };
+    const area = writableArea(paper);
+    expect((area.maxX - area.minX) * (area.maxY - area.minY)).toBeGreaterThan(210 * 297 * 0.3);
+    const { content, transform } = pageText('Liebe Oma,\nich wünsche dir alles Gute zum Geburtstag! Bis bald.', face, paper);
+    const layer: Layer = { ...base('t', transform), ...content };
+    expect(findViolations(placeLayers({ ...newDoc('d', '', paper), layers: [layer] }, new Map([['t', drawLayer(layer, paper, source())]])))).toEqual([]);
+  });
+  it('Anlegen richtet ein schiefes Blatt gerade aus, eine Vierteldrehung bleibt', () => {
+    expect(placePaper({ ...newPaper('A5P'), rotation: 3 }, { h: 'start', v: 'start' })).toMatchObject({ rotation: 0, matX: 0, matY: 0 });
+    const turned = placePaper({ ...newPaper('A5P'), rotation: 91 }, { h: 'start', v: 'start' });
+    expect(turned.rotation).toBe(90);
+    expect(turned.matX).toBeCloseTo(210, 6);
+    expect(turned.matY).toBeCloseTo(0, 6);
+  });
   it('Klick setzt die Schreibstelle, der Text läuft bis zum rechten Rand', () => {
     const p = pointText('Hallo', face, newPaper('A4P'), [60, 100]);
     expect(p.transform).toMatchObject({ x: 60, y: 100 });
@@ -207,6 +224,14 @@ describe('Lage einmessen', () => {
     expect(measuredOffset(paper, { left: 40.5, top: 60 }, offset)).toEqual({ dx: -2.5, dy: 1 });
     expect(() => measuredOffset(paper, { left: 70, top: 60 })).toThrow('20 mm');
     expect(() => measuredOffset(paper, { left: NaN, top: 60 })).toThrow();
+  });
+  it.each([90, 180, -4])('misst auch auf einem um %s° gedrehten Blatt', (rotation) => {
+    const turned = { ...placePaper({ ...paper, rotation }, { h: 'center', v: 'end' }), ...(rotation % 90 ? { rotation } : {}) };
+    const b = bbox(printed(calibrationSheet(turned, pen))[0]!.strokes)!;
+    const [left, top] = inverseTransformer({ x: turned.matX, y: turned.matY, scale: 1, rotation: turned.rotation })([(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]);
+    const offset = measuredOffset(turned, { left, top });
+    expect(offset.dx).toBeCloseTo(-2, 2);
+    expect(offset.dy).toBeCloseTo(1, 2);
   });
   it('die Sperre prüft, wo wirklich gezeichnet wird', () => {
     const g: PlotGroup = { layerId: 'a', name: 'a', color: '#000000', penWidth: 0.5, process: 'draw', strokes: [[[1, 100], [50, 100]]] };

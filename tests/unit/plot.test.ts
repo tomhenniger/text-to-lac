@@ -98,7 +98,7 @@ describe('Dauer und Simulation', () => {
 });
 
 const base = { name: 'E', visible: true, locked: false, pen: { color: '#112233', width: 0.4 }, process: 'draw' as const, transform: { x: 10, y: 20, scale: 2, rotation: 90 } };
-const doc = (layers: Layer[]): Doc => ({ format: 'handschrift-doc', version: 2, id: 'd', name: '', machine: 'A2L', resolution: 5, underlay: null, layers, paper: { preset: 'A5P', w: 148, h: 210, ruling: 'none', rulingSpacing: 8, rulingTop: 20, matX: 76, matY: 45 } });
+const doc = (layers: Layer[]): Doc => ({ format: 'handschrift-doc', version: 2, id: 'd', name: '', machine: 'A2L', resolution: 5, underlay: null, layers, paper: { preset: 'A5P', w: 148, h: 210, ruling: 'none', rulingSpacing: 8, rulingTop: 20, matX: 76, matY: 45, rotation: 0 } });
 const none: Sources = { font: () => undefined, image: () => undefined, asset: () => undefined };
 
 describe('Dokument', () => {
