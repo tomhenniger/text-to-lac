@@ -32,6 +32,7 @@
 .ui-side { grid-area: s; width: 368px; border-left: 1px solid var(--color-linie); display: flex; flex-direction: column; min-height: 0; background: var(--color-flaeche); }
 .ui-side > .ui-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 20px; }
 .ui-side > footer { border-top: 1px solid var(--color-linie); padding: 16px 24px 20px; display: grid; gap: 10px; }
+.ui-lead, .ui-lead + div { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .ui-side h1 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: 600; }
 .ui-below { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none !important; }
 .ui-below > * { pointer-events: auto; }
@@ -43,6 +44,11 @@
   .ui-side { width: auto; border-left: 0; border-top: 1px solid var(--color-linie); }
   .ui-side > .ui-scroll { padding: 24px 32px 28px; }
   .ui-side > footer { padding: 14px 32px 18px; }
+}
+@media (min-width: 641px) and (max-width: 1000px) {
+  .ui-side > .ui-scroll:has(> .ui-lead) { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 36px; align-items: start; }
+  .ui-side > footer { grid-template-columns: 1fr 320px; align-items: center; }
+  .ui-side > footer > :last-child { grid-column: 2; }
 }
 @media (max-width: 1000px) and (max-height: 1000px) { .ui-simple[data-side] { grid-template-rows: auto 50dvh minmax(0, 1fr); } }
 @media (max-width: 640px) {
@@ -66,7 +72,7 @@
 .ui-pro-menu > .ui-end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .ui-pro-menu .ui-find { width: 176px; color: var(--color-leise); }
 .ui-pro-menu .ui-find > kbd { margin-left: auto; }
-.ui-pro-options { grid-area: o; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; white-space: nowrap; }
+.ui-pro-options { grid-area: o; position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; white-space: nowrap; }
 .ui-pro-options > .ui-tool-sign { display: grid; place-items: center; width: var(--mass-werkzeugleiste); height: 100%; border-right: 1px solid var(--color-linie); flex: none; }
 .ui-pro-options > .ui-opts { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
 .ui-pro-options > .ui-end { margin-left: auto; display: flex; gap: 2px; }

@@ -1,4 +1,4 @@
-import { Suspense, useDeferredValue, useEffect, useLayoutEffect } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect } from 'react';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { keepData, start } from '../store/start.ts';
 import { useEditor } from '../store/editor.ts';
@@ -13,7 +13,6 @@ import { gesture, watchDrawings } from './drawings.ts';
 import { watchGuides } from './guides.ts';
 import { notify, report } from './notify.ts';
 import { Overlays } from './overlays.tsx';
-import { ProFrame } from './pro-frame.tsx';
 import { PRO, resolve, useRoute } from './route.ts';
 import { Screens } from './screens.tsx';
 import { AppSheet, watchTravel } from './sheet.tsx';
@@ -47,6 +46,8 @@ export function App() {
     </Boundary>
   );
 }
+
+const ProFrame = lazy(() => import('./pro-frame.tsx').then((m) => ({ default: m.ProFrame })));
 
 function Shell() {
   const t = useTexts(texts);

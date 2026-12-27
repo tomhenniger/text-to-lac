@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { APP, expect, HARNESS, test } from './fixtures.ts';
 
@@ -29,20 +28,17 @@ test('die Weiterleitung behält Parameter und Anker', async ({ page }) => {
   expect([url.pathname, Object.fromEntries(url.searchParams), url.hash]).toEqual(['/app/', { font: 'hw_x y', ansicht: 'erfassen' }, '#oben']);
 });
 
-test('Startpaket bleibt unter 200 KB', () => {
-  // Alles, was `/app/` ohne Zutun lädt: Skripte samt ihrer festen Importe und Stile.
-  const dist = new URL('../../dist/', import.meta.url);
-  const read = (name: string): string => readFileSync(new URL(name, dist), 'utf8');
-  const queue = [...read('app/index.html').matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!);
-  const seen = new Set<string>();
-  for (const file of queue) {
-    if (seen.has(file)) continue;
-    seen.add(file);
-    if (file.endsWith('.js')) queue.push(...[...read(file).matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+\.js)/g)].map((m) => `assets/${m[1]!}`));
-  }
-  expect(seen.size).toBeGreaterThan(2);
-  expect([...seen].reduce((n, file) => n + gzipSync(read(file), { level: 9 }).length, 0)).toBeLessThan(200_000);
-});
+for (const mode of ['simple', 'pro'])
+  test(`Kaltstart lädt unter 200 KB Skripte und Stile, ${mode}`, async ({ page }) => {
+    const parts: Promise<number>[] = [];
+    page.on('response', (r) => /\.(js|css)$/.test(new URL(r.url()).pathname) && parts.push(r.body().then((b) => gzipSync(b, { level: 9 }).length)));
+    await page.addInitScript((m) => localStorage.setItem('handschrift-bedienung', JSON.stringify({ mode: m })), mode);
+    await page.goto(`${APP}/app/`);
+    await expect(page.locator('.ui-screen[data-state="in"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(parts.length).toBeGreaterThan(3);
+    expect((await Promise.all(parts)).reduce((a, b) => a + b, 0)).toBeLessThan(200_000);
+  });
 
 test('fremder Code läuft nicht', async ({ browser }) => {
   // Eigene Seite ohne die Fehlerwache: Hier sind die Verstöße das erwartete Ergebnis.

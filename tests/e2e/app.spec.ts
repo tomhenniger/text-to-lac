@@ -61,9 +61,10 @@ test('Text schreiben: tippen zeichnet, Rückgängig, Neuladen behält alles', as
   await page.getByRole('button', { name: 'Text schreiben' }).click();
   await expect(page).toHaveURL(/ansicht=text/);
   const undo = page.getByRole('button', { name: /^Rückgängig|^Widerrufen/ });
+  const text = page.getByLabel('Dein Text');
+  await expect(text).toBeVisible();
   await settled(page);
   await expect(undo).toBeDisabled();
-  const text = page.getByLabel('Dein Text');
   await text.fill('Hallo Frau Brandt');
   await expect(undo).toBeEnabled();
   await page.getByRole('radio', { name: 'Pro' }).click();
@@ -131,6 +132,9 @@ test('Kopieren, einsetzen, duplizieren, löschen, Reihenfolge', async ({ page })
   await page.getByRole('menuitem', { name: 'Ebene', exact: true }).click();
   await page.getByRole('menuitem', { name: /Nach hinten/ }).click();
   await expect.poll(async () => (await rows(page)).map((r) => r.trim().split('\n')[0])).toEqual(['Unterschrift', 'Fachwerkhaus', 'Dachziegel', 'Brief', 'Datum']);
+  // Der Fokus liegt noch auf der Menüleiste: Kürzel gelten trotzdem.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => rows(page)).toEqual(start);
 });
 
 test('Dateien fallen lassen: SVG wird Ebene, Unbekanntes meldet sich', async ({ page }) => {
@@ -195,12 +199,27 @@ test('Umbenennen mit der Tastatur, Escape verwirft', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Hütte/ })).toBeVisible();
 });
 
+test('Projekt umbenennen über seinen Namen', async ({ page }) => {
+  await brief(page);
+  await page.getByRole('button', { name: 'Brief an Oma' }).press('Enter');
+  const field = page.getByRole('textbox', { name: 'Name des Projekts' });
+  await expect(field).toBeFocused();
+  await field.fill('Brief an Opa');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Brief an Opa', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('Brief an Opa');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+});
+
 test('Sprache und Thema wechseln ohne Neuladen und bleiben', async ({ page }) => {
   await open(page, { mode: 'pro', theme: 'hell' });
   await page.getByRole('menuitem', { name: 'Ansicht', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Dunkles Thema' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dunkel');
   await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('combobox')).toBeFocused();
   await page.keyboard.type('english');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'View', exact: true })).toBeVisible();
@@ -256,9 +275,10 @@ test('Zurück im Browser führt durch die Ansichten', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Handschrift erfassen' }).click();
   await expect(page).toHaveURL(/ansicht=erfassen/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Handschrift erfassen' })).toBeAttached();
   await settled(page);
   await page.goBack();
-  await expect(page).not.toHaveURL(/ansicht/);
+  await expect(page.getByRole('heading', { level: 1, name: /Was möchtest du/ })).toBeVisible();
   await settled(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Was möchtest du/);
 });
@@ -266,7 +286,7 @@ test('Zurück im Browser führt durch die Ansichten', async ({ page }) => {
 test.describe('Telefon und iPad', () => {
   test.use({ hasTouch: true });
   for (const [name, width, height] of [['Telefon', 390, 844], ['iPad hoch', 834, 1194], ['iPad quer', 1194, 834]] as const)
-    test(`${name}: nichts ragt heraus, Ziele sind groß genug`, async ({ page }) => {
+    test(`${name}: nichts ragt heraus, Ziele sind groß genug`, async ({ page, browserName }) => {
       await page.setViewportSize({ width, height });
       await open(page);
       const wide = (): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -276,7 +296,9 @@ test.describe('Telefon und iPad', () => {
       await settled(page);
       expect(await wide()).toBeLessThanOrEqual(0);
       // Playwright meldet in WebKit keinen groben Zeiger; dort bleiben die Maße für die Maus.
-      if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) return;
+      const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+      if (browserName === 'webkit' && !coarse) return;
+      expect(coarse).toBe(true);
       const small = await page.evaluate(() => [...document.querySelectorAll('button, [role="radio"], textarea')].flatMap((el) => { const b = el.getBoundingClientRect(); return b.width && b.height < 44 ? [`${el.textContent || el.getAttribute('aria-label')}: ${b.height}`] : []; }));
       expect(small).toEqual([]);
     });

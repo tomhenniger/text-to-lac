@@ -12,6 +12,7 @@ import { type MenuId, MENUS, SUBMENUS } from './menus.ts';
 import { report } from './notify.ts';
 import { useRoute } from './route.ts';
 import { useTool } from './tool.ts';
+import { useOverlay } from './ui-state.ts';
 
 /** Das Befehlsverzeichnis: Menüs, Kürzel, Befehlssuche und Kürzelliste lesen alle hieraus. */
 
@@ -115,12 +116,13 @@ export function commandForKey(e: KeyboardEvent, c: Context = context(), commands
   const target = e.target instanceof Element ? e.target : null;
   if (e.isComposing || e.defaultPrevented || busy(target)) return null;
   // Nach einem Menü liegt der Fokus auf der Menüleiste: Kürzel mit ⌘ gelten dort weiter.
-  const field = typing(target) || target?.closest('[role="menubar"]') != null;
+  const field = typing(target);
+  const bar = target?.closest('[role="menubar"]') != null;
   const control = target?.closest('button, a, [role="row"]') != null;
   return (
     commands.find((x) => {
       if (x.native || !(x.enabled?.(c) ?? true)) return false;
-      return [x.shortcut, ...(x.also ?? [])].some((k) => k !== undefined && matches(k, e) && !(field && (!k.includes('Mod') || FIELD_KEYS.has(k))) && !(control && (k === 'Enter' || k === 'Space')));
+      return [x.shortcut, ...(x.also ?? [])].some((k) => k !== undefined && matches(k, e) && !(field && (!k.includes('Mod') || FIELD_KEYS.has(k))) && !(bar && !k.includes('Mod')) && !(control && (k === 'Enter' || k === 'Space')));
     }) ?? null
   );
 }
@@ -129,7 +131,8 @@ const FIELD_KEYS = new Set(['Mod+A', 'Mod+Z', 'Shift+Mod+Z', 'Mod+Y', 'Mod+D', '
 
 export function listenKeys(): () => void {
   const key = (e: KeyboardEvent): void => {
-    if (e.repeat && !REPEAT.test(e.key)) return;
+    // Ist ein Dialog offen, aber noch nicht geladen, dürfen Buchstaben keine Werkzeuge wählen.
+    if (useOverlay.getState().open || (e.repeat && !REPEAT.test(e.key))) return;
     const command = commandForKey(e);
     if (!command) return;
     e.preventDefault();

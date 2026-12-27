@@ -33,8 +33,8 @@ export const feature = defineFeature({
 });
 ```
 
-- **`feature.ts` lädt beim Start.** Nur Angaben hinein, alles Schwere über `lazy` oder `import()`. Das Startpaket muss unter
-  200 KB gzip bleiben, `pages.spec.ts` prüft das. Falle: Wer aus `engine/plot/document.ts` oder `engine/generators`
+- **`feature.ts` lädt beim Start.** Nur Angaben hinein, alles Schwere über `lazy` oder `import()`. Ein Kaltstart muss samt
+  Startansicht unter 200 KB gzip bleiben (Skripte und Stile), `pages.spec.ts` misst das in beiden Modi. Falle: Wer aus `engine/plot/document.ts` oder `engine/generators`
   fest importiert und beim Start geladen wird, zieht alle Generatoren mit.
 - **Ansicht**: Adresse `/app/?ansicht=<id>&…`, wechseln mit `go(id, params)`, zurück mit `back()`. Ohne `mode` gilt sie in
   beiden Modi. `export.tsx`, `capture.tsx`, `plate.tsx` und zwei Ansichten in `simple` zeigen noch `Pending`; ist der letzte
@@ -52,7 +52,7 @@ export const feature = defineFeature({
 
 ## Gerüst einer Ansicht
 
-`SimpleFrame` trägt den einfachen Modus: `back`, `middle`, `end`, `side` mit festem `foot`, `below` über dem unteren Rand,
+`SimpleFrame` trägt den einfachen Modus: `back`, `middle`, `end`, `side` mit festem `foot`, `lead` für den ersten Block (auf dem iPad hochkant links daneben), `below` über dem unteren Rand,
 `bar` darunter. Mit `stage` liegt die Zeichenfläche dahinter, ohne füllt `children` die Seite. Muster: `simple/text.tsx`,
 `simple/start.tsx`.
 
@@ -96,8 +96,8 @@ selbst um) oder `animate`, `glide`, `drawPath`, `Spring` aus `ui/motion.ts`. `pr
 Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine, `Select` und Menüs liegen in `ui/menu.tsx`,
 `Corners`, `Compare`, `Timeline`, `Steps`, `NineGrid`, `Zoomer` in `ui/parts.tsx`, Handschriftliches in `ui/ink.tsx`.
 
-**Trusted Types** verbieten `innerHTML` im Build, auch in Paketen. Radix-Teile deshalb nur aus `src/ui` nehmen; `Select` und
-`ScrollArea` von Radix scheitern daran.
+**Trusted Types** verbieten `innerHTML` im Build, auch in Paketen. Radix-Teile deshalb nur aus `src/ui` nehmen; `Select` von
+Radix scheitert daran.
 
 ## Prüfen
 

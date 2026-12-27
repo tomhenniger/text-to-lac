@@ -18,6 +18,8 @@ interface SimpleFrameProps {
   end?: ReactNode;
   /** Spalte rechts mit Einstellungen, `foot` steht fest an ihrem unteren Rand. */
   side?: ReactNode;
+  /** Oben in der Spalte; auf dem iPad hochkant links neben dem Rest. */
+  lead?: ReactNode;
   foot?: ReactNode;
   /** Über dem unteren Rand der Zeichenfläche: Papier, Stift, Zoom. */
   below?: ReactNode;
@@ -29,7 +31,7 @@ interface SimpleFrameProps {
 }
 
 /** Gerüst im einfachen Modus: Kopf, dann Zeichenfläche mit Spalte oder eine ganze Seite. */
-export function SimpleFrame({ back, middle, end, side, foot, below, bar, stage, children }: SimpleFrameProps) {
+export function SimpleFrame({ back, middle, end, side, lead, foot, below, bar, stage, children }: SimpleFrameProps) {
   const t = useTexts(texts);
   return (
     <DensityProvider value="simple">
@@ -57,7 +59,16 @@ export function SimpleFrame({ back, middle, end, side, foot, below, bar, stage, 
         {stage ? <Free stage={stage} below={below} bar={bar} /> : <main className="ui-page">{children}</main>}
         {side && (
           <aside className="ui-side ui-edge" data-side="right">
-            <div className="ui-scroll">{side}</div>
+            <div className="ui-scroll">
+              {lead ? (
+                <>
+                  <div className="ui-lead">{lead}</div>
+                  <div>{side}</div>
+                </>
+              ) : (
+                side
+              )}
+            </div>
             {foot && <footer>{foot}</footer>}
           </aside>
         )}

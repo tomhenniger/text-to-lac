@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { report } from '../../app/notify.ts';
-import { DocName, UndoRedo } from '../../app/parts.tsx';
+import { DocName } from '../../app/doc-name.tsx';
+import { UndoRedo } from '../../app/parts.tsx';
 import { go } from '../../app/route.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { sheet } from '../../app/ui-state.ts';
@@ -37,6 +38,7 @@ export default function WriteText() {
       end={<UndoRedo />}
       stage={STAGE}
       below={<Below />}
+      lead={layer && <Words layer={layer} />}
       side={
         layer ? (
           <Settings layer={layer} />
@@ -68,20 +70,28 @@ function Below() {
   );
 }
 
+const changer = (layer: Layer) => (change: Partial<TextLayer>, de: string, en: string, merge: string): void => editLayer(layer.id, { de, en }, (l) => ({ ...l, ...change }) as Layer, merge);
+
+function Words({ layer }: { layer: Layer & TextLayer }) {
+  const t = useTexts(texts);
+  const id = useId();
+  return (
+    <div>
+      <label className="mb-2 block font-medium" htmlFor={id}>
+        {t.yourText}
+      </label>
+      <TextArea id={id} rows={7} value={layer.text} onChange={(e) => changer(layer)({ text: e.target.value }, 'Text geändert', 'Edited text', 'text')} />
+    </div>
+  );
+}
+
 function Settings({ layer }: { layer: Layer & TextLayer }) {
   const t = useTexts(texts);
   const label = useLabel();
   const own = useLibrary((s) => s.fonts);
-  const id = useId();
-  const set = (change: Partial<TextLayer>, de: string, en: string, merge: string): void => editLayer(layer.id, { de, en }, (l) => ({ ...l, ...change }) as Layer, merge);
+  const set = changer(layer);
   return (
     <>
-      <div>
-        <label className="mb-2 block font-medium" htmlFor={id}>
-          {t.yourText}
-        </label>
-        <TextArea id={id} rows={7} value={layer.text} onChange={(e) => set({ text: e.target.value }, 'Text geändert', 'Edited text', 'text')} />
-      </div>
       <Select label={t.font} value={layer.fontId} onChange={(fontId) => set({ fontId }, 'Schrift gewechselt', 'Changed style', '')} options={[...own.map((x) => ({ value: x.id, label: x.name, detail: t.own })), ...BUILTIN_FONTS.map((x) => ({ value: x.id, label: label(x.name) }))]} />
       <Slider label={t.size} value={layer.size} min={2} max={Math.max(8, layer.size)} step={0.5} unit="mm" digits={1} ends={[t.small, t.large]} onChange={(size) => set({ size }, 'Größe geändert', 'Changed size', 'size')} />
     </>
