@@ -1,7 +1,7 @@
 import { EngineError } from '../errors.ts';
 import { bbox, clamp, dist, resample } from '../geometry.ts';
 import type { Point, Stroke } from '../types.ts';
-import { confidenceOf, SURE, type Traits } from './confidence.ts';
+import { confidenceOf, isSure, type Traits } from './confidence.ts';
 import { findFrame, type Frame, slantOf } from './frame.ts';
 import { buildInk, type Ink, marksAmong, splitAtom, STEP } from './ink.ts';
 import { type Costs, type Fit, type Letter, Matcher, type Placed, placeWords, type Span } from './match.ts';
@@ -479,7 +479,7 @@ export class Aligner {
         const confidence = confidenceOf(traits, this.pageShape);
         const next = s.fit?.spans[k + 1];
         const hand = s.marked.get(k);
-        return { ...base, status: hand ?? (confidence >= SURE ? 'sure' : 'check'), confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0, edge: next && next.from >= 0 ? this.edge(span, next) : null };
+        return { ...base, status: hand ?? (isSure(traits, confidence) ? 'sure' : 'check'), confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0, edge: next && next.from >= 0 ? this.edge(span, next) : null };
       });
       return { text: t.text, line: s.span ? this.matcher.lineAt[s.span.from]! : -1, letters };
     });

@@ -14,6 +14,18 @@ We will be back on 25 October. Perhaps you would like to come over for dinner th
 Give my love to Victoria, Rose and Lucy. Best wishes from all of us, and from the dog too! Your Aunt Kate`,
 };
 
+/** Drei bis vier Zeilen mit jedem Kleinbuchstaben: für alle, die das Minimum schon erfasst haben. */
+export const SHORT_TEXTS: Readonly<Record<Lang, string>> = {
+  de: 'Liebe Yvonne, am Freitag fahren wir mit Max und Jule quer durch Köln zum großen Zoo. Packst du Äpfel, Käse und süße Brötchen ein? Ich freue mich jetzt schon sehr, das wird ein typisch schöner Tag!',
+  en: 'Dear Zoe, on Friday we drive to Quebec with Max and Jack to visit the big zoo. Could you bring apples, quince jelly and some extra bread? The weather will be lovely, I am so excited just thinking of it!',
+};
+
+/**
+ * Ab so vielen Buchstaben bekommt mit erfasstem Minimum die große Mehrheit der Zeichen im Text eine sichere eigene Form
+ * (Messung in docs/PRUEFSTAND-TEXTPROBE.md): in Druckschrift gut 80 % der Kleinbuchstaben, verbunden rund zwei Drittel.
+ */
+export const WORTHWHILE: Readonly<Record<'print' | 'joined', number>> = { print: 70, joined: 150 };
+
 export interface Coverage {
   /** Häufigkeit je Zeichen, absteigend; Kleinbuchstaben zusätzlich nach Lage im Wort. */
   counts: { char: string; total: number; initial: number; medial: number; final: number }[];

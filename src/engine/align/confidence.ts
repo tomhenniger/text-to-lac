@@ -44,11 +44,11 @@ export function inputs(t: Traits, page: number): number[] {
 }
 
 /** Geeicht mit tools/pruefstand/textprobe-eichen.ts auf der Abstimmmenge, nicht von Hand ändern. */
-const BIAS = 2.792;
-const WEIGHTS: readonly number[] = [0.174, -0.12, -9.391, 6.243, 1.128, 1.885, -2.13, -0.003, -0.419, 0.47, 0.75, -0.723, 0.587, -1.302, -4.497];
+const BIAS = 3.142;
+const WEIGHTS: readonly number[] = [0.156, -0.191, -8.704, 5.907, 1.096, 1.479, -2.069, 0.080, -0.469, 0.472, 0.859, -0.822, 0.676, -1.181, -5.483];
 
-/** Ab hier wird ohne Nachfrage übernommen. */
-export const SURE = 0.97;
+/** Wird ohne Nachfrage übernommen? In verbundener Schrift sind falsche Grenzen häufiger, dort gilt mehr. */
+export const isSure = (t: Traits, confidence: number): boolean => confidence >= (t.free === 2 ? 0.96 : 0.98);
 
 export function confidenceOf(t: Traits, page: number): number {
   let z = BIAS;

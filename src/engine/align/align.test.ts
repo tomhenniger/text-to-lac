@@ -8,7 +8,7 @@ import type { HandFont } from '../types.ts';
 import { Aligner } from './align.ts';
 import { harvest } from './harvest.ts';
 import { strokesOf } from './pieces.ts';
-import { coverage, PROBE_TEXTS, words } from './texts.ts';
+import { coverage, PROBE_TEXTS, SHORT_TEXTS, words, WORTHWHILE } from './texts.ts';
 import { check, handFont } from '../../store/schema.ts';
 import type { AlignInput, AlignResult, PenStroke } from './types.ts';
 
@@ -28,6 +28,12 @@ describe('Probetexte', () => {
     expect(c.positions).toEqual([]);
     expect(c.letters).toBeGreaterThan(900);
     expect(c.letters).toBeLessThan(1200);
+  });
+  it.each(['de', 'en'] as const)('Kurztext %s: drei bis vier Zeilen mit jedem Kleinbuchstaben', (lang) => {
+    const c = coverage(SHORT_TEXTS[lang], lang);
+    expect(c.missing.filter((x) => /[\p{Ll}.,!?]/u.test(x))).toEqual([]);
+    expect(SHORT_TEXTS[lang].length).toBeLessThan(210);
+    expect(c.letters).toBeGreaterThanOrEqual(WORTHWHILE.joined);
   });
   it('sagt bei eigenen Texten, was fehlt', () => {
     const c = coverage('Der Hund bellt.', 'de');
@@ -61,6 +67,15 @@ describe('Zuordnung', () => {
     const s = score(joined, c.result);
     expect(s.sureRight / s.sure).toBeGreaterThanOrEqual(0.98);
     expect(s.sure / s.written).toBeGreaterThan(0.25);
+  });
+  it.each(['de', 'en'] as const)('drei Zeilen %s reichen mit erfasstem Minimum', (lang) => {
+    const page = writePage(SHORT_TEXTS[lang], fontScript('EMSNixish'), { ...style, trouble: 0 }, 31, { scan: true });
+    const minimum = hand('EMSNixish');
+    minimum.glyphs = minimum.glyphs.filter((g) => /^[a-zß.,!?]$/u.test(g.key));
+    const { result } = solve({ text: page.text, strokes: page.strokes, start: [faceOf(minimum), ...font('EMSReadability', 'HersheySans1')] });
+    const s = score(page, result);
+    expect(s.sureRight / s.sure).toBeGreaterThanOrEqual(0.98);
+    expect(s.sure / s.written).toBeGreaterThan(0.85);
   });
   it('findet Zeilen und x-Höhe, meldet stetigen Fortschritt, verteilt keine Tinte doppelt', () => {
     expect(p.result.lines.length).toBe(print.baselines.length);
