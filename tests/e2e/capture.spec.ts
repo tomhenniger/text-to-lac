@@ -3,6 +3,11 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { encodePng } from '../../src/engine/imaging/png.ts';
 import { createSheets } from '../../src/engine/template/sheet.ts';
+import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
+import { newFont, putGlyph } from '../../src/engine/font/build.ts';
+import { MM } from '../../src/features/capture/lines.ts';
+import { SHORT_TEXTS } from '../../src/engine/align/texts.ts';
+import { screenLines } from '../support/screen-sample.ts';
 import { filled, request } from '../support/page.ts';
 import { APP, expect, test } from './fixtures.ts';
 import { handOf, writeAt, writeCells } from './pen.ts';
@@ -160,4 +165,86 @@ test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, si
   await page.getByRole('menuitem', { name: 'Löschen' }).click();
   await page.getByRole('button', { name: 'Wiederherstellen' }).click();
   await expect(page.getByRole('button', { name: 'Mehr zu „Alltagsschrift“' })).toBeVisible();
+});
+
+test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, übernehmen', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Eine Schrift mit dem Minimum, wie sie nach dem ersten Blatt dasteht.
+  const hand = (await loadBuiltinFont('EMSTech'))!;
+  let font = newFont('hand', 'Meine Hand', 'basic', '2026-01-01T00:00:00.000Z');
+  for (const key of MINIMUM) if (hand.glyphs.get(key)) font = putGlyph(font, key, { ...hand.glyphs.get(key)![0]!, id: `m${key}`, source: 'screen' }, font.updatedAt);
+  await open(page, '?ansicht=erfassen&schritt=schriften');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Aus Datei laden' }).click();
+  await (await chooser).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(font)) }]);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Meine Hand');
+
+  await page.goto(`${APP}/app/?ansicht=erfassen&schritt=wahl&font=hand&umfang=sample`);
+  await expect(page.getByText(/reichen ein paar Zeilen/)).toBeVisible();
+  await expect(page.getByText(/Der Text hat 19\d Zeichen/)).toBeVisible();
+  await axe(page);
+  await page.getByRole('radio', { name: 'Bildschirm' }).click();
+  await page.getByRole('button', { name: 'Losschreiben' }).click();
+  await expect(page.getByRole('heading', { name: /Textprobe Seite 1 von 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fertig, zuordnen' })).toBeDisabled();
+
+  const sheet = page.locator('.cap-rules ol');
+  const { x, y, width } = (await sheet.boundingBox())!;
+  const { lines, strokes } = screenLines(SHORT_TEXTS.de, Math.round(width));
+  expect(await page.locator('.cap-rules li').count()).toBe(lines.length);
+  const write = async (part: typeof strokes): Promise<void> => {
+    for (const s of part) await writeAt(page, [s.map(([a, b]) => [a, -b])], [x, y], 1 / MM, 0.08);
+  };
+  await write(strokes.slice(0, 40));
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
+  await axe(page);
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Widerrufen' })).toBeEnabled();
+  await write(strokes.slice(40));
+  await page.getByRole('button', { name: 'Fertig, zuordnen' }).click();
+
+  const head = page.locator('.cap-asking h1');
+  await expect(head).toBeVisible({ timeout: 60_000 });
+  if (/angesehen/.test((await head.textContent())!)) await page.getByRole('button', { name: 'Weitere Wörter ansehen' }).click();
+  await expect(head).toHaveText(/Noch \d+ W/);
+  await axe(page);
+
+  // Mit der Maus ziehen, dann mit den Pfeiltasten; Widerrufen nimmt beides zurück.
+  const grip = page.getByRole('slider', { name: (await page.getByRole('slider').first().getAttribute('aria-label'))! }).first();
+  const value = (): Promise<number> => grip.getAttribute('aria-valuenow').then(Number);
+  const before = await value();
+  const box = (await grip.locator('.cap-knob').boundingBox())!;
+  // Fast bis zur nächsten Grenze: Sie springt von Tinte zu Tinte, ein kleiner Zug kann an derselben Stelle enden.
+  const far = (await page.getByRole('slider').nth(1).locator('.cap-knob').boundingBox())!.x - 6;
+  await page.mouse.move(box.x + 9, box.y + 17);
+  await page.mouse.down();
+  await page.mouse.move(far, box.y + 17, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(value).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Widerrufen' }).click();
+  await expect.poll(value).toBe(before);
+  await grip.focus();
+  await expect(async () => {
+    await page.keyboard.press('Shift+ArrowRight');
+    expect(await value()).toBeGreaterThan(before);
+  }).toPass({ timeout: 8000 });
+
+  // Der Stand steckt im Browser: Nach dem Neuladen ist die Grenze noch dort.
+  await page.getByRole('button', { name: /^Passt so/ }).click();
+  await page.reload();
+  await expect(head).toBeVisible({ timeout: 60_000 });
+  const enough = page.getByRole('button', { name: 'Ohne die restlichen Wörter fertigstellen' });
+  if (await enough.isVisible()) await enough.click();
+  else if (!/angesehen/.test((await head.textContent())!)) await page.getByRole('button', { name: 'Dieses Wort auslassen' }).click();
+  await expect(head).toHaveText('Alles angesehen');
+  await axe(page);
+  await page.getByRole('button', { name: 'In die Schrift übernehmen' }).click();
+  await expect(page).toHaveURL(/schritt=pruefen&?.*font=hand|font=hand.*schritt=pruefen/);
+  await expect(page.getByRole('button', { name: /^e, \d+ Formen/ })).toBeVisible();
+  await page.goto(`${APP}/app/?ansicht=erfassen&schritt=zuordnen&quelle=screen`);
+  await expect(page.getByText(/Hier liegt keine Textprobe/)).toBeVisible();
 });

@@ -11,10 +11,10 @@ import { useFormat } from '../../i18n/format.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
 import { newId, now } from '../../store/ids.ts';
 import { Button, IconButton } from '../../ui/button.tsx';
-import { Icon } from '../../ui/icon.tsx';
 import { Progress } from '../../ui/status.tsx';
 import { type CellInk, type CellSize, cellSize, filledCells, pagesOf, type Shape, shapeOf, slotsOf } from './cells.ts';
-import { inkContext, listenPen, usePen } from './pen.ts';
+import { PenState, useSize } from './parts.tsx';
+import { inkContext, listenPen } from './pen.ts';
 import { ProofView, useProof } from './proof.tsx';
 import { type Choice, type Session, step } from './session.ts';
 import { createSaver } from './saver.ts';
@@ -253,35 +253,6 @@ const PROOF = { lineHeight: 2.28, seed: 6 };
 /** Was von einer Handschrift ein ganzer Satz verrät, in Font-Einheiten. */
 const sentences = (slots: readonly CaptureTask[], ink: ReadonlyMap<number, CellInk>): StyleSample[] =>
   slots.flatMap((s, i) => (s.kind === 'sentence' && ink.has(i) ? [{ text: s.key, strokes: mapStrokes(ink.get(i)!.strokes, ([x, y]): Point => [x * V1_METRICS.cap, -y * V1_METRICS.cap]) }] : []));
-
-function PenState() {
-  const t = useTexts(texts);
-  const seen = usePen((s) => s.seen);
-  return (
-    <span className="ui-quiet cap-pen" role="status">
-      <Icon name="stift" size={18} />
-      {seen ? t.penSeen : t.anyPen}
-    </span>
-  );
-}
-
-function useSize(): [{ w: number; h: number }, (el: HTMLElement | null) => void] {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const watch = useRef<ResizeObserver>(null);
-  const ref = useCallback((el: HTMLElement | null) => {
-    watch.current?.disconnect();
-    if (!el) return;
-    const measure = (): void => {
-      const s = getComputedStyle(el);
-      const next = { w: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), h: el.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) };
-      setSize((old) => (old.w === next.w && old.h === next.h ? old : next));
-    };
-    watch.current = new ResizeObserver(measure);
-    watch.current.observe(el);
-    measure();
-  }, []);
-  return [size, ref];
-}
 
 interface SheetProps {
   slots: readonly CaptureTask[];

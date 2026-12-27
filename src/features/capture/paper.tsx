@@ -118,7 +118,7 @@ export default function Paper({ font, choice }: Session) {
         step('pruefen', { font: target.id, geladen: null });
       } else {
         await savePages(samples);
-        step('zuordnen', { geladen: null });
+        step('zuordnen', { geladen: null, quelle: 'paper' });
       }
     } finally {
       setSaving(false);

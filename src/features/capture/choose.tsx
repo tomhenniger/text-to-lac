@@ -1,4 +1,4 @@
-import { type CSSProperties, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import { download } from '../../app/files.ts';
 import { report } from '../../app/notify.ts';
 import { back } from '../../app/route.ts';
@@ -25,7 +25,7 @@ import { ProofView } from './proof.tsx';
 import { type Choice, type Session, step } from './session.ts';
 import { minutesOf, openOf, slotsOf } from './cells.ts';
 import { texts } from './texts.ts';
-import { sampleTextFor } from './sample.ts';
+import { enoughForShort, type Length, loadSample, notePrinted, sampleTextFor } from './sample.ts';
 
 const LADDER = ['minimum', 'basic', 'detailed', 'sample'] as const;
 type Rung = (typeof LADDER)[number];
@@ -42,6 +42,8 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
   const [medium, setMedium] = useState<'screen' | 'paper' | null>(null);
   const [typed, setTyped] = useState(text || t.onlyExample);
   const [busy, setBusy] = useState(false);
+  const [length, setLength] = useState<Length>('short');
+  const [begun, setBegun] = useState<readonly ('screen' | 'paper')[]>([]);
   const [strips, setStrips] = useState<Partial<Record<Rung, Trial>>>({});
   const id = useId();
   const on = medium ?? (touch ? 'screen' : 'paper');
@@ -53,13 +55,23 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
     return () => void (live = false);
   }, [lang, t.strip]);
 
+  useEffect(() => {
+    let live = true;
+    const sources = ['screen', 'paper'] as const;
+    void Promise.all(sources.map(loadSample)).then((l) => live && setBegun(sources.filter((_, i) => l[i]?.strokes.length)), () => undefined);
+    return () => void (live = false);
+  }, []);
+  const short = enoughForShort(font);
+  const sampleLength: Length = short ? length : 'long';
+  const letters = f.number([...sampleTextFor(lang, sampleLength)].length);
+
   const all = useMemo(() => ({ minimum: slotsOf('minimum', lang, ''), basic: slotsOf('basic', lang, ''), detailed: slotsOf('detailed', lang, '') }), [lang]);
   const open = useMemo(() => ({ minimum: openOf(font, 'minimum', lang, ''), basic: openOf(font, 'basic', lang, ''), detailed: openOf(font, 'detailed', lang, '') }), [font, lang]);
   const needed = useMemo(() => openOf(font, 'text', lang, typed), [font, lang, typed]);
   const unprintable = needed.filter((x) => !isPrintable(x.key)).map((x) => x.key);
 
   const rungs = LADDER.map((value) => {
-    if (value === 'sample') return { value, label: t.sample, count: 10, left: 1, lines: [t.sampleText] };
+    if (value === 'sample') return { value, label: t.sample, count: Math.ceil([...sampleTextFor(lang, sampleLength)].length / 100), left: 1, lines: [short ? t.sampleShort : t.sampleText] };
     const left = open[value].length;
     const extra = all.basic.length - all.minimum.length;
     const about = value === 'minimum' ? t.minimumText(all.minimum.length, lang === 'de') : value === 'basic' ? t.basicText(extra) : t.detailedText;
@@ -69,10 +81,11 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
 
   const tasksLeft = choice === 'sample' ? 1 : choice === 'text' ? needed.length : open[choice].length;
   const begin = async (): Promise<void> => {
-    if (on === 'screen') return step(choice === 'sample' ? 'textprobe' : 'schreiben', { umfang: choice, format, ...(choice === 'text' && { text: typed }) });
+    if (on === 'screen') return step(choice === 'sample' ? 'textprobe' : 'schreiben', { umfang: choice, format, ...(choice === 'text' && { text: typed }), laenge: choice === 'sample' && sampleLength === 'short' ? 'kurz' : null });
     setBusy(true);
     try {
-      const pdf = choice === 'sample' ? await tasks.run('sampleTemplate', { text: sampleTextFor(lang), lang, format }) : await tasks.run('template', { extent: printed(choice), lang, format, positions: false, ...(font && { have: coverage(font) }), ...(choice === 'text' && { text: needed.map((x) => x.key).join('') }) });
+      const pdf = choice === 'sample' ? await tasks.run('sampleTemplate', { text: sampleTextFor(lang, sampleLength), lang, format, pages: sampleLength === 'short' ? 1 : 2 }) : await tasks.run('template', { extent: printed(choice), lang, format, positions: false, ...(font && { have: coverage(font) }), ...(choice === 'text' && { text: needed.map((x) => x.key).join('') }) });
+      if (choice === 'sample') await notePrinted(lang, sampleLength);
       download(new Blob([pdf], { type: 'application/pdf' }), fileName(choice === 'sample' ? t.sampleFile : t.sheetFile, 'pdf'));
       step('papier', { umfang: choice, format, geladen: '1' });
     } finally {
@@ -165,13 +178,21 @@ export default function Choose({ font, choice, text, lang, format }: Session) {
             </span>
           </div>
         </div>
-        <Preview {...{ font, choice, lang, format }} text={typed} paper={on === 'paper'} />
+        <Preview {...{ font, choice, lang, format }} text={typed} paper={on === 'paper'} length={sampleLength}>
+          {choice === 'sample' && short && <Segmented label={t.length} size="md" value={length} onChange={setLength} options={[{ value: 'short', label: t.shortText }, { value: 'long', label: t.longText }]} />}
+          {choice === 'sample' && <p className="ui-hint">{t.letters(letters)}</p>}
+          {choice === 'sample' && begun.map((source) => (
+            <Button key={source} variant="ghost" size="md" onClick={() => step('zuordnen', { quelle: source })}>
+              {source === 'paper' ? t.resumePaper : t.resumeScreen}
+            </Button>
+          ))}
+        </Preview>
       </div>
     </WizardFrame>
   );
 }
 
-const Row = ({ value, choice, children }: { value: Rung; choice: Choice; children: React.ReactNode }) => {
+const Row = ({ value, choice, children }: { value: Rung; choice: Choice; children: ReactNode }) => {
   const [at, i] = [LADDER.indexOf(choice as Rung), LADDER.indexOf(value)];
   return (
     <span className="cap-rung" data-in={i <= at || undefined} data-top={i === at || undefined} style={{ '--i': i } as CSSProperties}>
@@ -180,17 +201,17 @@ const Row = ({ value, choice, children }: { value: Rung; choice: Choice; childre
   );
 };
 
-function Preview({ font, choice, text, lang, format, paper }: Pick<Session, 'font' | 'choice' | 'text' | 'lang' | 'format'> & { paper: boolean }) {
+function Preview({ font, choice, text, lang, format, paper, length, children }: Pick<Session, 'font' | 'choice' | 'text' | 'lang' | 'format'> & { paper: boolean; length: Length; children: ReactNode }) {
   const t = useTexts(texts);
   const wanted = useDeferredValue(text);
   const pages = useMemo(() => {
-    if (choice === 'sample') return createSampleSheets(lang, format);
+    if (choice === 'sample') return createSampleSheets(lang, format, length === 'short' ? 1 : 2);
     try {
       return createSheets({ extent: printed(choice), lang, format, positions: false, ...(font && { have: coverage(font) }), text: choice === 'text' ? openOf(font, 'text', lang, wanted).map((x) => x.key).join('') : '' });
     } catch {
       return [];
     }
-  }, [font, choice, wanted, lang, format]);
+  }, [font, choice, wanted, lang, format, length]);
   const [first] = pages;
   const count = pages.reduce((n, p) => n + p.cells.length, 0);
   const art = useMemo(() => first && (choice === 'sample' ? sampleArt(first, pages.length) : sheetArt(first, pages.length)), [first, pages, choice]);
@@ -202,11 +223,12 @@ function Preview({ font, choice, text, lang, format, paper }: Pick<Session, 'fon
           <div className="cap-stack" data-many={pages.length > 1 || undefined}>
             <PageView art={art} label={choice === 'sample' ? t.sampleAlt : t.sheetAlt(count)} />
           </div>
-          <figcaption>{choice === 'sample' ? t.captionSample : choice === 'text' ? t.captionText : choice === 'minimum' && pages.length === 1 ? t.captionMinimum(name) : pages.length === 1 ? t.captionOne(count, name) : t.captionMany(pages.length, count)}</figcaption>
+          <figcaption>{choice === 'sample' ? t.captionSample(pages.length) : choice === 'text' ? t.captionText : choice === 'minimum' && pages.length === 1 ? t.captionMinimum(name) : pages.length === 1 ? t.captionOne(count, name) : t.captionMany(pages.length, count)}</figcaption>
         </figure>
       ) : (
         <p className="ui-quiet">{t.captionNone}</p>
       )}
+      {children}
       {paper && <Segmented label={t.format} size="md" value={format} onChange={(v: PaperFormat) => step('wahl', { format: v }, true)} options={(['A4', 'Letter'] as const).map((value) => ({ value, label: t.formatName(value) }))} />}
     </aside>
   );
