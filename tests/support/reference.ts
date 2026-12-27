@@ -29,7 +29,8 @@ export function oldDoc(): Doc {
 }
 
 export const drawAll = (doc: Doc, src = sources): Map<string, LayerDrawing> => new Map(doc.layers.map((l) => [l.id, drawLayer(l, doc.paper, src)]));
+/** Auf 0,00001 mm gerundet: Sinus und Kosinus weichen je Rechner in den letzten Stellen ab. */
 export function fingerprint(doc: Doc): string {
-  const groups = placeLayers(doc, drawAll(doc)).map((g) => [g.layerId, g.name, g.color, g.penWidth, g.process, g.strokes]);
+  const groups = placeLayers(doc, drawAll(doc)).map((g) => [g.layerId, g.name, g.color, g.penWidth, g.process, g.strokes.map((s) => s.map((p) => p.map((v) => Math.round(v * 1e5) + 0)))]);
   return createHash('sha256').update(JSON.stringify(groups)).digest('hex');
 }
