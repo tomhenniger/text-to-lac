@@ -70,3 +70,44 @@
   .plate-field { min-width: 18px; min-height: 18px; }
   .plate-field .ui-icon { padding: 2px; width: 10px; height: 10px; }
 }
+
+/* Lage einmessen */
+.cal-body { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.cal-body figure { margin: 0; position: relative; background: var(--color-tisch); min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px 20px 56px; }
+.cal-body figcaption { position: absolute; left: 20px; bottom: 18px; right: 20px; }
+.cal-body .ui-side { grid-area: auto; }
+.cal-sheet { width: 100%; height: 100%; }
+.cal-mat { fill: none; stroke: var(--color-linie-stark); stroke-width: 0.25; opacity: 0.45; }
+.cal-paper { fill: var(--color-papier); filter: drop-shadow(0 1px 1.5px rgb(20 25 22 / 0.35)); }
+.cal-angle { fill: none; stroke: var(--color-schrift); stroke-width: 1.1; stroke-linejoin: round; }
+.cal-arrow { fill: none; stroke: var(--color-akzent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cal-cross { fill: none; stroke: var(--color-tinte-blau); stroke-width: 0.55; stroke-linecap: round; }
+.cal-cross[data-draw] { stroke-dasharray: 1; animation: cal-draw 900ms var(--ease-ruhig) 200ms backwards; }
+@keyframes cal-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .cal-cross[data-draw] { animation: none; } }
+/* Holz und Skala sind Zeichnung, keine Bedienfläche, und bleiben in beiden Themen gleich. */
+.cal-wood { fill: #e9d9a8; stroke: #a8925a; stroke-width: 0.25; }
+.cal-ticks { stroke: #4b4026; stroke-width: 0.22; }
+.cal-digits { font-size: 3.4px; fill: #4b4026; }
+.cal-span { fill: none; stroke: var(--color-akzent); stroke-width: 0.7; }
+.cal-dot { fill: var(--color-akzent); }
+.cal-dot-text { font-size: 6.4px; font-weight: 600; fill: var(--color-auf-akzent); }
+.cal .ui-scroll > .ui-btn { align-self: flex-start; margin-left: -12px; }
+.cal-how { display: grid; gap: 12px; counter-reset: schritt; }
+.cal-how li { counter-increment: schritt; display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
+.cal-how li::before { content: counter(schritt); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-known { border-top: 1px solid var(--color-linie); padding-top: 16px; }
+.cal-known .ui-btn { margin: 6px 0 0 -12px; }
+.cal-value { display: grid; grid-template-columns: 28px 1fr 124px; gap: 12px; align-items: center; }
+.cal-value + .cal-value { margin-top: 12px; }
+.cal-nr { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--color-akzent); color: var(--color-auf-akzent); }
+.cal-value input { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-result:not(:empty) { border-top: 1px solid var(--color-linie); padding-top: 16px; }
+@media (max-width: 1000px) {
+  .cal-body { grid-template: minmax(0, 46dvh) minmax(0, 1fr) / minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .cal-body { grid-template-rows: minmax(0, 34dvh) minmax(0, 1fr); }
+  .cal-body figure { padding: 10px; }
+  .cal-body figcaption { display: none; }
+}

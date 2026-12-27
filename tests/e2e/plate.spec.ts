@@ -72,6 +72,7 @@ test('Ohne sichere Platte: Ecken ziehen, zurück oder nur das Papier nehmen', as
   await open(page, 'platte');
   await give(page, SCENES.find((s) => s.id === 'ohne-platte')!.shot);
   await expect(heading(page, 'Ecken der Platte')).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole('button', { name: 'Ecken übernehmen' })).toBeEnabled();
   await axe(page);
   const corner = page.getByRole('button', { name: /oben links/i });
   const before = await corner.evaluate((e) => e.style.left);
@@ -96,4 +97,30 @@ test('Ein geschriebener Brief übernimmt die Lage des Blatts, Widerrufen nimmt s
   await expect(page.getByRole('button', { name: /A4 hoch 210 × 297 mm, [67],\d° nach rechts gedreht/ })).toBeVisible();
   await page.getByRole('button', { name: 'Widerrufen' }).click();
   await expect(heading(page, 'Papier auf der Platte fotografieren')).toBeVisible();
+});
+
+test('Lage einmessen: Datei laden, messen, übernehmen, widerrufen', async ({ page }) => {
+  await open(page, 'einmessen');
+  await axe(page);
+  await page.getByRole('button', { name: 'Das Blatt liegt' }).click();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Kreuz für Bambu Suite laden' }).click();
+  expect((await file).suggestedFilename()).toBe('Handschrift Messkreuz.lac');
+  await expect(heading(page, 'Wie weit ist die Mitte des Kreuzes vom Rand weg?')).toBeVisible();
+  const take = page.getByRole('button', { name: 'Versatz übernehmen' });
+  await expect(take).toBeDisabled();
+  await page.getByRole('textbox', { name: 'vom linken Rand' }).fill('90');
+  await page.getByRole('textbox', { name: 'vom oberen Rand' }).fill('59,4');
+  await expect(page.getByText(/mehr als 20 mm Versatz/)).toBeVisible();
+  await page.getByRole('textbox', { name: 'vom linken Rand' }).fill('40,8');
+  await expect(page.getByText(/Ab jetzt rückt alles 0,8\smm nach links und 0,6\smm nach unten\./)).toBeVisible();
+  await axe(page);
+  await take.click();
+  await expect(page.getByText('Versatz übernommen.')).toBeVisible();
+  await page.goto(`${APP}/app/?ansicht=einmessen`);
+  await expect(page.getByText(/Alles rückt 0,8\smm nach links und 0,6\smm nach unten\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Versatz zurücksetzen' }).click();
+  await expect(page.getByText(/Zuletzt eingemessen/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Widerrufen' }).click();
+  await expect(page.getByText(/Zuletzt eingemessen/)).toBeVisible();
 });
