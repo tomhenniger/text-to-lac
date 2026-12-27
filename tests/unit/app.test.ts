@@ -117,10 +117,10 @@ describe('Ebenen', () => {
       { dx: -10, dy: 0 }, { dx: 30, dy: 0 }, { dx: 70, dy: 0 }, { dx: 0, dy: -20 }, { dx: 0, dy: 70 }, { dx: 0, dy: 160 },
     ]);
   });
-  it('kommen aus der Zwischenablage nur geprüft an', () => {
-    expect(readLayers(JSON.stringify([path('Haus')])).map((l) => l.name)).toEqual(['Haus']);
-    expect(() => readLayers('[{"type":"path","name":"kaputt"}]')).toThrow();
-    expect(() => readLayers('{}')).toThrow();
+  it('kommen aus der Zwischenablage nur geprüft an', async () => {
+    expect((await readLayers(JSON.stringify([path('Haus')]))).map((l) => l.name)).toEqual(['Haus']);
+    await expect(readLayers('[{"type":"path","name":"kaputt"}]')).rejects.toThrow();
+    await expect(readLayers('{}')).rejects.toThrow();
   });
 });
 

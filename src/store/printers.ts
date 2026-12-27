@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { MAX_OFFSET } from '../engine/calibration.ts';
 import { NO_OFFSET, type Offset } from '../engine/output/guard.ts';
 import { getMeta, setMeta } from './db.ts';
-import { check, id, list, num, object, oneOf, orNull, text } from './schema.ts';
+import { check, id, list, num, object, oneOf, orNull, text } from './check.ts';
 
 /** Ein Drucker mit seinem eingemessenen Versatz. Er gilt für alle Projekte und steht deshalb nicht im Dokument. */
 export interface Printer {

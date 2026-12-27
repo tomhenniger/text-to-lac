@@ -28,7 +28,14 @@ let opening: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('handschrift', 1);
+    let req: IDBOpenDBRequest;
+    try {
+      req = indexedDB.open('handschrift', 1);
+    } catch (e) {
+      // Sind Websitedaten gesperrt, wirft schon der Aufruf.
+      reject(storageError(e instanceof DOMException ? e : null));
+      return;
+    }
     req.onupgradeneeded = () => {
       for (const t of TABLES) req.result.createObjectStore(t, { keyPath: 'id' });
     };
@@ -50,6 +57,9 @@ function open(): Promise<IDBDatabase> {
   });
   return opening;
 }
+
+/** Falsch, wenn der Browser gar keine Ablage öffnet. */
+export const available = (): Promise<boolean> => open().then(() => true, () => false);
 
 function storageError(cause: DOMException | null): EngineError {
   const full = cause?.name === 'QuotaExceededError';

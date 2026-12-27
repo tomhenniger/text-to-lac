@@ -1,7 +1,7 @@
 import { EngineError } from '../engine/errors.ts';
 import { newDoc, newPaper } from '../engine/papers.ts';
 import type { Point } from '../engine/types.ts';
-import { flush, openDoc, untitled, useEditor, usualPaper } from '../store/editor.ts';
+import { flush, markCopied, openDoc, untitled, useEditor, usualPaper } from '../store/editor.ts';
 import { fileName } from '../store/files.ts';
 import { newId } from '../store/ids.ts';
 import { exportProject, importFile, loadDoc } from '../store/library.ts';
@@ -102,4 +102,5 @@ export async function saveCopy(): Promise<void> {
   const { doc } = useEditor.getState();
   await flush();
   download(await exportProject(doc), fileName(doc.name, 'handschrift'));
+  markCopied(doc);
 }

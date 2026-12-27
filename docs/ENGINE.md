@@ -19,7 +19,7 @@ Ausschnitte; `await` steht für den Aufruf in einer asynchronen Funktion.
 ```ts
 import { keepData, start } from './store/start.ts';
 
-const taken = await start();          // v1 übernehmen, letztes Projekt öffnen; null = nichts übernommen
+const { taken, skipped } = await start(); // v1 übernehmen, letztes Projekt öffnen; `skipped`: blieb nach einem Absturz zu
 if (taken?.failed.length) console.warn(taken.failed);
 await keepData();                     // erst nach der ersten eigenen Arbeit: Browser um dauerhafte Ablage bitten
 ```

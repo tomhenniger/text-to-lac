@@ -1,6 +1,5 @@
 import type { Layer } from '../engine/types.ts';
 import { useEditor } from '../store/editor.ts';
-import { check, document as docCheck } from '../store/schema.ts';
 import { newDoc } from '../engine/papers.ts';
 import { openFiles } from './files.ts';
 import { addLayers, copies, namedLabel, removeLayers } from './layers.ts';
@@ -19,9 +18,10 @@ const chosen = (): Layer[] => {
 const plain = (layers: readonly Layer[]): string => layers.flatMap((l) => (l.type === 'text' ? [l.text] : [])).join('\n\n');
 
 /** Fremdes aus der Zwischenablage geht durch dieselbe Prüfung wie eine Projektdatei. */
-export function readLayers(json: string): Layer[] {
+export async function readLayers(json: string): Promise<Layer[]> {
+  const [{ check }, { document }] = await Promise.all([import('../store/check.ts'), import('../store/schema.ts')]);
   const layers: unknown = JSON.parse(json);
-  return check(docCheck, { ...newDoc('ablage', '-'), layers }).layers;
+  return check(document, { ...newDoc('ablage', '-'), layers }).layers;
 }
 
 const elsewhere = (e: ClipboardEvent): boolean => {
@@ -68,13 +68,7 @@ export function listenClipboard(): () => void {
     const files = [...data.files];
     const json = data.getData(TYPE);
     const text = data.getData('text/plain');
-    try {
-      if (json) put(readLayers(json));
-      else if (files.length) void openFiles(files).catch(report);
-      else void putText(text).catch(report);
-    } catch (err) {
-      report(err);
-    }
+    void (json ? readLayers(json).then(put) : files.length ? openFiles(files) : putText(text)).catch(report);
   }, { signal });
   return () => stop.abort();
 }

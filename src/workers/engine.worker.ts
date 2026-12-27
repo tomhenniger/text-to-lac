@@ -17,12 +17,16 @@ import { plateImage, readLooseSheet, readPlate, sheetFromCorners, turnSheet } fr
 import { reviewLines } from '../engine/proof/review.ts';
 import { scanProof } from '../engine/proof/scan.ts';
 import { createProofSheet } from '../engine/proof/sheet.ts';
+import { loadOutlineFont } from '../engine/font/outline.ts';
+import { readSvg } from '../engine/svg/shapes.ts';
 import { scanPage } from '../engine/scan/index.ts';
 import { scanSamplePage } from '../engine/scan/sample.ts';
 import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
 import type { Layer } from '../engine/types.ts';
 import { read } from '../store/db.ts';
+import { MAX_ASSET_BYTES } from '../store/files.ts';
+import { readFile } from '../store/read-file.ts';
 import { helperFaces, loadFont } from '../store/fonts.ts';
 import { decodeImage } from './decode.ts';
 import type { JobKind, Jobs, Reply, Request } from './jobs.ts';
@@ -51,6 +55,11 @@ const image = (id: string): Promise<Rgba | undefined> =>
     const a = await read('assets', id);
     return a?.kind === 'image' ? decodeImage(a.data) : undefined;
   });
+/** Ein Foto, das nicht über die Ablage kommt. Größe wie dort, egal auf welchem Weg es hereinkam. */
+async function photo(file: Blob): Promise<Rgba> {
+  if (file.size > MAX_ASSET_BYTES) throw new EngineError('file-too-large', { de: 'Die Datei ist größer als 60 MB.', en: 'The file is larger than 60 MB.' });
+  return decodeImage(await file.arrayBuffer());
+}
 async function needImage(id: string): Promise<Rgba> {
   const img = await image(id);
   if (!img) throw new EngineError('image-missing', { de: 'Das Bild ist nicht mehr da.', en: 'The image is no longer available.' });
@@ -95,7 +104,7 @@ const handlers: Handlers = {
     ]);
     return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
   },
-  scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  scan: async ({ file }, onProgress) => scanPage(await photo(file), { onProgress }),
   trial: async (request) => trialOf(request, await helperFaces()),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
   plate: async ({ imageId, corners, turn }, onProgress) => readPlate(await needImage(imageId), { corners, turn, onProgress }),
@@ -113,7 +122,7 @@ const handlers: Handlers = {
   png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),
   template: (request) => createTemplatePdf(request),
   sampleTemplate: (request) => createSamplePdf(request),
-  scanSample: async ({ file }, onProgress) => scanSamplePage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  scanSample: async ({ file }, onProgress) => scanSamplePage(await photo(file), { onProgress }),
   async align({ fonts, edits, ...input }, progress) {
     aligner = new Aligner({ ...input, start: await startFonts(fonts) });
     for (const p of aligner.run()) progress(p.done);
@@ -126,9 +135,33 @@ const handlers: Handlers = {
   },
   proofSheet: async ({ fontId, ...request }) => createProofSheet({ ...request, face: await needFont(fontId) }),
   async proofReview({ file, plans, fonts }, progress) {
-    const { plan, lines } = scanProof(await decodeImage(await file.arrayBuffer()), plans, { onProgress: (d) => progress(d * 0.5) });
+    const { plan, lines } = scanProof(await photo(file), plans, { onProgress: (d) => progress(d * 0.5) });
     const [face, start] = await Promise.all([needFont(plan.fontId), startFonts(fonts.filter((id) => id !== plan.fontId))]);
     return { plan, lines, review: reviewLines(plan, face, lines, start) };
+  },
+  async readFile({ file }) {
+    const b = await readFile(file, loadFont);
+    // Die Oberfläche lädt Schriften später selbst, ohne Zeitgrenze. Unlesbare und bremsende bleiben deshalb hier zurück.
+    // Übliche brauchen um 0,1 s. Gezählt wird nur, was darüber hinausgeht, sonst verlöre eine große Sicherung gute Schriften.
+    let extra = 0;
+    const usable = async (a: (typeof b.assets)[number]): Promise<boolean> => {
+      if (a.kind !== 'font') return true;
+      const start = performance.now();
+      const readable = await loadOutlineFont(a.data, 'probe', a.name).then(() => true, () => false);
+      extra += Math.max(0, performance.now() - start - 500);
+      return readable && extra < 2000;
+    };
+    const assets: typeof b.assets = [];
+    for (const a of b.assets) if (await usable(a)) assets.push(a);
+    return { ...b, assets };
+  },
+  checkSvg({ source }) {
+    readSvg(source);
+    return null;
+  },
+  async checkFont({ data, name }) {
+    await loadOutlineFont(data, 'probe', name);
+    return null;
   },
   checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
 };

@@ -1,10 +1,10 @@
 import type { Doc, HandFont } from '../engine/types.ts';
 import { getMeta, ids, setMeta } from './db.ts';
-import { flush, openDoc, useEditor } from './editor.ts';
+import { bringBack, catchUp, flush, leave, openDoc, useEditor } from './editor.ts';
 import { loadFont } from './fonts.ts';
 import { loadDoc, refresh, store, useLibrary } from './library.ts';
 import { loadPrinters } from './printers.ts';
-import { isRecord } from './schema.ts';
+import { isRecord } from './check.ts';
 
 export interface Taken {
   fonts: string[];
@@ -60,24 +60,61 @@ export async function takeOverV1(storage: Pick<Storage, 'getItem'>): Promise<Tak
   return taken.fonts.length || taken.layout || taken.failed.length ? taken : null;
 }
 
-let started: Promise<Taken | null> | null = null;
+/** Kennung des offenen Projekts, solange das Fenster lebt. Steht sie beim Start noch da, ist die Seite damit abgestürzt oder hängen geblieben. */
+const OPEN = 'handschrift-offen';
+async function crashedWith(id: string): Promise<boolean> {
+  try {
+    if (localStorage.getItem(OPEN) !== id) return false;
+    // Ein zweites Fenster, das noch läuft, hält die Sperre; nach einem Absturz ist sie frei.
+    return !(await navigator.locks.query()).held?.some((l) => l.name === OPEN);
+  } catch {
+    return false;
+  }
+}
+function markOpen(): void {
+  const mark = (open: boolean): void => {
+    try {
+      if (open) localStorage.setItem(OPEN, useEditor.getState().doc.id);
+      else localStorage.removeItem(OPEN);
+    } catch {
+      // Ohne Speicher gibt es auch kein letztes Projekt.
+    }
+  };
+  void navigator.locks?.request(OPEN, { mode: 'shared' }, () => new Promise(() => undefined)).catch(() => undefined);
+  const follow = (): void => mark(document.visibilityState === 'visible');
+  follow();
+  useEditor.subscribe((s, old) => s.doc.id !== old.doc.id && follow());
+  document.addEventListener('visibilitychange', follow);
+  addEventListener('pagehide', () => mark(false));
+  addEventListener('pageshow', follow);
+}
 
-/**
- * Einmal beim Laden der App aufrufen: übernimmt v1, öffnet das letzte Projekt und speichert beim Verlassen.
- * Das Ergebnis sagt, was aus v1 kam.
- */
-export function start(): Promise<Taken | null> {
+export interface Started {
+  /** Was aus v1 kam. */
+  taken: Taken | null;
+  /** Name des letzten Projekts, wenn es nach einem Absturz zu blieb. */
+  skipped: string | null;
+}
+let started: Promise<Started> | null = null;
+
+/** Einmal beim Laden der App aufrufen: übernimmt v1, öffnet das letzte Projekt und speichert beim Verlassen. */
+export function start(): Promise<Started> {
   started ??= (async () => {
-    addEventListener('pagehide', () => void flush());
+    addEventListener('pagehide', leave);
+    addEventListener('pageshow', (e) => e.persisted && void flush());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void flush();
+      else void Promise.all([catchUp(), refresh()]).catch(() => undefined);
     });
-    const taken = await takeOverV1(localStorage);
+    const taken = await takeOverV1({ getItem: (key) => localStorage.getItem(key) });
+    await bringBack();
     await Promise.all([refresh(), loadPrinters()]);
     const last = useLibrary.getState().docs[0];
-    const doc = last && (await loadDoc(last.id));
+    const skipped = last && (await crashedWith(last.id)) ? last.name : null;
+    markOpen();
+    const doc = last && !skipped && (await loadDoc(last.id));
     if (doc && useEditor.getState().past.length === 0) await openDoc(doc);
-    return taken;
+    return { taken, skipped };
   })();
   return started;
 }

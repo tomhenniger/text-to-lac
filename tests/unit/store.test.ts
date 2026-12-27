@@ -7,9 +7,11 @@ import { drawLayer, placeLayers, type Sources } from '../../src/engine/plot/docu
 import { newTextLayer } from '../../src/engine/text/defaults.ts';
 import type { Doc, HandFont, Layer } from '../../src/engine/types.ts';
 import { read, readAll, update, write } from '../../src/store/db.ts';
-import { check, handFont } from '../../src/store/schema.ts';
+import { check } from '../../src/store/check.ts';
+import { handFont } from '../../src/store/schema.ts';
 import { edit, editLayer, flush, openDoc, redo, select, undo, useEditor } from '../../src/store/editor.ts';
-import { fileName, fontFile, outlineFontId, readFile } from '../../src/store/files.ts';
+import { fileName, fontFile, outlineFontId } from '../../src/store/files.ts';
+import { readFile } from '../../src/store/read-file.ts';
 import { loadFont } from '../../src/store/fonts.ts';
 import { addAsset, addFont, changeFont, dropUnusedAssets, exportAll, exportProject, importFile, refresh, useLibrary } from '../../src/store/library.ts';
 import { takeOverV1 } from '../../src/store/start.ts';

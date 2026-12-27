@@ -40,9 +40,18 @@ const jobs = new Map<string, Job>();
 const cache = new Map<string, { drawing: LayerDrawing; size: number }>();
 const CACHE_POINTS = 3e6;
 let cached = 0;
+const pointsOf = (d: LayerDrawing): number => d.groups.reduce((n, g) => n + g.strokes.reduce((k, s) => k + s.length, 0), 0);
+/** Punkte des ganzen Blatts. Darüber geht dem Browser der Speicher aus, und die Seite stürzt mitsamt der Arbeit ab. */
+const MAX_POINTS = 3e6;
+const TOO_MUCH: Label = { de: 'Das Blatt hat zu viele Striche. Lösche Ebenen, die du nicht brauchst.', en: 'The sheet has too many strokes. Delete layers you do not need.' };
+const fits = (id: string, d: LayerDrawing): boolean => {
+  let sum = pointsOf(d);
+  for (const [other, { drawing: o }] of useDrawings.getState().byLayer) if (other !== id && o) sum += pointsOf(o);
+  return sum <= MAX_POINTS;
+};
 function remember(signature: string, d: LayerDrawing): void {
   if (cache.has(signature)) return;
-  const size = signature.length / 10 + d.groups.reduce((n, g) => n + g.strokes.reduce((k, s) => k + s.length, 0), 0);
+  const size = signature.length / 10 + pointsOf(d);
   cache.set(signature, { drawing: d, size });
   cached += size;
   for (const [key, old] of cache) {
@@ -97,6 +106,12 @@ function request(id: string, k: Known): void {
   const latest = (): boolean => jobs.get(id) === mine;
   drawing.run('draw', { layer: k.layer, paper: k.paper, ...(k.preview && { preview: true }) }, { key: id, signal: stop.signal, onProgress: (progress) => latest() && put(id, { progress }) }).then(
     (d) => {
+      if (!fits(id, d)) {
+        if (!latest()) return;
+        jobs.delete(id);
+        put(id, { drawing: null, state: 'failed', progress: null, error: TOO_MUCH });
+        return;
+      }
       if (!k.preview && !d.unavailable) remember(k.signature, d);
       if (latest()) {
         jobs.delete(id);

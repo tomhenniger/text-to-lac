@@ -6,11 +6,12 @@ import { newTextLayer } from '../../src/engine/text/defaults.ts';
 import type { Doc, Layer, LayerBase, Pen, TextLayer } from '../../src/engine/types.ts';
 import { setMeta } from '../../src/store/db.ts';
 import { openDoc, undo, useEditor } from '../../src/store/editor.ts';
-import { readFile } from '../../src/store/files.ts';
+import { readFile } from '../../src/store/read-file.ts';
 import { exportProject } from '../../src/store/library.ts';
 import { addPen, copyInk, dropPen, pasteInk, pickInk, replaceEverywhere, setPen } from '../../src/store/pens.ts';
 import { activePrinter, choosePrinter, dropPrinter, loadPrinters, printerOffset, putPrinter, usePrinters } from '../../src/store/printers.ts';
-import { check, document } from '../../src/store/schema.ts';
+import { check } from '../../src/store/check.ts';
+import { document } from '../../src/store/schema.ts';
 
 const x = { de: 'x', en: 'x' };
 

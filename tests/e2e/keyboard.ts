@@ -14,6 +14,7 @@ export async function tabThrough(page: Page): Promise<void> {
     all[0]?.focus();
     return all.map((e) => e.getAttribute('aria-label') ?? (e.textContent.trim().slice(0, 40) || `${e.tagName} ${e.className}`));
   });
+  const notice = await page.locator('.ui-toast [data-tab]').evaluateAll((l) => l.map((e) => Number((e as HTMLElement).dataset.tab)));
   // Safari springt mit Tab nur Textfelder an, mit Wahltaste alles.
   const key = page.context().browser()!.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
   const seen = new Set([0]);
@@ -28,5 +29,7 @@ export async function tabThrough(page: Page): Promise<void> {
     seen.add(Number(at.tab));
     if (!at.ring) blind.add(wanted[Number(at.tab)]!);
   }
+  // Ein Hinweis verschwindet von selbst. War er weg, bevor Tab bei ihm ankam, fehlt nichts.
+  if (!(await page.locator('.ui-toast').count())) notice.forEach((i) => seen.add(i));
   expect({ unerreichbar: wanted.filter((_, i) => !seen.has(i)), ohneRing: [...blind] }).toEqual({ unerreichbar: [], ohneRing: [] });
 }

@@ -41,8 +41,9 @@ function Toast() {
   const id = useNotice((s) => s.id);
   useEffect(() => {
     if (notice?.tone !== 'info' || notice.action) return;
-    const timer = setTimeout(() => notify(null), 5000);
-    return () => clearTimeout(timer);
+    // Wer gerade darauf zeigt oder mit der Tastatur darin steht, dem verschwindet er nicht.
+    const timer = setInterval(() => document.querySelector('.ui-toast:is(:hover, :focus-within)') || notify(null), 5000);
+    return () => clearInterval(timer);
   }, [notice, id]);
   if (!notice) return null;
   const { action } = notice;

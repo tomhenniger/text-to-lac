@@ -93,6 +93,12 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - „Bild in einem Zug“ zieht keine langen Querlinien mehr durchs Bild.
 - **Ansichtenblatt auf Englisch:** Das Schriftfeld stand immer auf Deutsch. Die Sprache auf dem Blatt lässt sich jetzt wählen.
 
+- **Zwei Fenster mit demselben Projekt** überschreiben sich nicht mehr. Bei einem Konflikt geht die Arbeit als Kopie „Name (2)“ weiter.
+- **Nichts geht mehr still verloren:** Klappt das Sichern nicht, bleibt das Blatt offen und lässt sich als Datei sichern. Was beim Schließen noch nicht gesichert war, ist beim nächsten Start da.
+- **Zu schwere oder präparierte Dateien** legen die App nicht mehr lahm. Stürzt ein Projekt ab, öffnet es sich beim nächsten Start nicht von selbst.
+- Die Sperre vor dem Export prüft auch Tempo, Farbe und Versatz. Fremde Schriften ersetzen keine eingebauten mehr.
+- Nach dem Ausrollen einer neuen Fassung sichert die App und lädt sich neu. Dazu eine 404-Seite.
+
 ## Sonstiges
 
 - README auf Deutsch und Englisch neu, mit Bildern und dem, was noch nicht geprüft ist. Ordner `legacy/` entfernt. Kacheln neu rechnen: `pnpm kacheln`.

@@ -18,7 +18,8 @@ import { drawLayer, layerSignature, placeLayers, planRoute } from '../../src/eng
 import { timeline } from '../../src/engine/plot/timeline.ts';
 import { newTextLayer } from '../../src/engine/text/defaults.ts';
 import type { Doc, Layer, LayerBase, Pen, Point, Stroke, TextLayer } from '../../src/engine/types.ts';
-import { check, document as docSchema } from '../../src/store/schema.ts';
+import { check } from '../../src/store/check.ts';
+import { document as docSchema } from '../../src/store/schema.ts';
 import { drawAll, fingerprint, oldDoc, sources } from '../support/reference.ts';
 
 const face = (await loadBuiltinFont('EMSAllure'))!;

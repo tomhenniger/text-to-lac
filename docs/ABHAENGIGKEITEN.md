@@ -33,6 +33,6 @@ Jede Abhängigkeit hat hier einen Grund. Versionen sind exakt, Installationsskri
 - **lucide-react, eine Bewegungsbibliothek**: Die Symbole sind eine JSON-Datei, Bewegung sind CSS-Übergänge und `ui/motion.ts`.
 - **three.js**: Das 3D-Modell braucht nur Projektion und verdeckte Kanten, das rechnet `model3d/`.
 - **pdf-lib**: Die Vorlage besteht aus Linien und Ein-Linien-Schrift, `template/pdf.ts` schreibt sie direkt.
-- **idb, zod**: Beides sind wenige Zeilen (`store/db.ts`, `store/schema.ts`). Die eigene Prüfung baut Werte neu
+- **idb, zod**: Beides sind wenige Zeilen (`store/db.ts`, `store/check.ts`). Die eigene Prüfung baut Werte neu
   auf und zählt Punkte über die ganze Datei.
 - **jszip**: `.lac` braucht nur unkomprimiertes ZIP, `output/zip.ts`.

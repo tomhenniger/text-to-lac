@@ -18,10 +18,12 @@ export async function loadOutlineFont(bytes: ArrayBuffer, id: string, fileName: 
   if (bytes.byteLength > MAX_FONT_BYTES) throw new EngineError('font-too-large', { de: 'Die Schriftdatei ist größer als 12 MB.', en: 'The font file is larger than 12 MB.' });
   const { parse } = await import('opentype.js');
   try {
+    if (!sane(new DataView(bytes))) throw bad();
     const font = parse(bytes);
     const capGlyph = font.charToGlyph('H').getBoundingBox();
     const cap = capGlyph.y2 > 0 ? capGlyph.y2 : font.unitsPerEm * 0.7;
     const k = 700 / cap;
+    // In beschädigten Dateien fehlen ganze Tabellen, opentype.js liefert dann `undefined`.
     if (!Number.isFinite(k)) throw bad();
     const xBox = font.charToGlyph('x').getBoundingBox();
     const glyphs = new Map<string, Glyph[]>();
@@ -35,13 +37,13 @@ export async function loadOutlineFont(bytes: ArrayBuffer, id: string, fileName: 
       if (!Number.isFinite(advance) || strokes.some((s) => s.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1])))) continue;
       glyphs.set(ch, [{ id: `${ch}#0`, advance, strokes, source: 'import', position: 'any' }]);
     }
-    if (!glyphs.size) throw bad();
+    if (!glyphs.size || !Number.isFinite(font.unitsPerEm)) throw bad();
     const name = fileName.replace(/\.[^.]+$/, '').slice(0, 80);
     return makeFace({
       id,
       name: { de: name, en: name },
       kind: 'outline',
-      metrics: { upem: 1000, cap: 700, xHeight: Math.round((xBox.y2 > 0 ? xBox.y2 : cap * 0.7) * k), ascent: Math.round(font.ascender * k), descent: Math.round(font.descender * k) },
+      metrics: { upem: 1000, cap: 700, xHeight: Math.round((xBox.y2 > 0 ? xBox.y2 : cap * 0.7) * k), ascent: Math.round((font.ascender || font.unitsPerEm * 0.8) * k), descent: Math.round((font.descender || -font.unitsPerEm * 0.2) * k) },
       spaceWidth: glyphs.get(' ')?.[0]?.advance ?? 350,
       glyphs,
       style: { ...DEFAULT_STYLE, sizeJitter: 0, baselineJitter: 0, baselineDrift: 0, spacingJitter: 0 },
@@ -49,6 +51,35 @@ export async function loadOutlineFont(bytes: ArrayBuffer, id: string, fileName: 
   } catch (e) {
     throw e instanceof EngineError ? e : bad(e);
   }
+}
+
+/**
+ * opentype.js glaubt den Bereichen der Zeichentabelle ungeprüft: Eine Datei von 5 KB belegt so mehrere GB, und der Tab stürzt ab.
+ * Gepackte Schriften (WOFF) gehen gar nicht erst hinein.
+ */
+function sane(d: DataView): boolean {
+  if (![0x00010000, 0x74727565, 0x4f54544f].includes(d.getUint32(0))) return false;
+  const seen = new Set<number>();
+  for (let i = 0; i < d.getUint16(4); i++) {
+    const tag = d.getUint32(12 + 16 * i);
+    if (seen.has(tag)) return false;
+    seen.add(tag);
+    if (tag !== 0x636d6170) continue; // cmap
+    const start = d.getUint32(12 + 16 * i + 8);
+    for (let k = 0; k < d.getUint16(start + 2); k++) {
+      const at = start + d.getUint32(start + 4 + 8 * k + 4);
+      // Ein kaputter Verweis fällt opentype.js selbst auf, falls es ihn überhaupt benutzt.
+      if (at + 16 > d.byteLength || ![12, 13].includes(d.getUint16(at))) continue;
+      let next = 0;
+      for (let g = 0; g < d.getUint32(at + 12); g++) {
+        const [from, to] = [d.getUint32(at + 16 + 12 * g), d.getUint32(at + 20 + 12 * g)];
+        // Laut Norm aufsteigend und ohne Überschneidung.
+        if (from < next || to < from || to > 0x10ffff) return false;
+        next = to + 1;
+      }
+    }
+  }
+  return true;
 }
 
 interface Command {

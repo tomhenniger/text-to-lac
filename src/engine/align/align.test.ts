@@ -9,7 +9,8 @@ import { Aligner } from './align.ts';
 import { harvest } from './harvest.ts';
 import { strokesOf } from './pieces.ts';
 import { coverage, PROBE_TEXTS, SHORT_TEXTS, words, WORTHWHILE } from './texts.ts';
-import { check, handFont } from '../../store/schema.ts';
+import { check } from '../../store/check.ts';
+import { handFont } from '../../store/schema.ts';
 import type { AlignInput, AlignResult, PenStroke } from './types.ts';
 
 const hand = (name: string): HandFont => toHandFont([fontScript(name)], name);

@@ -52,5 +52,7 @@ export const texts = defineTexts({
   reload: { de: 'Neu laden', en: 'Reload' },
   saveWork: { de: 'Arbeit sichern', en: 'Save my work' },
   taken: { de: (n: number) => `Aus der alten Fassung übernommen: ${n === 1 ? 'eine Schrift' : `${n} Schriften`}.`, en: (n: number) => `Brought over from the old version: ${n === 1 ? 'one style' : `${n} styles`}.` },
+  branched: { de: (name: string) => `Ein anderes Fenster hat dieses Projekt geändert. Du arbeitest jetzt in „${name}“ weiter, beide Fassungen bleiben.`, en: (name: string) => `Another window changed this project. You are now working in “${name}”; both versions are kept.` },
+  skipped: { de: (name: string) => `„${name}“ blieb zu, weil die Seite damit zuletzt abgestürzt ist. Du findest es unter deinen Projekten.`, en: (name: string) => `“${name}” was not opened because the page crashed with it last time. You can find it among your projects.` },
   takenFailed: { de: (names: string) => `Nicht lesbar waren: ${names}. Die alten Daten liegen noch da.`, en: (names: string) => `Could not be read: ${names}. The old data is still there.` },
 });
