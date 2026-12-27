@@ -124,6 +124,13 @@ describe('Schriften', () => {
     expect(bbox(f.glyphs.get('H')![0]!.strokes)!.maxY).toBeCloseTo(700, 0);
     expect(lay('Größe', f).missing).toEqual([]);
   });
+  it.skipIf(!existsSync(ttf))('hat auch bei einer beschädigten Datei endliche Maße', async () => {
+    const spoiled = new Uint8Array(readFileSync(ttf));
+    // Ohne die Tabelle `hhea` fehlen Ober- und Unterlänge.
+    for (let at = 12; at < 12 + 16 * spoiled[5]!; at += 16) if (String.fromCharCode(...spoiled.slice(at, at + 4)) === 'hhea') spoiled[at] = 0;
+    const face = await loadOutlineFont(spoiled.buffer, 'x', 'x.ttf');
+    expect(Object.values(face.metrics).every(Number.isFinite)).toBe(true);
+  });
   it('lehnt kaputte Schriftdateien ab', async () => {
     await expect(loadOutlineFont(new Uint8Array(400).buffer, 'x', 'x.ttf')).rejects.toThrow('lässt sich nicht lesen');
   });

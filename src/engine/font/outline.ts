@@ -22,6 +22,7 @@ export async function loadOutlineFont(bytes: ArrayBuffer, id: string, fileName: 
     const capGlyph = font.charToGlyph('H').getBoundingBox();
     const cap = capGlyph.y2 > 0 ? capGlyph.y2 : font.unitsPerEm * 0.7;
     const k = 700 / cap;
+    // In beschädigten Dateien fehlen ganze Tabellen, opentype.js liefert dann `undefined`.
     if (!Number.isFinite(k)) throw bad();
     const xBox = font.charToGlyph('x').getBoundingBox();
     const glyphs = new Map<string, Glyph[]>();
@@ -41,7 +42,7 @@ export async function loadOutlineFont(bytes: ArrayBuffer, id: string, fileName: 
       id,
       name: { de: name, en: name },
       kind: 'outline',
-      metrics: { upem: 1000, cap: 700, xHeight: Math.round((xBox.y2 > 0 ? xBox.y2 : cap * 0.7) * k), ascent: Math.round(font.ascender * k), descent: Math.round(font.descender * k) },
+      metrics: { upem: 1000, cap: 700, xHeight: Math.round((xBox.y2 > 0 ? xBox.y2 : cap * 0.7) * k), ascent: Math.round((font.ascender || font.unitsPerEm * 0.8) * k), descent: Math.round((font.descender || -font.unitsPerEm * 0.2) * k) },
       spaceWidth: glyphs.get(' ')?.[0]?.advance ?? 350,
       glyphs,
       style: { ...DEFAULT_STYLE, sizeJitter: 0, baselineJitter: 0, baselineDrift: 0, spacingJitter: 0 },
