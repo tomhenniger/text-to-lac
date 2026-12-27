@@ -69,7 +69,7 @@ export const texts = defineTexts({
   appliedNote: { de: 'Deine Schrift ist angepasst.', en: 'Your handwriting has been adjusted.' },
   undo: { de: 'Widerrufen', en: 'Undo' },
   again: { de: 'Mit einem neuen Prüfblatt siehst du, ob es jetzt passt.', en: 'A new test sheet shows whether it fits now.' },
-  line: { de: (i: number, s: 'partial' | 'empty' | 'foreign') => `Zeile ${i} ${{ partial: 'ist nur zum Teil geschrieben', empty: 'ist leer', foreign: 'enthält einen anderen Text' }[s]} und zählt nicht mit.`, en: (i: number, s: 'partial' | 'empty' | 'foreign') => `Line ${i} ${{ partial: 'is only partly written', empty: 'is empty', foreign: 'contains a different text' }[s]} and does not count.` },
+  line: { de: (i: number, s: 'partial' | 'empty' | 'foreign') => `Zeile ${i} ${{ partial: 'ist nur zum Teil geschrieben', empty: 'ist leer', foreign: 'ist nicht sicher zu lesen' }[s]} und zählt nicht mit.`, en: (i: number, s: 'partial' | 'empty' | 'foreign') => `Line ${i} ${{ partial: 'is only partly written', empty: 'is empty', foreign: 'could not be read reliably' }[s]} and does not count.` },
 
   which: { de: 'Welches hast du geschrieben?', en: 'Which one did you write?' },
   word: { de: (i: number, n: number) => `Wort ${i} von ${n}`, en: (i: number, n: number) => `Word ${i} of ${n}` },
