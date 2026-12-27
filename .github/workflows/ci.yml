@@ -34,7 +34,8 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Allein das Installieren von WebKit dauert manchmal eine Viertelstunde.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
