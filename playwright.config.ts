@@ -7,6 +7,8 @@ const HARNESS = APP + 1;
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: process.env.CI ? 120_000 : 60_000,
+  // Der Rechner rechnet oft nebenher; fünf Sekunden sind dann für eine Zeichnung zu knapp.
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 6,

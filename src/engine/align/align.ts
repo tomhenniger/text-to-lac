@@ -1,7 +1,7 @@
 import { EngineError } from '../errors.ts';
 import { bbox, clamp, dist, resample } from '../geometry.ts';
 import type { Point, Stroke } from '../types.ts';
-import { confidenceOf, SURE, type Traits } from './confidence.ts';
+import { confidenceOf, isSure, type Traits } from './confidence.ts';
 import { findFrame, type Frame, slantOf } from './frame.ts';
 import { buildInk, type Ink, marksAmong, splitAtom, STEP } from './ink.ts';
 import { type Costs, type Fit, type Letter, Matcher, type Placed, placeWords, type Span } from './match.ts';
@@ -439,6 +439,21 @@ export class Aligner {
     if (seen.length > 5) solve(seen[seen.length >> 1]!);
   }
 
+  /** Grenze zwischen zwei Buchstaben: durch die gemeinsame Schnittstelle, sonst durch die Mitte der Lücke. */
+  private edge(left: Span, right: Span): [Point, Point] {
+    const { atoms } = this.ink;
+    const { xh, slant, lines } = this.frame;
+    let u = (this.matcher.box(left.from, left.to).u1 + this.matcher.box(right.from, right.to).u0) / 2;
+    for (const a of atoms.slice(left.from, left.to))
+      for (const b of atoms.slice(right.from, right.to)) if (a.stroke === b.stroke && (a.to === b.from || a.from === b.to)) u = a.to === b.from ? a.dots.at(-DOT)! : a.dots[0]!;
+    const line = lines[atoms[left.from]!.line]!;
+    const at = (v: number): Point => {
+      const x = (u + v * slant) * xh;
+      return [x, line.y + line.slope * x - v * xh];
+    };
+    return [at(1.8), at(-0.6)];
+  }
+
   result(): AlignResult {
     const { ink, frame } = this;
     const dotted = new Set(this.state.flatMap((s) => s.dots.flatMap((d) => d?.marks ?? [])));
@@ -450,7 +465,7 @@ export class Aligner {
         const span = k < 0 ? undefined : s.fit?.spans[k];
         const traits = k < 0 ? null : s.traits[k];
         const base = { char, position: positionIn(t.chars, i) };
-        if (!span || span.from < 0 || !traits) return { ...base, status: 'missing', confidence: 0, pieces: [], joined: false };
+        if (!span || span.from < 0 || !traits) return { ...base, status: 'missing', confidence: 0, pieces: [], joined: false, edge: null };
         const pieces: Piece[] = [];
         for (let a = span.from; a < span.to; a++) {
           used[a] = 1;
@@ -464,7 +479,7 @@ export class Aligner {
         const confidence = confidenceOf(traits, this.pageShape);
         const next = s.fit?.spans[k + 1];
         const hand = s.marked.get(k);
-        return { ...base, status: hand ?? (confidence >= SURE ? 'sure' : 'check'), confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0 };
+        return { ...base, status: hand ?? (isSure(traits, confidence) ? 'sure' : 'check'), confidence, pieces, joined: !!next && next.from === span.to && ink.joints[span.to]! > 0, edge: next && next.from >= 0 ? this.edge(span, next) : null };
       });
       return { text: t.text, line: s.span ? this.matcher.lineAt[s.span.from]! : -1, letters };
     });

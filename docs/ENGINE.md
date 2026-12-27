@@ -259,6 +259,7 @@ als `applyStyle(font, [{ text, strokes }], now())` in das Profil, Striche in Fon
 gespeicherte Schrift änderst du mit `changeFont(id, (f) => …)`.
 
 Die Textprobe (bekannter Text, zugeordnete Striche) steht in `ENGINE-TEXTPROBE.md`.
+Eine kurze Schreibprobe mit einer halbfertigen Schrift, samt Kennzeichnung des Ergänzten, liefert der Auftrag `trial` (`font/trial.ts`).
 
 ### Minimum zuerst
 
@@ -338,6 +339,10 @@ const controls = TRACE_PARAMS.filter((p) => isVisible(p, trace.params));
 `GENERATORS[…].needs` sagt, ob ein Generator eine Datei braucht (`mesh`, `audio`, `image`, `code`) und welche
 Endungen passen. Das 3D-Modell dreht man mit `orbit(view, dx, dy)` aus `model3d/camera.ts`; `preview: true` am Auftrag `draw`
 zeichnet solange grob. Mehr in `ENGINE-GENERATOREN.md`.
+
+`GeneratorLayer.fontId` setzt Maße, Anschriften und andere Beschriftungen in einer Handschrift. `startValues` gibt die Werte einer
+neuen Zeichnung, auch die Sprache fester Wörter (Wert `lang` des 3D-Modells). `gaps` in `TRACE_PARAMS` verbindet Linien, deren Enden höchstens so weit auseinander liegen. `mirrored`
+spiegelt jede Ebene an ihrer senkrechten Mitte; waagerecht gespiegelt heißt zusätzlich um 180° gedreht.
 
 ## Von Hand bearbeiten
 

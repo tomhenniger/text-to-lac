@@ -1,8 +1,8 @@
 import { EngineError } from '../errors.ts';
 import { type Job, runSync } from '../job.ts';
 import { plainLettering } from '../lettering.ts';
-import { type ParamValues, resolveParams } from '../params.ts';
-import type { Drawing } from '../types.ts';
+import { defaults, type ParamValues, resolveParams } from '../params.ts';
+import type { Drawing, Lang } from '../types.ts';
 import { qr, spotify } from './codes.ts';
 import { contours } from './contours.ts';
 import { flow } from './flow.ts';
@@ -35,6 +35,9 @@ export function generator(id: string): Generator {
   if (!g) throw new EngineError('generator-unknown', { de: `Den Generator „${id}“ gibt es nicht.`, en: `There is no generator “${id}”.` });
   return g;
 }
+
+/** Werte einer neuen Zeichnung: Vorgaben, Voreinstellung, Sprache fester Wörter, darüber `over`. */
+export const startValues = (g: Generator, lang: Lang, over: ParamValues = {}, preset = g.presets[0]): ParamValues => ({ ...defaults(g.params), ...preset?.values, ...(g.params.some((p) => p.key === 'lang') && { lang }), ...over });
 
 const MAX_POINTS = 3_000_000;
 

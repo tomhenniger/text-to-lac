@@ -1,7 +1,7 @@
 import { EngineError } from '../engine/errors.ts';
 import { PEN_SPEED } from '../engine/pens.ts';
 import type { ParamValue, ParamValues } from '../engine/params.ts';
-import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, Paper, PathItem, Pen, PenCycle, PenMark, Point, SecondStroke, Stroke, StyleProfile, TextFrame, TextPens, Transform, Underlay, Variation } from '../engine/types.ts';
+import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, PairSpacing, Paper, PathItem, Pen, PenCycle, PenMark, Point, SecondStroke, Stroke, StyleProfile, TextFrame, TextPens, Transform, Underlay, Variation } from '../engine/types.ts';
 
 /**
  * Prüft fremde Daten und baut sie Feld für Feld neu auf. Was nicht zum Schema gehört, kommt nie mit,
@@ -112,8 +112,14 @@ const style = object<StyleProfile>({
   wordSpacing: num(0.1, 10),
   connect: num(0, 1),
 });
+const letter: Check<string> = (v, at, n) => {
+  const c = glyphKey(v, at, n);
+  if ([...c].length !== 1) throw new FormatError(at, 'kein einzelnes Zeichen');
+  return c;
+};
+const pair = object<PairSpacing>({ left: letter, right: letter, gap: num(-2000, 2000), count: int(0, 1e6) });
 export const handFont: Check<HandFont> = (v, at, n) => {
-  const f = object<HandFont>({
+  const f = object<Omit<HandFont, 'pairs' | 'size'>>({
     format: oneOf('handschrift-font'),
     version: oneOf(2),
     id,
@@ -127,7 +133,8 @@ export const handFont: Check<HandFont> = (v, at, n) => {
     style,
   })(v, at, n);
   if (new Set(f.glyphs.map((g) => g.key)).size !== f.glyphs.length) throw new FormatError(at, 'doppeltes Zeichen');
-  return f;
+  const { pairs, size } = v as Record<string, unknown>;
+  return { ...f, ...(pairs !== undefined && { pairs: list(pair, 20_000)(pairs, `${at}.pairs`, n) }), ...(size !== undefined && { size: num(0.5, 50)(size, `${at}.size`, n) }) };
 };
 
 const mm = num(-10_000, 10_000);
@@ -137,7 +144,7 @@ const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 100
 const maybe = <T>(c: Check<T>): Check<T | undefined> => (v, at, n) => (v === undefined ? undefined : c(v, at, n));
 const pen = object<Pen>({ color: hex, width: num(0.05, 20), kind: maybe(oneOf('fine', 'gel', 'marker', 'watercolor')), speed: maybe(num(PEN_SPEED.min, PEN_SPEED.max)), name: maybe(name) });
 const second = object<SecondStroke>({ kind: oneOf('shadow', 'outline'), pen, dx: num(-50, 50), dy: num(-50, 50), distance: num(0, 50) });
-const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen, process: oneOf('draw', 'fill', 'cut'), lineWidth: maybe(num(0.05, 30)), second: maybe(second) });
+const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen, process: oneOf('draw', 'fill', 'cut'), lineWidth: maybe(num(0.05, 30)), second: maybe(second), mirrored: maybe(bool) });
 const markList: Check<PenMark[]> = (v, at, n) => {
   const marks = list(object<PenMark>({ from: int(0, 200_000), to: int(0, 200_000), pen }), 50_000)(v, at, n);
   if (marks.some((m, i) => m.to <= m.from || (i > 0 && m.from < marks[i - 1]!.to))) throw new FormatError(at, 'Stellen überschneiden sich');
@@ -186,7 +193,7 @@ const CONTENT: { [K in Layer['type']]: Check<Extract<Layer, { type: K }> extends
   image: object({ type: oneOf('image'), imageId: id, width, style: text(40), params, palette: list(hex, 16), fontId: orNull(id) }) as never,
   path: object({ type: oneOf('path'), paths: list(pathItem, 200_000) }) as never,
   svg: object({ type: oneOf('svg'), source: text(12e6), width, params }) as never,
-  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id) }) as never,
+  generator: object({ type: oneOf('generator'), generator: text(40), params, assetId: orNull(id), fontId: maybe(id) }) as never,
 };
 
 const layer: Check<Layer> = (v, at, n) => {

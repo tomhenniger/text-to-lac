@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { captureGlyph, coverage, newFont, openTasks, putGlyph } from '../../src/engine/font/build.ts';
 import { BUILTIN_FONTS, loadBuiltinFont } from '../../src/engine/font/builtin.ts';
-import { DEFAULT_STYLE, faceOf, type FontFace, makeFace, V1_METRICS } from '../../src/engine/font/face.ts';
+import { DEFAULT_STYLE, faceOf, type FontFace, makeFace, pairKey, V1_METRICS } from '../../src/engine/font/face.ts';
 import { loadOutlineFont } from '../../src/engine/font/outline.ts';
 import { measureStyle, type StyleSample } from '../../src/engine/font/style.ts';
 import { bbox, isClosed } from '../../src/engine/geometry.ts';
@@ -38,6 +38,15 @@ describe('Textsatz', () => {
   it('bevorzugt Formen für Wortanfang, -mitte und -ende', () => {
     const f = face({ ...abc, a: [glyph('a'), glyph('ai', 'initial'), glyph('am', 'medial'), glyph('af', 'final')] });
     expect(lay('axaxa a', f).glyphs.filter((g) => g.key === 'a').map((g) => g.variant)).toEqual([1, 2, 3, 0]);
+  });
+
+  it('setzt gemessene Paare enger oder weiter, auch an Verbindungen, nicht über Leerzeichen', () => {
+    const plain = face({ ...abc, ch: [glyph('ch')] });
+    const paired: FontFace = { ...plain, pairs: new Map([[pairKey('a', 'v'), -70], [pairKey('h', 'e'), 30]]) };
+    const at = (s: string, f: FontFace, i: number): number => bbox(lay(s, f).glyphs[i]!.strokes)!.minX;
+    expect(at('av', paired, 1) - at('av', plain, 1)).toBeCloseTo(-0.7);
+    expect(at('che', paired, 1) - at('che', plain, 1)).toBeCloseTo(0.3);
+    expect(at('va a v', paired, 3)).toBeCloseTo(at('va a v', plain, 3));
   });
 
   it('bricht um, richtet aus und setzt auf Papierlinien', () => {
@@ -98,6 +107,10 @@ describe('Schriften', () => {
       const f = await loadBuiltinFont(id)!;
       expect(f.name).toEqual(name);
       expect(f.glyphs.size).toBe(187);
+      const foot = (c: string): number => bbox(f.glyphs.get(c)![0]!.strokes)!.minY;
+      expect(Math.abs(foot('.')), id).toBeLessThan(60);
+      expect(foot(','), id).toBeLessThan(0);
+      expect(foot(';'), id).toBeLessThan(0);
     }
     expect(loadBuiltinFont('__proto__')).toBeNull();
   });

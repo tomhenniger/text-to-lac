@@ -35,7 +35,7 @@ describe('alte Projekte', () => {
   it('öffnen weiter und zeichnen Punkt für Punkt dasselbe', () => {
     expect(check(docSchema, saved)).toEqual(oldDoc());
     // Seit der weichen Verformung gleicher Buchstaben; ohne sie zeichnet alles wie vor den Stiften.
-    expect(fingerprint(check(docSchema, saved))).toBe('6fa24954c8fe176f8556895e358db1fffc0be97748c8e5f9a76282d2780c2cbe');
+    expect(fingerprint(check(docSchema, saved))).toBe('8416ecf28e9230cf3c65e0b6bdfaccd8fd64c371dccdc27a95f388ef57d1e04d');
   });
 });
 

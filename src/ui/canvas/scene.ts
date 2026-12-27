@@ -1,6 +1,4 @@
-import { bbox, type Box } from '../../engine/geometry.ts';
-import { distToSegment } from '../../engine/edit.ts';
-import { inverseTransformer } from '../../engine/geometry.ts';
+import { bbox, type Box, distToSegment, inverseTransformer } from '../../engine/geometry.ts';
 import type { Point, Stroke, StrokeGroup, Transform } from '../../engine/types.ts';
 import { grow, inside, transformBox } from './geometry.ts';
 

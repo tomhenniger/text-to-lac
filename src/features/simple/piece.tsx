@@ -16,7 +16,7 @@ import { Button } from '../../ui/button.tsx';
 import type { Box } from '../../ui/canvas/index.ts';
 import { Icon } from '../../ui/icon.tsx';
 import { InkChip } from '../../ui/ink.tsx';
-import { NineGrid } from '../../ui/parts.tsx';
+import { NineGrid } from '../../ui/nine-grid.tsx';
 import { Slider } from '../../ui/slider.tsx';
 import { Notice } from '../../ui/status.tsx';
 import type { Place } from '../../ui/texts.ts';

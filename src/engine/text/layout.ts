@@ -2,7 +2,7 @@ import { flattenCubics } from '../centerline/bezier.ts';
 import { type Box, bbox, dist, strokeLength, subdivide } from '../geometry.ts';
 import { rngAt, spread } from '../rng.ts';
 import { isWordKey } from '../template/charset.ts';
-import type { FontFace } from '../font/face.ts';
+import { type FontFace, pairKey } from '../font/face.ts';
 import { penKey } from '../pens.ts';
 import type { Glyph, GlyphPosition, Pen, Point, Stroke, TextLayer } from '../types.ts';
 import { inFrame, type Room } from './frame.ts';
@@ -229,6 +229,8 @@ function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontF
     turns.set(form, turn + 1);
     const jitter = spread(r) * t.variation.spacing * t.size;
     const advance = space ? face.spaceWidth * scale * t.wordSpacing + jitter * 1.5 : (glyph ? glyph.advance * scale : t.size * 0.6) + t.letterSpacing * t.size + jitter;
+    const before = out[row]!.at(-1);
+    if (before && !before.space && !space) before.advance += (face.pairs?.get(pairKey(before.key, key)) ?? 0) * scale;
     out[row]!.push({ key, index: i, length, glyph, variant, variants: variants?.length ?? 0, space, advance: Math.max(advance, t.size * 0.02), turn });
     i += length;
     col += length;

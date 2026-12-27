@@ -15,7 +15,7 @@ import { Segmented, Switch } from '../../ui/choice.tsx';
 import { InkChip } from '../../ui/ink.tsx';
 import { Select } from '../../ui/menu.tsx';
 import { Popover } from '../../ui/overlay.tsx';
-import { NineGrid } from '../../ui/parts.tsx';
+import { NineGrid } from '../../ui/nine-grid.tsx';
 import { Slider } from '../../ui/slider.tsx';
 import { placeTexts } from '../../ui/texts.ts';
 import { useFonts } from './fonts.tsx';

@@ -6,7 +6,7 @@ import { addLayers, newLayer } from '../../app/layers.ts';
 import { errorLabel } from '../../app/notify.ts';
 import { GENERATORS_VIEW, go, showSheet, useRoute } from '../../app/route.ts';
 import { summarize, type Summary } from '../../app/summarize.ts';
-import { generator } from '../../engine/generators/index.ts';
+import { generator, startValues } from '../../engine/generators/index.ts';
 import { formatViews, parseViews } from '../../engine/generators/model.ts';
 import { newDoc } from '../../engine/papers.ts';
 import { defaults, type Param, type ParamValues } from '../../engine/params.ts';
@@ -86,8 +86,7 @@ export function fit(params: ParamValues, paper: Paper): ParamValues {
 }
 
 export function generated(id: string, assetId: string | null, paper: Paper, over: ParamValues = {}): GeneratorLayer {
-  const g = generator(id);
-  return { type: 'generator', generator: id, params: fit({ ...defaults(g.params), ...g.presets[0]?.values, ...over }, paper), assetId };
+  return { type: 'generator', generator: id, params: fit(startValues(generator(id), settings.getState().writingLang, over), paper), assetId };
 }
 export const SINGLE_LINE = 'tsp';
 export function photo(style: string, imageId: string, paper: Paper): Content {
@@ -121,7 +120,7 @@ function modelParams(form: Form, paper: Paper, file: string): ParamValues {
   if (form === 'blatt') {
     const { writingLang } = settings.getState();
     const date = new Date().toLocaleDateString(writingLang === 'de' ? 'de-DE' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-    return { layout: 'technical', w, h, hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date, lang: writingLang };
+    return { layout: 'technical', w, h, hidden: 'dashed', shading: 'none', shadow: false, outlineWeight: 2, crease: 25, method: paper.preset.startsWith('A') ? 'first' : 'third', title: stem(file).slice(0, 60), date };
   }
   return { layout: 'single', size: Math.min(280, Math.round(Math.min(paper.w, paper.h) * 0.88)), shading: 'surface', density: 1, shadow: true, hidden: 'visible' };
 }

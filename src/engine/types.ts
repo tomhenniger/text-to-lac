@@ -54,6 +54,15 @@ export interface GlyphEntry {
   variants: Glyph[];
 }
 
+/** Abstand eines Buchstabenpaars in Font-Einheiten, zusätzlich zu den Vorbreiten und `style.letterSpacing`. */
+export interface PairSpacing {
+  left: string;
+  right: string;
+  gap: number;
+  /** Wie oft das Paar gemessen wurde. */
+  count: number;
+}
+
 export interface HandFont {
   format: 'handschrift-font';
   version: 2;
@@ -66,6 +75,10 @@ export interface HandFont {
   spaceWidth: number;
   glyphs: GlyphEntry[];
   style: StyleProfile;
+  /** Fehlt, solange keine Abstände gemessen sind. */
+  pairs?: PairSpacing[];
+  /** So groß schreibt die Hand auf Papier: Versalhöhe in mm, am Prüfblatt gemessen. */
+  size?: number;
 }
 
 export type ProcessKind = 'draw' | 'fill' | 'cut';
@@ -131,6 +144,8 @@ export interface LayerBase {
   /** Gewünschte Strichstärke in mm. Über der Stiftbreite entsteht sie durch mehrere versetzte Züge. */
   lineWidth?: number | undefined;
   second?: SecondStroke | undefined;
+  /** An der senkrechten Mitte der Zeichnung gespiegelt; waagerecht gespiegelt ist dasselbe um 180° gedreht. */
+  mirrored?: boolean | undefined;
 }
 
 export interface Variation {
@@ -258,6 +273,8 @@ export interface GeneratorLayer {
   generator: string;
   params: ParamValues;
   assetId: string | null;
+  /** Handschrift für Beschriftungen, etwa Maße und Anschriften; ohne Angabe die schlichte Schrift. */
+  fontId?: string | undefined;
 }
 
 export type LayerContent = TextLayer | TraceLayer | ImageStyleLayer | PathLayer | SvgLayer | GeneratorLayer;

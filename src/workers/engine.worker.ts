@@ -1,6 +1,7 @@
 import { Aligner } from '../engine/align/align.ts';
 import { EngineError } from '../engine/errors.ts';
 import type { FontFace } from '../engine/font/face.ts';
+import { trialOf } from '../engine/font/trial.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
 import type { GeneratorInput } from '../engine/generators/index.ts';
 import { loadModel } from '../engine/model3d/load.ts';
@@ -13,13 +14,16 @@ import { ExportBlockedError } from '../engine/output/guard.ts';
 import { thumbnail, toPng } from '../engine/output/picture.ts';
 import { drawLayer, planRoute } from '../engine/plot/document.ts';
 import { plateImage, readLooseSheet, readPlate, sheetFromCorners, turnSheet } from '../engine/plate/index.ts';
+import { reviewLines } from '../engine/proof/review.ts';
+import { scanProof } from '../engine/proof/scan.ts';
+import { createProofSheet } from '../engine/proof/sheet.ts';
 import { scanPage } from '../engine/scan/index.ts';
 import { scanSamplePage } from '../engine/scan/sample.ts';
 import { createSamplePdf, createTemplatePdf } from '../engine/template/pdf.ts';
 import { detectSheet } from '../engine/trace/sheet.ts';
 import type { Layer } from '../engine/types.ts';
 import { read } from '../store/db.ts';
-import { loadFont } from '../store/fonts.ts';
+import { helperFaces, loadFont } from '../store/fonts.ts';
 import { decodeImage } from './decode.ts';
 import type { JobKind, Jobs, Reply, Request } from './jobs.ts';
 
@@ -53,6 +57,13 @@ async function needImage(id: string): Promise<Rgba> {
   return img;
 }
 
+async function needFont(id: string): Promise<FontFace> {
+  const face = await loadFont(id);
+  if (!face) throw new EngineError('font-missing', { de: 'Diese Schrift gibt es nicht mehr.', en: 'This font no longer exists.' });
+  return face;
+}
+const startFonts = async (ids: readonly string[]): Promise<FontFace[]> => (await Promise.all(ids.map((id) => loadFont(id)))).filter((f) => f !== null);
+
 const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
   inputs.get(id, async (): Promise<GeneratorInput | undefined> => {
     const a = await read('assets', id);
@@ -85,6 +96,7 @@ const handlers: Handlers = {
     return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
   },
   scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  trial: async (request) => trialOf(request, await helperFaces()),
   detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
   plate: async ({ imageId, corners, turn }, onProgress) => readPlate(await needImage(imageId), { corners, turn, onProgress }),
   plateSheet: async ({ imageId, lens, corners, snap }) => sheetFromCorners(await needImage(imageId), lens, corners, snap),
@@ -103,8 +115,7 @@ const handlers: Handlers = {
   sampleTemplate: (request) => createSamplePdf(request),
   scanSample: async ({ file }, onProgress) => scanSamplePage(await decodeImage(await file.arrayBuffer()), { onProgress }),
   async align({ fonts, edits, ...input }, progress) {
-    const start = (await Promise.all(fonts.map((id) => loadFont(id)))).filter((f) => f !== null);
-    aligner = new Aligner({ ...input, start });
+    aligner = new Aligner({ ...input, start: await startFonts(fonts) });
     for (const p of aligner.run()) progress(p.done);
     for (const e of edits ?? []) aligner.edit(e);
     return aligner.result();
@@ -113,11 +124,17 @@ const handlers: Handlers = {
     if (!aligner) throw new EngineError('align-gone', { de: 'Die Zuordnung muss neu gerechnet werden.', en: 'The matching has to be calculated again.' });
     return edit.type === 'refine' ? aligner.refine() : aligner.edit(edit);
   },
+  proofSheet: async ({ fontId, ...request }) => createProofSheet({ ...request, face: await needFont(fontId) }),
+  async proofReview({ file, plans, fonts }, progress) {
+    const { plan, lines } = scanProof(await decodeImage(await file.arrayBuffer()), plans, { onProgress: (d) => progress(d * 0.5) });
+    const [face, start] = await Promise.all([needFont(plan.fontId), startFonts(fonts.filter((id) => id !== plan.fontId))]);
+    return { plan, lines, review: reviewLines(plan, face, lines, start) };
+  },
   checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
 };
 
 const needs = (l: Layer): { font: string | null; image: string | null; asset: string | null } => ({
-  font: l.type === 'text' || l.type === 'image' ? l.fontId : null,
+  font: l.type === 'text' || l.type === 'image' || l.type === 'generator' ? (l.fontId ?? null) : null,
   image: l.type === 'trace' || l.type === 'image' ? l.imageId : null,
   asset: l.type === 'generator' ? l.assetId : null,
 });

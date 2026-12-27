@@ -190,6 +190,9 @@
 
 /* Aufklappfläche, Dialog, Hinweistext */
 .ui-popover { background: var(--color-flaeche-hoch); border-radius: var(--radius-lg); box-shadow: var(--shadow-menue); padding: 12px; z-index: 40; outline: 0; max-height: var(--radix-popper-available-height); overflow-y: auto; scrollbar-width: thin; }
+/* Im Hochformat des Tablets bleibt das Fenster immer schmaler als der Schirm. */
+.ui-popover { max-width: calc(100vw - 16px); }
+.ui-popover[data-flush] { padding: 0; }
 .ui-shade { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.4); }
 .ui-shade[data-clear] { background: none; }
 .ui-dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 51; width: min(440px, 100vw - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--color-flaeche-hoch); border-radius: var(--radius-lg); box-shadow: var(--shadow-dialog); padding: 20px 24px; outline: 0; }

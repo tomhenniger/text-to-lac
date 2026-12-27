@@ -45,15 +45,30 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Ausgeben** in beiden Modi: Simulation, Reihenfolge der Stifte, Sperre mit Auswegen bei Überstand, eine Datei je Stift, SVG, PNG und Projektdatei. Die Dauer ist eine Schätzung und heißt auch so.
 - **Startseite** in beiden Sprachen mit einer Bühne, auf der man sofort schreibt. Alte Adressen aus v1 leiten weiter.
 - Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+- **Handschrift erfassen:** Umfang wählen vom Minimum bis zur Textprobe, am Bildschirm oder auf Papier schreiben, jederzeit aufhören und
+  später weitermachen. Beim Prüfen ist gekennzeichnet, was ergänzt wurde. Eigene Schriften verwalten, sichern und laden.
+- **Textprobe:** Zeile für Zeile abschreiben. Unsichere Wörter zeigt die App mit verschiebbaren, geneigten Buchstabengrenzen.
+- **Prüfblatt:** ausgeben, ausfüllen, fotografieren. Die App sagt in Worten, was anders ist, und passt die Schrift auf Wunsch an.
+  Dazu ein Ratespiel: Welches Wort ist von dir?
+- **Foto der Platte:** Papiere finden, direkt auf dem Foto schreiben, Felder antippen, Lage übernehmen.
+- **Lage einmessen** Schritt für Schritt: Kreuz ausgeben, messen, Versatz übernehmen.
+- **Pro-Modus: Text direkt auf dem Blatt**, frei, im Rahmen oder im Kreis. Einzelne Zeichen und Zeilen lassen sich verschieben, Buchstaben gegen eine andere Form tauschen.
+- **Pro-Modus: Stifte** je Ebene und je Textstelle, übertragen per Pipette, Kopieren und „Überall ersetzen“. Gesperrte Ebenen bleiben unberührt.
+- **Pro-Modus: Pfade von Hand** mit Stift, Bézier, Knoten und Radierer. Text und Generatoren lassen sich in Striche umwandeln.
+- **Pro-Modus: Bild nachzeichnen** mit Vorher/Nachher, verschiebbaren Blattecken und dem Foto als Vorlage unter der Zeichnung.
+- **Pro-Modus: alle Generatoren** in einer Übersicht mit Vorschau, das 3D-Modell mit mehreren Ansichten, Schattierung und Licht.
+- Ebenen spiegeln, Lücken beim Nachzeichnen schließen, Maße und Anschriften in der eigenen Handschrift.
 
 ## UI-Änderungen
 
 - Alle Bausteine nach den neuen Entwürfen, mit Tastatur, Screenreader, Touch-Größen und Rücksicht auf „weniger Bewegung“.
+- Pro-Modus auf dem iPad hochkant: Bereiche klappen zur Symbolspalte zusammen. Auf Telefonbreite gilt der einfache Modus.
 
 ## Bugfixes
 
 - Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
 - Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.
+- Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.

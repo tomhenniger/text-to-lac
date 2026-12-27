@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { AREA } from '../engine/machine/a2l.ts';
 import { transformer } from '../engine/geometry.ts';
 import type { Doc, Layer, Transform } from '../engine/types.ts';
@@ -66,6 +66,7 @@ export function watchTravel(): () => void {
   });
 }
 
+const UnderlayImage = lazy(() => import('./underlay.tsx').then((m) => ({ default: m.UnderlayImage })));
 const NONE: readonly string[] = [];
 const viewOnly: CanvasTool = { ...handTool, id: 'view' };
 
@@ -78,6 +79,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
   const t = useTexts(texts);
   const paper = useEditor((s) => s.doc.paper);
   const docId = useEditor((s) => s.doc.id);
+  const underlay = useEditor((s) => s.doc.underlay);
   const selection = useEditor((s) => s.selection);
   const scene = useScene();
   const guides = useGuides((s) => s.guides);
@@ -117,7 +119,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
       rulers={stage.rulers ?? false}
       area={stage.area ? area : null}
       {...(stage.overlays && { overlays: stage.overlays })}
-      {...(stage.under !== undefined && { under: stage.under })}
+      under={stage.under !== undefined ? stage.under : underlay?.visible && <Suspense fallback={null}><UnderlayImage underlay={underlay} /></Suspense>}
       {...(stage.onActivate && { onActivate: stage.onActivate })}
       onSelect={select}
       onTransform={onTransform}

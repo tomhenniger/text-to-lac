@@ -1,20 +1,12 @@
 import { anchorsToCubics, cubicsToAnchors, flattenCubics, smoothCurves } from './centerline/bezier.ts';
 import { joinTouching } from './font/build.ts';
-import { bbox, type Box, clipSegment, dist, lerp, resample, strokeLength } from './geometry.ts';
+import { bbox, type Box, clipSegment, dist, distToSegment, lerp, resample, strokeLength } from './geometry.ts';
 import type { PathItem, Point, Stroke } from './types.ts';
 
 const FLAT = 0.02;
 
 /** Linienzug eines Pfads in Ebenen-mm. */
 export const itemStroke = (item: PathItem): Stroke => (item.kind === 'line' ? item.points : flattenCubics(anchorsToCubics(item.anchors, item.closed), FLAT));
-
-export function distToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const l = dx * dx + dy * dy;
-  const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-}
 
 /** Strich, der dem Punkt am nächsten liegt, höchstens `reach` entfernt. */
 export function hitStroke(strokes: readonly Stroke[], p: Point, reach: number): number | null {

@@ -55,6 +55,9 @@ async function openProject(file: File): Promise<void> {
   else notify({ tone: 'info', title: { de: `Sicherung übernommen: ${docs.length} Projekte, ${fonts.length} Schriften.`, en: `Backup restored: ${docs.length} projects, ${fonts.length} styles.` } });
 }
 
+/** Solange eine Ansicht selbst Dateien annimmt (Blätter, Foto der Platte), gehen fallen gelassene an sie statt ans Dokument. */
+export const dropTarget: { take: ((files: File[]) => void) | null } = { take: null };
+
 /** Dateiauswahl des Systems. */
 export function pickFiles(extensions: readonly string[] = handlers().flatMap((h) => h.extensions), many = true): Promise<File[]> {
   return new Promise((resolve) => {

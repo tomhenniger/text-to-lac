@@ -14,6 +14,8 @@ import * as db from '../../src/store/db.ts';
 import * as pens from '../../src/store/pens.ts';
 import * as printers from '../../src/store/printers.ts';
 import * as start from '../../src/store/start.ts';
+import * as guess from '../../src/engine/proof/guess.ts';
+import * as review from '../../src/engine/proof/review.ts';
 import * as align from '../../src/engine/align/types.ts';
 import * as sample from '../../src/engine/scan/sample.ts';
 import * as client from '../../src/workers/client.ts';
@@ -29,6 +31,7 @@ const hs = {
   editor,
   fonts,
   generators,
+  guess,
   imports,
   library,
   occasions,
@@ -36,6 +39,7 @@ const hs = {
   pens,
   plate,
   printers,
+  review,
   sample,
   start,
   tools,

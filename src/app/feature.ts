@@ -87,6 +87,8 @@ export interface Tool {
 export interface PanelDef {
   id: string;
   label: Label;
+  /** Für die Symbolspalte in schmalen Fenstern. */
+  icon: IconName;
   dock: 'top' | 'middle' | 'bottom';
   order: number;
   component: ComponentType;

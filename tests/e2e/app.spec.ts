@@ -275,7 +275,7 @@ test('Zurück im Browser führt durch die Ansichten', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Handschrift erfassen' }).click();
   await expect(page).toHaveURL(/ansicht=erfassen/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Handschrift erfassen' })).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'Wie viel magst du schreiben?' })).toBeAttached();
   await settled(page);
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: /Was möchtest du/ })).toBeVisible();

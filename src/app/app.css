@@ -26,6 +26,16 @@
 .ui-simple > header > .ui-mid { position: absolute; left: 50%; transform: translateX(-50%); max-width: 40%; display: flex; min-width: 0; }
 .ui-simple > header > .ui-end { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .ui-simple > header > .ui-back { margin-left: -10px; }
+.ui-wizard { grid-template: "k" auto "v" minmax(0, 1fr) "f" auto / minmax(0, 1fr); }
+.ui-simple.ui-wizard > .ui-page { grid-area: v; background: var(--color-flaeche); min-height: 0; isolation: isolate; }
+.ui-wizard > footer { grid-area: f; display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 20px; background: var(--color-flaeche); border-top: 1px solid var(--color-linie); }
+.ui-wizard > footer > .ui-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .ui-wizard > header > .ui-mid { position: static; transform: none; max-width: none; }
+  .ui-wizard .ui-steps li:not([aria-current]) { display: none; }
+  .ui-wizard .ui-steps li::before { content: none !important; }
+  .ui-wizard > footer { flex-wrap: wrap; padding: 10px 16px 14px; }
+}
 .ui-rule { width: 1px; height: 24px; background: var(--color-linie); flex: none; }
 .ui-simple > .ui-free { grid-area: v; position: relative; min-width: 0; min-height: 0; }
 .ui-simple > .ui-page { grid-area: v / v / s / s; overflow-y: auto; background: var(--color-tisch); }
@@ -77,7 +87,7 @@
 .ui-pro-menu .ui-find > kbd { margin-left: auto; }
 .ui-pro-options { grid-area: o; position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; white-space: nowrap; }
 .ui-pro-options > .ui-tool-sign { display: grid; place-items: center; width: var(--mass-werkzeugleiste); height: 100%; border-right: 1px solid var(--color-linie); flex: none; }
-.ui-pro-options > .ui-opts { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
+.ui-pro-options > .ui-opts { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; }
 .ui-pro-options > .ui-end { margin-left: auto; display: flex; gap: 2px; }
 .ui-group { display: flex; align-items: center; gap: 2px; }
 .ui-sep { width: 1px; height: 20px; background: var(--color-linie); flex: none; }
@@ -91,7 +101,7 @@
 .ui-pro-docks > .ui-panel { background: var(--color-flaeche); min-height: 0; flex: none; }
 .ui-pro-docks > .ui-panel[data-dock="top"] { flex: 0 1 auto; }
 .ui-pro-docks > .ui-panel[data-dock="top"] > .ui-panel-body { overflow-y: auto; scrollbar-width: thin; }
-.ui-pro-docks > .ui-panel[data-dock="middle"] { flex: 1 1 160px; }
+.ui-pro-docks > .ui-panel[data-dock="middle"] { flex: 1 0 172px; }
 .ui-pro-docks > .ui-rest { flex: 1; background: var(--color-flaeche); }
 .ui-pro-docks > .ui-width { position: absolute; left: -4px; top: 0; bottom: 0; width: 7px; cursor: ew-resize; touch-action: none; z-index: 1; }
 .ui-pro-status { grid-area: t; display: flex; align-items: center; font-size: var(--text-xs); color: var(--color-leise); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
@@ -100,8 +110,10 @@
 .ui-pro-status > .ui-end { margin-left: auto; border: 0; }
 .ui-pro-status > .ui-ok > svg { color: var(--color-akzent-text); }
 .ui-pro-status > .ui-bad { color: var(--color-fehler); }
+@media (max-width: 999px) { .ui-pro { --breite: var(--mass-werkzeugleiste) !important; } }
+.ui-pro-docks[data-narrow] { align-items: center; padding-top: 6px; gap: 2px; background: var(--color-flaeche) !important; }
 @media (max-width: 1240px) { .ui-pro-menu > .ui-mid, .ui-pro-options .ui-wide { display: none; } }
-@media (max-width: 900px) { .ui-pro-menu .ui-find { width: 44px; } .ui-pro-menu .ui-find > :not(svg) { display: none; } .ui-pro-status > .ui-spare { display: none; } }
+@media (max-width: 900px) { .ui-pro-menu .ui-find { width: 44px; } .ui-pro-menu .ui-find > kbd { display: none; } .ui-pro-menu .ui-find > span { position: absolute; clip-path: inset(50%); } .ui-pro-status > .ui-spare { display: none; } }
 @media (pointer: coarse) {
   .ui-pro-options { gap: 8px; }
   .ui-pro-options > .ui-opts { gap: 8px; }
@@ -138,3 +150,18 @@
 .ui-toast > button { margin: 6px; }
 .ui-drop { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: grid; place-items: center; background: color-mix(in srgb, var(--color-tisch) 78%, transparent); box-shadow: inset 0 0 0 3px var(--color-akzent); font-size: var(--text-lg); font-weight: 600; }
 .ui-broken { height: 100%; display: grid; place-content: center; padding: 24px; max-width: 480px; margin: 0 auto; }
+
+/* --- Fotos annehmen ---------------------------------------------------------------------------------------------- */
+.ui-photo-drop { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 18px; border: 1.5px dashed var(--color-linie-stark); border-radius: var(--radius-lg); color: var(--color-leise); transition: background-color var(--dauer-kurz) var(--ease-ruhig); }
+.ui-photo-drop[data-over] { background: var(--color-akzent-sanft); border-color: var(--color-akzent-text); }
+.ui-photo-drop strong { color: var(--color-schrift); font-weight: 600; }
+.ui-photo-drop span > button:not(.ui-btn) { color: var(--color-akzent-text); text-decoration: underline; text-underline-offset: 3px; }
+.ui-photo-drop:has(.ui-shoot) { border: 0; padding: 0; min-height: 0; }
+.ui-shoot { display: flex; gap: 8px; width: 100%; }
+.ui-shoot .ui-btn[data-full] { flex: 1; width: auto; min-width: 0; }
+
+/* --- Bild unter dem Entwurf --------------------------------------------------------------------------------------- */
+.ui-under { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ui-under[data-whole] { overflow: visible; }
+.ui-under > div { position: absolute; transform-origin: 0 0; }
+.ui-under img { display: block; width: 100%; max-width: none; }

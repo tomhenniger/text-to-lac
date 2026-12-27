@@ -7,12 +7,15 @@ import type { LayerDrawing } from '../engine/plot/document.ts';
 import type { MeshReport } from '../engine/model3d/mesh.ts';
 import type { Lens } from '../engine/plate/lens.ts';
 import type { PlateReading, PlateSheet, Turn } from '../engine/plate/index.ts';
+import type { ProofReview } from '../engine/proof/review.ts';
+import type { ProofPlan, ProofRequest, ProofSheet } from '../engine/proof/sheet.ts';
 import type { ScannedPage } from '../engine/scan/index.ts';
 import type { SamplePage } from '../engine/scan/sample.ts';
 import type { SampleRequest } from '../engine/template/pdf.ts';
+import type { Trial, TrialRequest } from '../engine/font/trial.ts';
 import type { SheetRequest } from '../engine/template/sheet.ts';
 import type { Quad } from '../engine/trace/sheet.ts';
-import type { Layer, Paper } from '../engine/types.ts';
+import type { Layer, Paper, Stroke } from '../engine/types.ts';
 
 /** Aufträge an den Worker: Eingabe, Ergebnis. Bilder und Schriften holt er sich selbst aus der Datenbank. */
 export interface Jobs {
@@ -20,6 +23,8 @@ export interface Jobs {
   draw: [{ layer: Layer; paper: Paper; preview?: boolean }, LayerDrawing];
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
+  /** Probetext in einer Schrift, wie sie gerade ist, auch ungespeichert; sagt, was ergänzt ist. */
+  trial: [TrialRequest, Trial];
   detectSheet: [{ imageId: string }, Quad | null];
   /** Foto der Platte lesen; `corners` und `turn` sind die Antworten auf `PlateReading.ask`. */
   plate: [{ imageId: string; corners?: Quad; turn?: Turn }, PlateReading];
@@ -45,13 +50,20 @@ export interface Jobs {
   align: [Omit<AlignInput, 'start'> & { fonts: readonly string[]; edits?: readonly Edit[] }, AlignResult];
   /** Eingriff aus der Prüfansicht; `refine` lernt aus Bestätigtem und ordnet alle Wörter neu. */
   alignEdit: [Edit | { type: 'refine' }, AlignResult];
+  /** Prüfblatt setzen. `plan` gehört zum Dokument und muss gespeichert werden, ohne ihn lässt sich das Foto nicht auswerten. */
+  proofSheet: [Omit<ProofRequest, 'face'> & { fontId: string }, ProofSheet];
+  /**
+   * Foto des ausgefüllten Prüfblatts auswerten, gegen den heutigen Stand der Schrift. `plans` sind alle gespeicherten
+   * Baupläne, `fonts` die Kennungen der Startvorlagen.
+   */
+  proofReview: [{ file: Blob; plans: readonly ProofPlan[]; fonts: readonly string[] }, { plan: ProofPlan; lines: Stroke[][]; review: ProofReview }];
   /** Prüft ein Modell (STL, OBJ, 3MF) vor dem Ablegen und nennt Dreiecke und Schäden. */
   checkMesh: [{ data: ArrayBuffer; name: string }, MeshReport];
 }
 export type JobKind = keyof Jobs;
 
 /** Höchstdauer in Sekunden. */
-export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, checkMesh: 30 };
+export const TIME_LIMIT: Record<JobKind, number> = { draw: 60, scan: 90, trial: 20, detectSheet: 20, plate: 60, plateSheet: 20, turnSheet: 20, plateImage: 20, looseSheet: 20, palette: 20, preview: 20, route: 60, lac: 60, png: 60, template: 20, sampleTemplate: 20, scanSample: 90, align: 120, alignEdit: 30, proofSheet: 30, proofReview: 120, checkMesh: 30 };
 
 export type Request = { [K in JobKind]: { id: number; kind: K; input: Jobs[K][0] } }[JobKind];
 export type Reply =

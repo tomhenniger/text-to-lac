@@ -64,6 +64,9 @@ sich kein Fehler selbst bestätigt.
   Stichproben blieben je Seite 1 bis 10 Kleinbuchstaben ohne sichere Form, meist seltene und Umlaute. Dafür ist die Prüfansicht da.
 - Enge, kleine Schrift mit dickem Stift verschmilzt auf dem Papier. Ein feiner Stift hilft; auf dem Bildschirm
   tritt das nicht auf.
+- Der Kurztext (rund 200 Zeichen) lohnt sich nur mit erfasstem Minimum und abgesetzten Buchstaben: digital 95,8 % übernommen,
+  davon alle richtig (5 Seiten, echte Zeichen), vom Papier 80,7 / 97,9 % (3 Seiten). Verbunden sind es nur 35 und 27 %, ein Drittel der
+  Buchstaben bleibt ohne Form. Nachmessen: `node tools/pruefstand/textprobe.ts prüfen --uji --start minimum --länge kurz [--papier]`.
 - Kurze eigene Texte lernen wenig: Bei 277 Zeichen echter Druckschrift galten je Seite 0 bis 30 % der Buchstaben als sicher.
 - Wer große Teile streicht und neu anfängt, bekommt eine falsche Zuordnung mit niedriger Sicherheit. Besser ein neues Blatt.
 - Stark gewölbtes Papier (im Versuch ab 1,4 mm bei schrägem Foto) macht die Seitenkennung unlesbar. Es kommt eine

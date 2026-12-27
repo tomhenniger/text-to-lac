@@ -5,6 +5,7 @@ import { useEditor } from '../store/editor.ts';
 import { useSettings } from '../store/settings.ts';
 import { TipProvider } from '../ui/button.tsx';
 import { GestureProvider } from '../ui/context.tsx';
+import { useMedia } from '../ui/media.ts';
 import { BRAND } from '../ui/wordmark.ts';
 import { arrive } from './arrive.ts';
 import { Boundary } from './boundary.tsx';
@@ -14,7 +15,7 @@ import { gesture, watchDrawings } from './drawings.ts';
 import { watchGuides } from './guides.ts';
 import { notify, report } from './notify.ts';
 import { Overlays } from './overlays.tsx';
-import { PRO, resolve, useRoute } from './route.ts';
+import { PRO, resolve, setMode, useRoute } from './route.ts';
 import { Screens } from './screens.tsx';
 import { AppSheet, watchTravel } from './sheet.tsx';
 import { watchSummary } from './summary.ts';
@@ -57,7 +58,10 @@ function Shell() {
   const mode = useDeferredValue(useSettings((s) => s.mode));
   const view = useDeferredValue(useRoute((s) => s.view));
   const name = useEditor((s) => s.doc.name);
-  const now = resolve(view, mode);
+  // Auf dem Telefon gibt es nur den einfachen Modus; das Dokument bleibt offen.
+  const phone = useMedia('(max-width: 640px)');
+  useLayoutEffect(() => void (phone && setMode('simple')), [phone, mode]);
+  const now = resolve(view, phone ? 'simple' : mode);
   const pro = now === PRO;
   const look = pro ? 'pro' : 'simple';
   const title = pro ? name : now.id === '' ? '' : label(now.title);
