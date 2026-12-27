@@ -545,6 +545,11 @@ export class SheetView {
     this.hand = on;
     this.cursor();
   }
+  /** Eine Taste dazwischen: Der nächste Klick ist kein Doppelklick mehr. */
+  endClick(): void {
+    this.click.at = -Infinity;
+  }
+
   key(e: KeyboardEvent): boolean {
     if (e.key === 'Escape' && this.mode !== 'none' && this.props) return this.abort(this.props.tool);
     return this.props?.tool.key?.(e, this) ?? false;

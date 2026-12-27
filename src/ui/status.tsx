@@ -42,11 +42,18 @@ function useStage(): 0 | 1 | 2 {
   return stage;
 }
 
-/** Warten nach der Regel: bis 300 ms nichts, dann Platzhalter, ab 2 s Balken mit Zahl und Abbrechen. */
-export function Busy({ label, value, onCancel, placeholder }: { label: string; value?: number | null; onCancel?: () => void; placeholder?: ReactNode }) {
+/** Warten nach der Regel: bis 300 ms nichts, dann Platzhalter, ab 2 s Balken mit Zahl und Abbrechen. `inline` bleibt in seiner Zeile und verschiebt nichts. */
+export function Busy({ label, value, onCancel, placeholder, inline }: { label: string; value?: number | null; onCancel?: () => void; placeholder?: ReactNode; inline?: boolean }) {
   const stage = useStage();
   const f = useFormat();
   const t = useTexts(texts);
+  if (inline)
+    return stage === 2 ? (
+      <span className="-my-3 flex items-center gap-2" role="group" aria-label={label} aria-busy="true">
+        {value != null && <span className="ui-quiet ui-num">{f.percent(value)}</span>}
+        {onCancel && <Button onClick={onCancel}>{t.cancel}</Button>}
+      </span>
+    ) : null;
   if (stage === 0) return <div aria-busy="true" />;
   if (stage === 1) return <div aria-busy="true">{placeholder ?? <Skeleton />}</div>;
   return (

@@ -92,6 +92,13 @@ const Locked = () => {
   );
 };
 
+/** Steht in der Kopfzeile, damit die Regler darunter beim Zeichnen nicht wegrutschen. */
+function Drawing({ id }: { id: string }) {
+  const t = useTexts(propTexts);
+  const progress = useDrawings((s) => (s.byLayer.get(id)?.state === 'busy' ? (s.byLayer.get(id)!.progress ?? 0) : null));
+  return progress === null ? null : <Busy inline label={t.drawing} value={progress} onCancel={() => cancelDrawing(id)} />;
+}
+
 function Head({ layer }: { layer: Layer }) {
   const t = useTexts(propTexts);
   const f = useFormat();
@@ -104,6 +111,7 @@ function Head({ layer }: { layer: Layer }) {
       <Icon name={SIGNS.get(layer.type)!} size={16} />
       <h2 className="ui-truncate font-semibold">{layer.name}</h2>
       <span className="ui-quiet ui-truncate ui-num ml-auto max-w-[55%] text-xs">{detail}</span>
+      <Drawing id={layer.id} />
     </div>
   );
 }
@@ -122,7 +130,6 @@ function Trouble({ layer }: { layer: Layer }) {
         {drawn.error && label(drawn.error)}
       </Notice>
     );
-  if (drawn.state === 'busy') return <Busy label={t.drawing} value={drawn.progress} onCancel={() => cancelDrawing(layer.id)} placeholder={null} />;
   if (d?.unavailable) return <Notice tone="warning" title={{ font: t.noFont, image: t.noImage, asset: t.noAsset }[d.unavailable]} />;
   if (d?.frame && (d.frame.overflow || d.frame.cut > 0) && layer.type === 'text')
     return (
