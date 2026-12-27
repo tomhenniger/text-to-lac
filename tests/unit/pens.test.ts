@@ -48,8 +48,9 @@ describe('Stifte', () => {
     expect(penLabel(black)).toEqual({ de: 'Fineliner 0,5 mm, Schwarz', en: 'Fine point 0.5 mm, black' });
   });
   const suite = join(homedir(), 'Library/Application Support/Bambu Suite/preset2d/BBL/pen');
-  it.skipIf(!existsSync(suite))('stimmt mit den Dateien der Suite überein', () => {
-    const files = readdirSync(suite).map((f) => JSON.parse(readFileSync(join(suite, f), 'utf8')) as { name: string; pen_width: string; pen_color_name: string[]; pen_color_value: string[] });
+  it.skipIf(!existsSync(suite))('stimmt mit den Dateien der Suite für den A2L überein', () => {
+    const all = readdirSync(suite).map((f) => JSON.parse(readFileSync(join(suite, f), 'utf8')) as { name: string; pen_width: string; pen_color_name: string[]; pen_color_value: string[]; compatible_printers: string[] });
+    const files = all.filter((f) => f.compatible_printers.includes('Bambu Lab A2L'));
     expect(files.map((f) => f.name).sort()).toEqual(PEN_PRESETS.map((p) => p.id).sort());
     for (const f of files) {
       const p = PEN_PRESETS.find((x) => x.id === f.name)!;
