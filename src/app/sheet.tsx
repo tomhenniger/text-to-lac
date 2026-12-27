@@ -14,6 +14,7 @@ import { type Stage, useStageStore } from './stage.ts';
 import { texts } from './texts.ts';
 import { useTool } from './tool.ts';
 import { sheet } from './ui-state.ts';
+import { UnderlayImage } from './underlay.tsx';
 
 const WORDS: Record<TransformKind | 'frame', readonly [string, string]> = { move: ['verschoben', 'Moved'], scale: ['skaliert', 'Resized'], rotate: ['gedreht', 'Rotated'], frame: ['neu umbrochen', 'Reflowed'] };
 
@@ -77,6 +78,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
   const t = useTexts(texts);
   const paper = useEditor((s) => s.doc.paper);
   const docId = useEditor((s) => s.doc.id);
+  const underlay = useEditor((s) => s.doc.underlay);
   const selection = useEditor((s) => s.selection);
   const scene = useScene();
   const guides = useGuides((s) => s.guides);
@@ -116,7 +118,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
       rulers={stage.rulers ?? false}
       area={stage.area ? area : null}
       {...(stage.overlays && { overlays: stage.overlays })}
-      {...(stage.under !== undefined && { under: stage.under })}
+      under={stage.under !== undefined ? stage.under : underlay && <UnderlayImage underlay={underlay} />}
       {...(stage.onActivate && { onActivate: stage.onActivate })}
       onSelect={select}
       onTransform={onTransform}

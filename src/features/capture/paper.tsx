@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { pickFiles } from '../../app/files.ts';
 import { errorLabel, notify, report } from '../../app/notify.ts';
-import { isPhoto, PHOTO_TYPES, takePhoto, useDrop, useObjectUrl } from '../../app/photo.ts';
+import { isPhoto, PHOTO_TYPES, takePhoto, useObjectUrl } from '../../app/photo.ts';
+import { PhotoDrop } from '../../app/photo-drop.tsx';
 import { go, useRoute } from '../../app/route.ts';
 import { WizardFrame } from '../../app/wizard-frame.tsx';
 import { EngineError } from '../../engine/errors.ts';
@@ -93,14 +94,10 @@ export default function Paper({ font, choice }: Session) {
     else setItems((l) => l.filter((x) => x.id !== id));
     if (picked === id) setPicked(null);
   };
-  const choose = (): Promise<void> => pickFiles(PHOTO_TYPES).then(add, report);
-  const shoot = (): Promise<void> => takePhoto().then((x) => (x ? add([x]) : undefined), report);
   const replace = async (id: string): Promise<void> => {
     const file = touch ? await takePhoto() : (await pickFiles(PHOTO_TYPES, false))[0];
     if (file) setItems((l) => l.map((x) => (x.id === id ? { ...x, file, state: { kind: 'waiting' } } : x)));
   };
-
-  const over = useDrop(add);
 
   const failed = items.filter((x) => x.state.kind === 'failed');
   const busy = items.filter((x) => x.state.kind === 'waiting' || x.state.kind === 'reading');
@@ -155,27 +152,7 @@ export default function Paper({ font, choice }: Session) {
               {t.readyText}
             </Notice>
           )}
-          <div className="cap-drop" data-over={over || undefined}>
-            {touch ? (
-              <span className="cap-shoot">
-                <Button size="lg" full icon="kamera" onClick={() => void shoot()}>
-                  {t.shoot}
-                </Button>
-                <IconButton variant="outline" size="lg" icon="bild" label={t.pick} onClick={() => void choose()} />
-              </span>
-            ) : (
-              <>
-                <Icon name="hochladen" size={22} />
-                <span>
-                  <strong>{t.drop}</strong> {t.or}{' '}
-                  <button type="button" onClick={() => void choose()}>
-                    {t.choose}
-                  </button>
-                  <span className="ui-hint block">{t.types}</span>
-                </span>
-              </>
-            )}
-          </div>
+          <PhotoDrop shoot={t.shoot} drop={t.drop} hint={t.types} onFiles={add} />
           {([['needsYou', failed], ['reading', busy], ['done', done]] as const).map(([k, list]) => list.length > 0 && (
             <section key={k} data-group={k}>
               <h2>{t[k]}</h2>

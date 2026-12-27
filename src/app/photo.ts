@@ -22,10 +22,28 @@ export function takePhoto(): Promise<File | null> {
   });
 }
 
-/** Adresse eines Bilds für `<img>`, die mit ihm wieder verschwindet. */
+const urls = new Map<Blob, { url: string; users: number }>();
+/** Adresse eines Bilds für `<img>`. Sie verfällt, sobald niemand sie mehr zeigt. */
 export function useObjectUrl(file: Blob | null): string | null {
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  const url = useMemo(() => {
+    if (!file) return null;
+    if (!urls.has(file)) urls.set(file, { url: URL.createObjectURL(file), users: 0 });
+    return urls.get(file)!.url;
+  }, [file]);
+  useEffect(() => {
+    if (!file) return;
+    const entry = urls.get(file)!;
+    entry.users++;
+    return () => {
+      entry.users--;
+      // Beim Umhängen meldet sich der Nächste noch im selben Atemzug an.
+      setTimeout(() => {
+        if (entry.users || urls.get(file) !== entry) return;
+        URL.revokeObjectURL(entry.url);
+        urls.delete(file);
+      });
+    };
+  }, [file]);
   return url;
 }
 
