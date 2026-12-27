@@ -21,10 +21,10 @@ export function useProof(font: HandFont | null, text: string, size: number, widt
 }
 
 /** Zeigt ihn auf Papier: Eigenes blau, Ergänztes blass. */
-export function ProofView({ proof, w, h, x = 0, y = 0, label, pen = 0.5, className = '' }: { proof: Trial | null; w: number; h: number; x?: number; y?: number; label: string; pen?: number; className?: string }) {
+export function ProofView({ proof, w, h, x = 0, y = 0, label, pen = 0.5, color, className = '' }: { proof: Trial | null; w: number; h: number; x?: number; y?: number; label: string; pen?: number; color?: string; className?: string }) {
   return (
     <svg className={`ui-paper cap-proof ${className}`} viewBox={`${-x} ${-y} ${w} ${h}`} role="img" aria-label={label} data-ready={proof ? '' : undefined}>
-      {proof?.groups.map((g) => g.strokes.length > 0 && <path key={g.origin} className="ui-line" d={pathData(g.strokes)} stroke={COLOR[g.origin]} strokeWidth={pen} />)}
+      {proof?.groups.map((g) => g.strokes.length > 0 && <path key={g.origin} className="ui-line" d={pathData(g.strokes)} stroke={g.origin === 'own' && color ? color : COLOR[g.origin]} strokeWidth={pen} />)}
     </svg>
   );
 }

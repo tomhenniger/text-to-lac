@@ -8,6 +8,8 @@ import { newFont, putGlyph } from '../../src/engine/font/build.ts';
 import { MM } from '../../src/features/capture/lines.ts';
 import { SHORT_TEXTS } from '../../src/engine/align/texts.ts';
 import { screenLines } from '../support/screen-sample.ts';
+import { createProofSheet } from '../../src/engine/proof/sheet.ts';
+import { complete, handLines, ownFont, proofPhoto } from '../support/proof.ts';
 import { filled, request } from '../support/page.ts';
 import { APP, expect, test } from './fixtures.ts';
 import { handOf, writeAt, writeCells } from './pen.ts';
@@ -247,4 +249,60 @@ test('Textprobe: kurzer Text, mittendrin neu laden, zuordnen, Grenze ziehen, üb
   await expect(page.getByRole('button', { name: /^e, \d+ Formen/ })).toBeVisible();
   await page.goto(`${APP}/app/?ansicht=erfassen&schritt=zuordnen&quelle=screen`);
   await expect(page.getByText(/Hier liegt keine Textprobe/)).toBeVisible();
+});
+
+test('Prüfblatt: ausgeben, Foto auswerten, übernehmen, widerrufen, raten', async ({ page }) => {
+  test.setTimeout(120_000);
+  const all = await ownFont('EMSNixish');
+  // Steuerzeichen der eingebauten Schrift nimmt eine Schriftdatei nicht an.
+  const font = { ...all, glyphs: all.glyphs.filter((g) => /^[\p{L}\p{N}\p{P}\p{S}]+$/u.test(g.key)) };
+  await open(page, '?ansicht=erfassen&schritt=schriften');
+  const loads = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Aus Datei laden' }).click();
+  await (await loads).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(font)) }]);
+  await page.getByRole('button', { name: 'Mehr zu „Meine Handschrift“' }).click();
+  await page.getByRole('menuitem', { name: 'Prüfblatt' }).click();
+  await expect(page.getByRole('heading', { name: 'Wie gut trifft der Stift deine Schrift?' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Vorschau des Prüfblatts' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Ausgefülltes Blatt einlesen' })).toBeDisabled();
+  await axe(page);
+  await page.getByRole('button', { name: 'Für Bambu Suite ausgeben' }).click();
+  await expect(page).toHaveURL(/ansicht=export/);
+
+  // Dasselbe Blatt, von Hand ausgefüllt und fotografiert.
+  const day = await page.evaluate(() => [new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate()].map((v) => String(v).padStart(2, '0')).join('-'));
+  const face = await complete(font);
+  const made = createProofSheet({ face, lang: 'de', format: 'A4', seed: 4711, pen: { color: '#000000', width: 0.3, kind: 'fine' }, date: day });
+  const photo = Buffer.from(await encodePng(proofPhoto(made, handLines(made.plan, face, { slantDeg: 8 }, 2))));
+  await page.goBack();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Ausgefülltes Blatt einlesen' }).click();
+  await (await chooser).setFiles([{ name: 'blatt.png', mimeType: 'image/png', buffer: photo }]);
+  await expect(page.getByRole('heading', { name: 'Das ist anders' })).toBeVisible({ timeout: 60_000 });
+  const slant = page.getByRole('switch', { name: /neigt sich stärker nach rechts/ });
+  await expect(slant).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText(/\d %.*Ähnlich|Note/)).toHaveCount(0);
+  await axe(page);
+  const apply = page.getByRole('button', { name: 'Übernehmen' });
+  for (const s of await page.getByRole('switch', { checked: true }).all()) await s.click();
+  await expect(apply).toBeDisabled();
+  await slant.click();
+  await apply.click();
+  await expect(page.getByText('Deine Schrift ist angepasst.')).toBeVisible();
+  await expect(slant).toBeDisabled();
+  await page.getByRole('button', { name: 'Widerrufen' }).click();
+  await expect(apply).toBeEnabled();
+
+  await page.getByRole('radio', { name: 'Ratespiel' }).click();
+  await expect(page.getByText(/^Wort 1 von \d$/)).toBeVisible();
+  await axe(page);
+  const rounds = Number((await page.getByText(/^Wort 1 von \d$/).textContent())!.at(-1));
+  for (let i = 1; i <= rounds; i++) {
+    await page.getByRole('button', { name: /, erste Karte$/ }).press('Enter');
+    await expect(page.getByText(/Stimmt, das ist deins\.|Das war der Stift\.|Du hast \d von/)).toBeVisible();
+    if (i < rounds) await page.getByRole('button', { name: 'Nächstes Wort' }).click();
+  }
+  await expect(page.getByText(new RegExp(`Du hast \\d von ${rounds} erkannt`))).toBeVisible();
+  await page.getByRole('button', { name: 'Noch einmal' }).click();
+  await expect(page.getByText(/^Wort 1 von \d$/)).toBeVisible();
 });

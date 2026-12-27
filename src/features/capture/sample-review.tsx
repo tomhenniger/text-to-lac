@@ -24,6 +24,7 @@ import { useSize } from './parts.tsx';
 import { ProofView, useProof } from './proof.tsx';
 import { dropSample, loadSample, type StoredSample } from './sample.ts';
 import { texts } from './sample-texts.ts';
+import { keepWords } from './sheet-store.ts';
 import { createFont, type Session, step } from './session.ts';
 import { texts as frame } from './texts.ts';
 
@@ -144,6 +145,7 @@ function Ready({ sample, font, match, result }: { sample: StoredSample; font: Ha
     try {
       const to = font ?? (await createFont('sample'));
       await changeFont(to.id, (old) => harvest(result, sample.strokes, old, options).font);
+      await keepWords(to.id, result, sample.strokes, to.metrics.cap / to.metrics.xHeight);
       await dropSample(sample.source);
       step('pruefen', { font: to.id, quelle: null, laenge: null });
     } finally {
