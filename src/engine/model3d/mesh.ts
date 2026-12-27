@@ -25,6 +25,8 @@ export interface EdgeTable {
   f1: Int32Array;
   /** Knick in Grad, 0 = eben; offene und mehrfach belegte Kanten zählen als 180. Unabhängig vom Drehsinn der Flächen. */
   bend: Float32Array;
+  /** So viele Dreiecke sind in die Kanten eingegangen; danach folgen nur noch Schnittflächen. */
+  faces: number;
 }
 
 export interface MeshReport {
@@ -225,7 +227,7 @@ function* edgeTable(tri: Uint32Array, pos: Float64Array): Job<EdgeTable> {
   }
   const bend = new Float32Array(n).fill(180);
   for (let e = 0; e < n; e++) if (f1[e]! >= 0) bend[e] = bendAt(tri, pos, a[e]!, b[e]!, f0[e]!, f1[e]!);
-  return { a: a.slice(0, n), b: b.slice(0, n), f0: f0.slice(0, n), f1: f1.slice(0, n), bend };
+  return { a: a.slice(0, n), b: b.slice(0, n), f0: f0.slice(0, n), f1: f1.slice(0, n), bend, faces: m / 3 };
 }
 
 /** Die Ecke von Dreieck `t`, die weder `a` noch `b` ist. */

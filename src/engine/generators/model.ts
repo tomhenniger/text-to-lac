@@ -1,0 +1,262 @@
+import { type Job, part } from '../job.ts';
+import { cameraAt } from '../model3d/camera.ts';
+import { coarsen, type Mesh, yUpToZUp } from '../model3d/mesh.ts';
+import { renderView, type SectionPlane, type Shading, type ViewStyle } from '../model3d/render.ts';
+import { gridSheet, type GridView, technicalSheet } from '../model3d/sheet.ts';
+import { bool, flag, label, num, number, type ParamValues, select, str, text } from '../params.ts';
+import type { Drawing } from '../types.ts';
+import { bbox, mapStrokes } from '../geometry.ts';
+import { drawing, type Generator, missing } from './types.ts';
+
+const SHADINGS = [
+  ['none', 'Keine', 'None'],
+  ['hatch', 'Schraffur', 'Hatching'],
+  ['cross', 'Kreuzschraffur', 'Cross-hatching'],
+  ['surface', 'Entlang der Oberfläche', 'Along the surface'],
+  ['stipple', 'Punkte', 'Stippling'],
+] as const satisfies readonly [Shading, string, string][];
+
+const single = { visibleIf: { key: 'layout', in: ['single'] } };
+const sheet = { visibleIf: { key: 'layout', in: ['technical'] } };
+const grid = { visibleIf: { key: 'layout', in: ['grid'] } };
+const turning = { visibleIf: { key: 'layout', in: ['single', 'grid'] } };
+const shaded = { visibleIf: { key: 'shading', in: ['hatch', 'cross', 'surface', 'stipple'] } };
+
+/** Eigene Ansichten: je Zeile „Drehung Neigung [Stil] [Beschriftung]“, etwa „45 30 cross von vorn“. */
+export function parseViews(source: string): { yaw: number; pitch: number; shading: Shading | null; caption: string }[] {
+  return source
+    .split(/[\n;]/)
+    .map((l) => /^\s*(-?\d{1,3}(?:\.\d+)?)[\s/]+(-?\d{1,2}(?:\.\d+)?)(?:\s+(none|hatch|cross|surface|stipple)\b)?\s*(.*)$/.exec(l))
+    .filter((m) => m !== null)
+    .slice(0, 24)
+    .map((m) => ({ yaw: Number(m[1]), pitch: Number(m[2]), shading: (m[3] as Shading | undefined) ?? null, caption: m[4]!.trim().slice(0, 40) }));
+}
+
+/** Für eine Oberfläche, die Ansichten einzeln sammelt. */
+export const formatViews = (views: readonly { yaw: number; pitch: number; shading: Shading | null; caption: string }[]): string =>
+  views.map((v) => [v.yaw, v.pitch, v.shading ?? '', v.caption].filter((x) => x !== '').join(' ')).join('\n');
+
+function styleOf(v: ParamValues): ViewStyle {
+  return {
+    outline: flag(v, 'outline'),
+    outlineWeight: num(v, 'outlineWeight'),
+    edges: flag(v, 'edges'),
+    crease: num(v, 'crease'),
+    hidden: str(v, 'hidden') as ViewStyle['hidden'],
+    shading: str(v, 'shading') as Shading,
+    light: { yaw: num(v, 'lightYaw'), pitch: num(v, 'lightPitch') },
+    contrast: num(v, 'contrast'),
+    density: num(v, 'density'),
+    shadow: flag(v, 'shadow'),
+    angle: num(v, 'hatchAngle'),
+    seed: num(v, 'seed'),
+  };
+}
+
+const PREVIEW_TRIANGLES = 12_000;
+const coarse = new WeakMap<Mesh, Mesh>();
+const turned = new WeakMap<Mesh, Mesh>();
+
+function* prepare(m: Mesh, zUp: boolean, preview: boolean): Job<Mesh> {
+  let mesh = m;
+  if (!zUp) {
+    mesh = turned.get(m) ?? yUpToZUp(m);
+    turned.set(m, mesh);
+  }
+  if (!preview) return mesh;
+  const small = coarse.get(mesh) ?? (yield* coarsen(mesh, PREVIEW_TRIANGLES));
+  coarse.set(mesh, small);
+  return small;
+}
+
+export const model: Generator = {
+  id: 'model',
+  label: label('3D-Modell', '3D model'),
+  hint: label(
+    'STL, OBJ oder 3MF als Zeichnung: eine Ansicht, ein technisches Blatt oder mehrere Ansichten im Raster.',
+    'STL, OBJ or 3MF as a drawing: one view, a technical sheet or several views in a grid.',
+  ),
+  category: 'model',
+  needs: 'model',
+  params: [
+    select(
+      'layout',
+      label('Blatt', 'Sheet'),
+      [
+        ['single', 'Eine Ansicht', 'Single view'],
+        ['technical', 'Technische Zeichnung', 'Technical drawing'],
+        ['grid', 'Mehrere Ansichten', 'Several views'],
+      ],
+      'single',
+    ),
+    number('size', label('Größe', 'Size'), 20, 280, 1, 120, 'mm', { v1: 'inpSize', ...single }),
+    number('w', label('Blattbreite', 'Sheet width'), 60, 300, 1, 277, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
+    number('h', label('Blatthöhe', 'Sheet height'), 60, 255, 1, 190, 'mm', { visibleIf: { key: 'layout', in: ['technical', 'grid'] } }),
+    number('yaw', label('Drehung', 'Rotation'), -180, 180, 1, 35, '°', turning),
+    number('pitch', label('Neigung', 'Tilt'), -90, 90, 1, 25, '°', turning),
+    number('roll', label('Rollen', 'Roll'), -180, 180, 1, 0, '°', turning),
+    number('perspective', label('Perspektive', 'Perspective'), 0, 100, 1, 0, '%', {
+      hint: label('0 = parallel, sonst je größer, desto näher steht der Betrachter.', '0 = parallel; the higher, the closer the viewer.'),
+      ...turning,
+    }),
+    bool('zUp', label('Z zeigt nach oben', 'Z points up'), true, { v1: 'inpModelZup' }),
+
+    bool('outline', label('Umriss', 'Outline'), true, { v1: 'inpModelSilhouette' }),
+    number('outlineWeight', label('Außenkontur', 'Outer contour'), 1, 3, 1, 2, '×', { visibleIf: { key: 'outline', in: [true] } }),
+    bool('edges', label('Kanten', 'Edges'), true),
+    number('crease', label('Kanten ab Knick', 'Edges from angle'), 1, 90, 1, 35, '°', { v1: 'inpModelCrease' }),
+    select(
+      'hidden',
+      label('Verdeckte Linien', 'Hidden lines'),
+      [
+        ['none', 'Weglassen', 'Omit'],
+        ['dashed', 'Gestrichelt', 'Dashed'],
+        ['solid', 'Alle zeichnen (Drahtgitter)', 'Draw all (wireframe)'],
+      ],
+      'none',
+      { v1: 'inpModelHidden' },
+    ),
+
+    select('shading', label('Schattierung', 'Shading'), SHADINGS, 'hatch'),
+    number('lightYaw', label('Licht von links/rechts', 'Light from left/right'), -180, 180, 5, -40, '°', shaded),
+    number('lightPitch', label('Licht von oben', 'Light from above'), 5, 90, 5, 45, '°', shaded),
+    number('density', label('Dichte', 'Density'), 0.4, 2, 0.1, 1, '×', shaded),
+    number('contrast', label('Kontrast', 'Contrast'), 0.4, 2.5, 0.1, 1, '×', shaded),
+    number('hatchAngle', label('Richtung der Schraffur', 'Hatching angle'), -90, 90, 5, -45, '°', { visibleIf: { key: 'shading', in: ['hatch', 'cross'] } }),
+    bool('shadow', label('Schlagschatten', 'Cast shadow'), true, shaded),
+    number('seed', label('Startwert', 'Seed'), 1, 9999, 1, 1, '', { visibleIf: { key: 'shading', in: ['stipple'] } }),
+
+    select(
+      'section',
+      label('Schnitt', 'Section'),
+      [
+        ['none', 'Kein Schnitt', 'None'],
+        ['x', 'Längs, von der Seite gesehen', 'Lengthwise, seen from the side'],
+        ['y', 'Quer, von vorn gesehen', 'Crosswise, seen from the front'],
+        ['z', 'Waagerecht, von oben gesehen', 'Horizontal, seen from above'],
+      ],
+      'none',
+      single,
+    ),
+    bool('sheetSection', label('Seitenansicht als Schnitt A–A', 'Side view as section A–A'), false, sheet),
+    number('sectionAt', label('Lage des Schnitts', 'Position of the section'), 2, 98, 1, 50, '%'),
+
+    select(
+      'scale',
+      label('Maßstab', 'Scale'),
+      [
+        ['auto', 'Größter passender', 'Largest that fits'],
+        ...[10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01].map((s): [string, string, string] => {
+          const t = s >= 1 ? `${s}:1` : `1:${1 / s}`;
+          return [String(s), t, t];
+        }),
+      ],
+      'auto',
+      sheet,
+    ),
+    select(
+      'method',
+      label('Anordnung', 'Arrangement'),
+      [
+        ['first', 'Europa (Projektionsmethode 1)', 'Europe (first angle)'],
+        ['third', 'USA (Projektionsmethode 3)', 'USA (third angle)'],
+      ],
+      'first',
+      sheet,
+    ),
+    bool('dimensions', label('Hauptmaße', 'Overall dimensions'), true, sheet),
+    bool('frame', label('Rahmen', 'Frame'), true, sheet),
+    bool('titleBlock', label('Schriftfeld', 'Title block'), true, sheet),
+    text('title', label('Benennung', 'Title'), '', { maxLength: 60, visibleIf: { key: 'titleBlock', in: [true] } }),
+    text('author', label('Gezeichnet von', 'Drawn by'), '', { maxLength: 40, visibleIf: { key: 'titleBlock', in: [true] } }),
+    text('date', label('Datum', 'Date'), '', { maxLength: 20, visibleIf: { key: 'titleBlock', in: [true] } }),
+
+    number('count', label('Ansichten', 'Views'), 1, 24, 1, 8, '', grid),
+    number('columns', label('Spalten', 'Columns'), 1, 8, 1, 4, '', grid),
+    number('gap', label('Abstand', 'Gap'), 0, 40, 1, 10, 'mm', grid),
+    number('turn', label('Drehung insgesamt', 'Total rotation'), 0, 360, 5, 360, '°', grid),
+    text('views', label('Eigene Ansichten', 'Custom views'), '', {
+      maxLength: 1500,
+      multiline: true,
+      placeholder: '0 0 hatch\n90 0\n45 35 cross',
+      hint: label(
+        'Je Zeile: Drehung, Neigung, dann wahlweise Stil (none, hatch, cross, surface, stipple) und Beschriftung.',
+        'Per line: rotation, tilt, then optionally a style (none, hatch, cross, surface, stipple) and a caption.',
+      ),
+      ...grid,
+    }),
+  ],
+  presets: [
+    { id: 'drawing', label: label('Schraffierte Zeichnung', 'Hatched drawing'), values: { layout: 'single', shading: 'hatch', shadow: true, hidden: 'none' } },
+    { id: 'engraving', label: label('Kupferstich', 'Engraving'), values: { layout: 'single', shading: 'surface', density: 1.2, shadow: true, hidden: 'none', edges: false } },
+    { id: 'blueprint', label: label('Technische Zeichnung', 'Technical drawing'), values: { layout: 'technical', hidden: 'dashed', shading: 'none', outlineWeight: 2, crease: 25 } },
+    {
+      id: 'turnaround',
+      label: label('Drehfolge', 'Turnaround'),
+      values: { layout: 'grid', count: 8, columns: 4, shading: 'cross', shadow: false, hidden: 'none', pitch: 15, outlineWeight: 1 },
+    },
+  ],
+  *draw(v, c): Job<Drawing> {
+    if (!c.model) throw missing('model');
+    const preview = c.quality === 'preview';
+    const mesh = yield* part(prepare(c.model, flag(v, 'zUp'), preview), 0, 0.05);
+    let style = styleOf(v);
+    // Beim Drehen zählt die Form: Punkte und Schatten kommen erst mit dem fertigen Bild.
+    if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shadow: false, shading: style.shading === 'stipple' ? 'hatch' : style.shading, density: Math.min(0.7, style.density) };
+    const pen = c.pen;
+    const distance = num(v, 'perspective') > 0 ? 8 / (1 + num(v, 'perspective') * 0.06) : null;
+    const [w, h] = [num(v, 'w'), num(v, 'h')];
+    const layout = str(v, 'layout');
+    if (layout === 'technical') {
+      const plain: ViewStyle = { ...style, shading: 'none', shadow: false };
+      const r = yield* part(
+        technicalSheet(
+          mesh,
+          {
+            w,
+            h,
+            scale: str(v, 'scale') === 'auto' ? null : Number(str(v, 'scale')),
+            method: str(v, 'method') as 'first' | 'third',
+            dimensions: flag(v, 'dimensions'),
+            frame: flag(v, 'frame'),
+            titleBlock: flag(v, 'titleBlock'),
+            section: flag(v, 'sheetSection') ? num(v, 'sectionAt') / 100 : null,
+            ortho: plain,
+            iso: { ...style, hidden: 'none', shadow: false },
+            text: { title: str(v, 'title'), author: str(v, 'author'), date: str(v, 'date') },
+          },
+          pen,
+          c.lang,
+          c.lettering,
+        ),
+        0.05,
+        1,
+      );
+      return drawing(r.strokes, w, h);
+    }
+    if (layout === 'grid') {
+      const custom = parseViews(str(v, 'views'));
+      const n = num(v, 'count');
+      const total = num(v, 'turn');
+      const views: GridView[] = custom.length
+        ? custom.map((q) => ({ yaw: q.yaw, pitch: q.pitch, roll: 0, caption: q.caption, style: { ...style, shading: q.shading ?? style.shading } }))
+        : Array.from({ length: n }, (_, i) => ({ yaw: num(v, 'yaw') + (total * i) / (total === 360 ? n : Math.max(1, n - 1)), pitch: num(v, 'pitch'), roll: num(v, 'roll'), caption: '', style }));
+      const r = yield* part(gridSheet(mesh, { w, h, columns: num(v, 'columns'), gap: num(v, 'gap'), distance, views }, pen, c.lettering), 0.05, 1);
+      return drawing(r.strokes, w, h);
+    }
+    const camera = cameraAt(num(v, 'yaw'), num(v, 'pitch'), num(v, 'roll'), distance);
+    const size = num(v, 'size');
+    // Umkugel statt Rahmen: Beim Drehen bleiben Größe und Lage ruhig.
+    const scale = size / mesh.size;
+    const axis = 'xyz'.indexOf(str(v, 'section'));
+    const plane: SectionPlane | null = axis >= 0 ? { axis: axis as 0 | 1 | 2, at: num(v, 'sectionAt') / 100 } : null;
+    const r = yield* part(renderView(mesh, camera, scale, style, pen, plane), 0.05, 1);
+    const ink = bbox(r.strokes) ?? r.box;
+    const half = { x: Math.max(size / 2, -ink.minX, ink.maxX), y: Math.max(size / 2, -ink.minY, ink.maxY) };
+    return drawing(
+      mapStrokes(r.strokes, ([x, y]) => [x + half.x, y + half.y]),
+      half.x * 2,
+      half.y * 2,
+    );
+  },
+};

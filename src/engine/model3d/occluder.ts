@@ -218,7 +218,7 @@ export class Occluder {
   }
 }
 
-function merge(list: Interval[]): Interval[] {
+export function merge(list: Interval[]): Interval[] {
   list.sort((a, b) => a[0] - b[0]);
   const out: Interval[] = [list[0]!];
   for (const [from, to] of list) {
