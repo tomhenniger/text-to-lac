@@ -123,6 +123,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Datei direkt nach dem Laden geöffnet:** Das letzte Projekt legte sich darüber. Jetzt bleibt die geöffnete Datei samt Auswahl stehen.
 - **Klick auf eine Ebene ging ins Leere,** wenn die Liste im selben Moment weiterrückte. Beim ersten Klick springt sie auch nicht mehr.
 - **Lupe beim Ziehen der Ecken:** Sie erschien ab der zweiten Ecke erst nach einem Klick. Jetzt ist sie bei jeder Ecke sofort da.
+- **Ruckeln bei sehr viel Tinte:** Die rote Tinte dort, wo der Stift nicht hinkommt, wird nur noch gezeichnet, soweit sie zu sehen ist.
+- **Text im Foto ging verloren:** Wer schnell ins nächste Feld wechselte, während die Schrift noch lud, überschrieb damit den Text davor. Jetzt bleibt jeder an seiner Stelle.
 - **Mulden in 3D-Modellen:** Ihr Rand riss dort ab, wo sie flach auslaufen. Jetzt ist er durchgehend gezeichnet.
 
 ## Sonstiges
