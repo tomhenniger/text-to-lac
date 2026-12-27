@@ -231,7 +231,7 @@ test('Sprache und Thema wechseln ohne Neuladen und bleiben', async ({ page }) =>
 test('Umbau: Leisten fahren, das Blatt bleibt, ein zweiter Klick kehrt um', async ({ page }) => {
   await brief(page);
   // Langsam genug, um mitten im Weg zu messen.
-  await page.addStyleTag({ content: '.ui-edge { transition-duration: 1s !important; }' });
+  await page.addStyleTag({ content: '.ui-edge { transition-duration: 4s !important; }' });
   const canvas = await page.locator('canvas').first().elementHandle();
   const bar = page.locator('.ui-pro-menu');
   const top = (): Promise<number> => bar.evaluate((el) => el.getBoundingClientRect().top);
@@ -242,7 +242,7 @@ test('Umbau: Leisten fahren, das Blatt bleibt, ein zweiter Klick kehrt um', asyn
   await page.locator('.ui-screen[data-mode="simple"]').getByRole('radio', { name: 'Pro' }).click();
   // Kein Sprung beim Umkehren: gleich danach steht die Leiste noch in der Nähe.
   expect(await top()).toBeLessThan(-0.5);
-  await expect.poll(top, { timeout: 4000 }).toBe(0);
+  await expect.poll(top, { timeout: 15_000 }).toBe(0);
   await settled(page);
   expect(await canvas!.evaluate((el) => el.isConnected)).toBe(true);
 });

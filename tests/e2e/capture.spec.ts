@@ -168,6 +168,8 @@ test('Papier: Fotos bleiben im Browser, fehlende Ecke erklärt, dann prüfen, si
   await expect(page).toHaveURL(/ansicht=text/);
   await expect(page.locator('.ui-screen[data-state="in"] textarea').first()).toBeVisible();
 
+  // Erst wenn alles geladen ist: Ein abgebrochener Import wäre ein Konsolenfehler.
+  await page.waitForLoadState('networkidle');
   // In der Verwaltung: löschen und zurückholen.
   await open(page, '?ansicht=erfassen&schritt=schriften');
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Alltagsschrift');

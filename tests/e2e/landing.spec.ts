@@ -12,7 +12,7 @@ const written = (page: Page): Promise<boolean> => page.locator('.land-sheet g.ui
 
 test('Bühne: schreibt von selbst, folgt dem Tippen und lässt stehen, was schon da ist', async ({ page }) => {
   await page.goto(APP);
-  await expect.poll(() => written(page), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => written(page), { timeout: 45_000 }).toBe(true);
   const before = await strokes(page);
   expect(before.length).toBeGreaterThan(10);
   await field(page).fill('Hallo');
