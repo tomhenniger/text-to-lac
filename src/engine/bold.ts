@@ -1,3 +1,4 @@
+import { EngineError } from './errors.ts';
 import { bbox, dist, isClosed, simplify, strokeLength, subdivide } from './geometry.ts';
 import { contours } from './imaging/contours.ts';
 import { drawLine, type Field, field } from './imaging/raster.ts';
@@ -5,6 +6,8 @@ import type { Point, Stroke } from './types.ts';
 
 /** Abstand benachbarter Züge in Stiftbreiten: etwas Überdeckung, damit nichts durchscheint, aber kein Aufweichen. */
 const PITCH = 0.75;
+/** Punkte, die Mehrfachzüge höchstens ergeben. Eine volle A4-Seite kommt auf unter eine Million. */
+const MAX_POINTS = 4e6;
 
 /** Züge nebeneinander, bis die Strichstärke erreicht ist. */
 export const passes = (width: number, pen: number): number => (width <= pen * 1.05 ? 1 : Math.ceil((width - pen) / (pen * PITCH) - 1e-6) + 1);
@@ -13,6 +16,11 @@ export const passes = (width: number, pen: number): number => (width <= pen * 1.
 export function thickenStrokes(strokes: readonly Stroke[], width: number, pen: number): Stroke[] {
   const n = passes(width, pen);
   if (n === 1) return [...strokes];
+  if ((n * strokes.reduce((sum, s) => sum + strokeLength(s), 0)) / (pen * 0.6) > MAX_POINTS)
+    throw new EngineError('too-many-passes', {
+      de: 'Für diese Strichstärke bräuchte der Stift zu viele Züge. Nimm einen breiteren Stift oder eine kleinere Strichstärke.',
+      en: 'This stroke weight would take the pen too many passes. Use a wider pen or a lower stroke weight.',
+    });
   const reach = (width - pen) / 2;
   const step = (2 * reach) / (n - 1);
   /** Abstände der Züge von der Mitte; bei ungerader Zahl liegt einer darauf. */

@@ -141,7 +141,7 @@ const markList: Check<PenMark[]> = (v, at, n) => {
   return marks;
 };
 const textPens = object<TextPens>({ marks: markList, auto: orNull(object<PenCycle>({ by: oneOf('line', 'word', 'letter'), order: oneOf('cycle', 'random'), pens: list(pen, 100) })) });
-const textFrame = object<TextFrame>({ height: num(1, 5000), fit: bool, maxSize: num(0.5, 500), align: oneOf('top', 'middle', 'bottom') });
+const textFrame = object<TextFrame>({ height: num(1, 5000), fit: bool, maxSize: num(0.5, 500), align: oneOf('top', 'middle', 'bottom'), keepLines: maybe(bool) });
 const variation = object<Variation>({ rotation: num(0, 90), size: num(0, 1), baseline: num(0, 2), spacing: num(0, 2), wobble: num(0, 1), drift: num(0, 1), slant: num(0, 60) });
 const anchor = object<BezierAnchor>({ x: num(-COORD, COORD), y: num(-COORD, COORD), in: orNull(point), out: orNull(point) });
 const pathItem: Check<PathItem> = (v, at, n) => {

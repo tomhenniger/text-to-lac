@@ -12,7 +12,7 @@ import { stipple } from '../imaging/stipple.ts';
 import { hexToRgb } from '../output/lac.ts';
 import { bool, flag, label as L, num, number, type Param, type ParamValues, resolveParams, str, text } from '../params.ts';
 import { rngAt } from '../rng.ts';
-import { SOLID } from '../svg/index.ts';
+import { penSpacing, SOLID } from '../svg/index.ts';
 import type { Drawing, Label, Point, Stroke } from '../types.ts';
 
 export type PhotoStyle = 'hatch' | 'cross' | 'squiggle' | 'spiral' | 'ascii' | 'contour' | 'lineart' | 'fill' | 'stipple';
@@ -96,9 +96,9 @@ type Tone = (x: number, y: number) => number;
 export function photoStrokes(img: Rgba, input: PhotoInput): Drawing {
   const style = photoStyle(input.style);
   const resolved = resolveParams(style.params, input.params);
-  const p = resolved.matchPen ? { ...resolved, spacing: (input.penWidth ?? 0.5) * PITCH[style.id]! } : resolved;
   const w = input.width;
   const h = (w * img.h) / img.w;
+  const p = resolved.matchPen ? { ...resolved, spacing: penSpacing(input.penWidth ?? 0.5, PITCH[style.id]!, w, h) } : resolved;
   const small = shrink(img, MAX_PIXELS_LONGEST);
   const gray = toGray(small);
   const colors = input.palette.filter((c) => /^#[0-9a-f]{6}$/i.test(c));

@@ -7,7 +7,7 @@ import { buildLac } from '../../src/engine/output/lac.ts';
 import { fillOccasion, letterDate, OCCASIONS, occasionPaper, reachableFields } from '../../src/engine/occasions.ts';
 import { newDoc, newPaper, PAPERS } from '../../src/engine/papers.ts';
 import { alignShift, frameText, layerBox, pageText, placePaper, pointText, snap, snapLines, writableArea } from '../../src/engine/place.ts';
-import { drawLayer, inkWidth, placeLayers, type Sources } from '../../src/engine/plot/document.ts';
+import { drawLayer, inkWidth, layoutLayer, placeLayers, type Sources } from '../../src/engine/plot/document.ts';
 import { readableSize } from '../../src/engine/text/frame.ts';
 import type { Lang, Layer, LayerBase, Paper, Pen, TextLayer, Transform } from '../../src/engine/types.ts';
 
@@ -69,6 +69,20 @@ describe('Einpassen', () => {
     const split = fit(WORD, 40, 60);
     expect(split.frame).toMatchObject({ cut: 0, overflow: false });
     expect(split.frame!.size).toBeGreaterThanOrEqual(2);
+  });
+  it('zerteilt neben einem zu langen Wort kein anderes', () => {
+    const { layer, frame } = fit(`Hallo ${WORD} Geburtstag`, 40, 90);
+    expect(frame!.cut).toBe(0);
+    const { glyphs } = layoutLayer(layer, face, paper);
+    const line = (from: number, n: number): number => new Set(glyphs.filter((g) => g.index >= from && g.index < from + n).map((g) => g.line)).size;
+    expect([line(0, 5), line(6 + WORD.length + 1, 10)]).toEqual([1, 1]);
+  });
+  it('hält Zeilen ganz, solange sie lesbar bleiben', () => {
+    const lines = (w: number, keepLines: boolean): number => {
+      const { layer } = fit('Erika Mustermann\nMusterstraße 12\n12345 Musterstadt', w, 50, {});
+      return layoutLayer({ ...layer, frame: { ...layer.frame!, keepLines } }, face, paper).lines.length;
+    };
+    expect([lines(80, false) > 3, lines(80, true), lines(20, true) > 3]).toEqual([true, 3, true]);
   });
   it('lässt weg und meldet, was selbst klein nicht passt', () => {
     const d = fit(TEXTS['viel zu lang']!, 60, 30);
@@ -153,6 +167,8 @@ describe('Anlässe', () => {
       expect(layers).toHaveLength(ok.size);
       const drawings = new Map(layers.map((l) => [l.id, drawLayer(l, paper, source())]));
       for (const [k, d] of drawings) expect([k, d.frame!.cut, d.missing]).toEqual([k, 0, []]);
+      // Anschriften stehen Zeile für Zeile so da, wie man sie schreibt.
+      for (const l of layers) if (l.type === 'text' && l.frame!.keepLines) expect([l.id, layoutLayer(l, face, paper).lines.length]).toEqual([l.id, l.text.split('\n').length]);
       expect(findViolations(placeLayers({ ...newDoc('d', '', paper), layers }, drawings))).toEqual([]);
     }
   });

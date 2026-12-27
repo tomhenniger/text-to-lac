@@ -47,8 +47,10 @@ export interface TextLayout {
   overflow: boolean;
   /** Zeichen, die beim Einpassen weggelassen sind, weil sie selbst in lesbarer Mindestgröße nicht hineinpassen. */
   cut: number;
-  /** Ein Wort ist mitten im Umbruch zerteilt. */
-  broken: boolean;
+  /** Wörter, die mitten im Umbruch zerteilt sind. */
+  broken: number;
+  /** Zeilen, die erst der Umbruch erzeugt hat. */
+  wraps: number;
   w: number;
   h: number;
 }
@@ -134,7 +136,8 @@ function setText(t: Omit<TextLayer, 'type'>, face: FontFace, ruling: RulingConte
     size: t.size,
     overflow: false,
     cut: all.slice(rows.length).flat().reduce((n, i) => n + (i.space ? 0 : i.length), 0),
-    broken: wrapped.some((p) => p.broken),
+    broken: wrapped.reduce((n, p) => n + p.broken, 0),
+    wraps: all.length - wrapped.length,
     w,
     h: lines.length ? lines[lines.length - 1]!.baseline + t.size * 0.35 : 0,
   };
@@ -238,9 +241,11 @@ function pick(variants: readonly Glyph[], position: GlyphPosition, last: number 
 }
 
 /** Bricht an Leerzeichen und nach Bindestrichen um; zu lange Wörter zwischen zwei Zeichen. */
-function wrap(items: Item[], width: number | null): { rows: Item[][]; broken: boolean } {
-  if (!width || !(width > 0)) return { rows: [items], broken: false };
-  let broken = false;
+function wrap(items: Item[], width: number | null): { rows: Item[][]; broken: number } {
+  if (!width || !(width > 0)) return { rows: [items], broken: 0 };
+  let broken = 0;
+  /** Das laufende Wort ist schon gezählt. */
+  let split = false;
   const rows: Item[][] = [];
   let row: Item[] = [];
   let used = 0;
@@ -249,7 +254,8 @@ function wrap(items: Item[], width: number | null): { rows: Item[][]; broken: bo
     if (!item.space && used + item.advance > width && row.length) {
       // Ohne Umbruchstelle passt das Wort allein nicht in die Zeile.
       const at = cut > 0 ? cut : row.length;
-      broken ||= cut <= 0;
+      if (cut <= 0 && !split) broken++;
+      split = cut <= 0;
       const rest = row.slice(at);
       rows.push(row.slice(0, at));
       row = rest;
@@ -258,7 +264,10 @@ function wrap(items: Item[], width: number | null): { rows: Item[][]; broken: bo
     }
     row.push(item);
     used += item.advance;
-    if (item.space || item.key === '-') cut = row.length;
+    if (item.space || item.key === '-') {
+      cut = row.length;
+      split = false;
+    }
   }
   rows.push(row);
   return { rows, broken };
@@ -448,5 +457,5 @@ function onCircle(items: Item[], t: Omit<TextLayer, 'type'>, scale: number, miss
   const b = bbox(glyphs.flatMap((g) => g.strokes));
   assignPens(glyphs, chars, t.pens, t.seed);
   const inked = glyphs.flatMap((g) => g.strokes.map((stroke) => ({ pen: g.pen, stroke })));
-  return { ...grouped(inked), glyphs, lines: [{ baseline: 0, x: 0, width: total }], missing, size: t.size, overflow: false, cut: 0, broken: false, w: b ? b.maxX - b.minX : 0, h: b ? b.maxY - b.minY : 0 };
+  return { ...grouped(inked), glyphs, lines: [{ baseline: 0, x: 0, width: total }], missing, size: t.size, overflow: false, cut: 0, broken: 0, wraps: 0, w: b ? b.maxX - b.minX : 0, h: b ? b.maxY - b.minY : 0 };
 }

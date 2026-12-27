@@ -6,8 +6,8 @@ Ausschnitte; `await` steht für den Aufruf in einer asynchronen Funktion.
 **Regeln**
 
 - Alles Schwere geht über den Worker (`drawing`, `tasks`), nie direkt aus `src/engine` in der Oberfläche.
-  Leicht und direkt nutzbar sind `edit`, `papers`, `params`, `font/build`, `text/*`, `plot/document`
-  (`placeLayers`, `layerSignature`), `plot/timeline`, `output/guard`, `output/picture` (`toSvg`).
+  Leicht und direkt nutzbar sind `edit`, `papers`, `params`, `font/build`, `text/*`, `pens`, `place`, `occasions`,
+  `calibration`, `plot/document` (`placeLayers`, `layerSignature`), `plot/timeline`, `output/guard`, `output/tools`, `output/picture` (`toSvg`).
 - Fehler sind `EngineError` mit `code` und fertigem Text `label.de` / `label.en`. Zeig `label` an. Ein Abbruch
   ist ein `DOMException` namens `AbortError` und kein Fehler.
 - Längen in mm auf dem Blatt (oben links), Glyphen in Font-Einheiten mit y nach oben. `.lac` und Prüfung rechnen
@@ -78,13 +78,14 @@ nächste Auftrag startet ihn neu.
 
 | Auftrag | Eingabe | Ergebnis |
 |---|---|---|
-| `draw` | Ebene, Papier | Striche je Farbe, `missing` (fehlende Zeichen), `unavailable` (Schrift, Bild oder Datei fehlt) |
+| `draw` | Ebene, Papier | Striche je Stift, `missing` (fehlende Zeichen), `unavailable` (Schrift, Bild oder Datei fehlt), bei Text mit Rahmen `frame` (Größe, `overflow`, `cut`) |
 | `scan` | Foto einer Vorlage | `ScannedPage` |
 | `detectSheet` | Bild | vier Ecken (0..1) oder `null` |
 | `palette` | Bild, Anzahl | Hex-Farben für `ImageStyleLayer.palette` |
 | `preview` | Bild, längste Kante | verkleinertes RGBA, richtig gedreht |
-| `route` | Gruppen | Gruppen mit kurzen Leerfahrten |
-| `lac`, `png` | Gruppen | Bytes |
+| `route` | Gruppen | nach Stift sortiert, das Messer zuletzt, mit kurzen Leerfahrten |
+| `lac` | Gruppen, `offset` des Druckers | Bytes |
+| `png` | Gruppen | Bytes |
 | `template` | `SheetRequest` | PDF |
 | `checkMesh` | STL, OBJ oder 3MF, Dateiname | Dreiecke und Schäden im Netz |
 
@@ -95,20 +96,31 @@ import { layerSignature, placeLayers } from './engine/plot/document.ts';
 import { timeline } from './engine/plot/timeline.ts';
 import { clipToMachine, findViolations, shiftIntoMachine } from './engine/output/guard.ts';
 import { toSvg } from './engine/output/picture.ts';
+import { toolSteps } from './engine/output/tools.ts';
+import { printerOffset } from './store/printers.ts';
 
 const drawings = new Map([[layer.id, drawn]]);      // zwischenspeichern unter layerSignature(layer, doc.paper)
 const placed = placeLayers(doc, drawings);          // sichtbare Ebenen, Lage, Kurvenauflösung, Matte
-const problems = findViolations(placed);            // zum Markieren: layerId, Striche, mögliche Verschiebung
-const safe = problems.length ? (shiftIntoMachine(placed) ?? clipToMachine(placed)) : placed;   // nur auf Wunsch
+const offset = printerOffset();                      // eingemessener Versatz, gilt für alle vier Aufrufe
+const problems = findViolations(placed, offset);    // zum Markieren: layerId, Striche, mögliche Verschiebung
+const safe = problems.length ? (shiftIntoMachine(placed, offset) ?? clipToMachine(placed, offset)) : placed;   // nur auf Wunsch
 const groups = await tasks.run('route', { groups: safe });
 const plan = timeline(groups);                      // duration, lifts, penChanges
 const pen = plan.at(12.5);                          // Simulation: Ort, Stift unten, Gruppe, Strich, Punkt
-const lac = await tasks.run('lac', { groups });     // wirft ExportBlockedError (violations), wenn etwas übersteht
-const svg = toSvg(groups);
+const steps = toolSteps(groups);                    // Stifte in der Reihenfolge, in der man sie einsetzt
+const lac = await tasks.run('lac', { groups, offset });     // wirft ExportBlockedError (violations), wenn etwas übersteht
+const each = await Promise.all(steps.map((s) => tasks.run('lac', { groups: s.groups, offset })));   // eine Datei je Stift
+const svg = toSvg(groups);                          // echte Breiten und Farben, ohne Versatz
 ```
 
-`layerSignature` ändert sich nur, wenn die Ebene neu gezeichnet werden muss; Verschieben, Drehen und Stiftfarbe
-gehören nicht dazu. Ändert sich eine eigene Schrift, musst du die Zeichnungen ihrer Textebenen selbst verwerfen.
+`toolSteps` gehört vor den Export: `label`, `length` und zwei Hinweise. `exact: false` heißt, dass die Suite nur die
+nächstliegende Vorlage kennt. `sameInSuite` heißt, dass ein früherer Stift dieselbe Vorlage und Farbe hat; die Suite hält
+beide für einen und fragt nicht nach dem Wechsel. Dann eine Datei je Stift anbieten. `title` taugt für Dateinamen, sobald er
+durch `fileName` gegangen ist.
+
+`layerSignature` ändert sich nur, wenn die Ebene neu gezeichnet werden muss; Verschieben und Stiftfarbe gehören nicht
+dazu, Drehen, Maßstab und Stiftbreite nur, wenn Strichstärke, Zweitstrich, Rahmen oder `matchPen` davon abhängen. Ändert sich eine
+eigene Schrift, musst du die Zeichnungen ihrer Textebenen selbst verwerfen.
 Die Dauer ist reine Fahrzeit ohne Aufwärmen und Stiftwechsel.
 
 ## Text und Schriften
@@ -126,6 +138,89 @@ const layout = layoutText(content, face!);          // Kästen je Zeichen zum An
 
 Zeichen verschieben oder die Variante wechseln: Eintrag in `glyphOverrides` mit `index` und `char` aus
 `layout.glyphs`. Ganze Zeilen: `lineOffsets`.
+
+## Stifte
+
+```ts
+import { inkOf, PEN_PRESETS, penFrom, penLabel, usedPens } from './engine/pens.ts';
+import { markPen, changeText, charIndex, wordAt } from './engine/text/marks.ts';
+import { addPen, copyInk, pasteInk, pickInk, replaceEverywhere, setPen, useInk } from './store/pens.ts';
+
+const marker = penFrom(PEN_PRESETS.find((p) => p.id === 'Marker 1.0mm')!, '#F54336');   // Vorlage der Suite
+const mine: Pen = { color: '#123456', width: 0.8, name: 'Lieblingsstift' };             // eigener Stift
+addPen(mine, 'Stift angelegt');                      // im Projekt; Auswahl = PEN_PRESETS + doc.pens
+setPen(selection, marker, 'Stift');                  // null statt der Liste = alle Ebenen
+copyInk(a); pasteInk([b, c], 'Stift eingefügt');     // samt Strichstärke, Zweitstrich und Automatik
+pickInk(a, [b], 'Pipette');                          // null = auf alle
+replaceEverywhere(marker, mine, 'Überall ersetzt');  // Ebenen, Textstellen, Automatik, Zweitstriche
+editLayer(b, 'Strich', (l) => ({ ...l, lineWidth: 1.6, second: { kind: 'shadow', pen: mine, dx: 0.8, dy: 0.6, distance: 0 } }));
+```
+
+Jeder Aufruf ist ein Schritt im Verlauf; seinen Namen gibt die Oberfläche aus dem Wörterbuch mit. Gesperrte Ebenen
+bleiben, wie sie sind. `lineWidth`, `dx`, `dy` und `distance` sind mm auf dem Papier, egal wie groß die Ebene ist. „Überall
+ersetzen“ trifft keine einzeln eingefärbten Pfade und keine Foto-Paletten; die tragen nur eine Farbe, keinen Stift.
+
+**Im Text.** Stellen zählen in Zeichen, nicht in UTF-16; `charIndex(text, input.selectionStart)` rechnet um.
+
+```ts
+editLayer(id, 'Stift im Text', (l) => (l.type === 'text' ? markPen(l, from, to, marker) : l));   // null nimmt ihn zurück
+editLayer(id, 'Text', (l) => (l.type === 'text' ? changeText(l, input.value, input.selectionStart ?? undefined) : l), 'text');
+editLayer(id, 'Automatik', (l) => (l.type === 'text' ? { ...l, pens: { marks: l.pens?.marks ?? [], auto: { by: 'word', order: 'cycle', pens: [marker, mine] } } } : l));
+```
+
+Text immer über `changeText` ändern, nie direkt über `text`: Nur so bleiben Stellen und verschobene Buchstaben an ihren
+Wörtern. Markiertes geht der Automatik vor. „sch“ wird nur dort in Einzelbuchstaben zerlegt, wo eine Stelle mitten
+hindurchgeht.
+
+`matchPen` (neu an, in alten Projekten aus) leitet den Abstand von Schraffuren und Flächen aus der Stiftbreite ab.
+`isVisible` blendet den eigenen Abstand dann aus.
+
+## Platzieren
+
+```ts
+import { alignShift, frameText, layerBox, pageText, placePaper, pointText, snap, snapLines, writableArea } from './engine/place.ts';
+import { fillOccasion, letterDate, OCCASIONS, occasionPaper, reachableFields } from './engine/occasions.ts';
+import { layoutLayer } from './engine/plot/document.ts';
+
+const page = pageText('Liebe Oma, …', face, doc.paper, offset);        // Blatt wählen, lostippen: Rahmen in den Rändern
+const note = pointText('Hallo', face, doc.paper, [40, 80], offset);    // Klick; der Text läuft bis zum rechten Rand
+const box = frameText('Alles Gute', face, doc.paper, { minX: 20, minY: 60, maxX: 120, maxY: 90 }, true);   // eingepasst
+// Alle drei liefern { content, transform } für eine neue Ebene.
+const { glyphs, lines } = layoutLayer(layer, face, doc.paper);         // Satz wie gezeichnet, zum Antippen und Markieren
+
+const area = writableArea(doc.paper, offset);                          // Ränder und was der Stift erreicht
+const [dx, dy] = alignShift(layerBox(layer.transform, drawn)!, area, { h: 'center', v: 'start' });   // neun Felder
+const hit = snap(moved, snapLines(doc.paper, others), 1.5, baseline);  // Verschiebung und getroffene Linien; `from` sagt, welche
+
+const letter = OCCASIONS.find((o) => o.id === 'letter-din')!;
+const paper = occasionPaper(letter);
+const parts = fillOccasion(letter, { to: 'Erika Mustermann\n…', date: letterDate(new Date(), 'de') }, face, paper);
+```
+
+- **Rahmen** (`TextLayer.frame`): Ursprung ist die linke obere Ecke, Breite ist `width`. Mit `fit` zählt `size` nicht; die
+  gesetzte Größe steht in `drawn.frame.size`. Unter 2 mm Versalhöhe (oder der vierfachen Strichbreite) wird nicht verkleinert.
+  Passt der Text dann nicht, fehlen ganze Zeilen: `overflow` ist wahr und `cut` zählt die weggelassenen Zeichen.
+  Das muss sichtbar gemeldet werden. `keepLines` macht die Schrift lieber kleiner, als geschriebene Zeilen umzubrechen.
+- **Anlässe** nennen `label` und `sample` in beiden Sprachen, dazu `folds` für Falzlinien und `region`, um die ortsüblichen
+  zuerst zu zeigen. `reachableFields` sagt, welche Plätze der Stift erreicht; bei Etikettenbögen fehlen oben welche.
+- **Anlegeecke**: `placePaper(paper, { h: 'start', v: 'end' })` legt das Blatt an eine von neun Stellen der Matte.
+
+## Lage einmessen
+
+```ts
+import { calibrationSheet, crossAt, measuredOffset } from './engine/calibration.ts';
+import { activePrinter, choosePrinter, printerOffset, putPrinter, usePrinters } from './store/printers.ts';
+
+const sheet = await tasks.run('lac', { groups: calibrationSheet(paper, pen), offset: printerOffset() });
+const [x, y] = crossAt(paper);                       // Soll: Abstand der Kreuzmitte zur linken und oberen Blattkante
+const next = measuredOffset(paper, { left: 42, top: 59 }, printerOffset());
+await putPrinter({ ...activePrinter(), offset: next, measuredAt: now() });
+```
+
+Neuer Versatz = bisheriger + Soll − gemessen, positiv nach rechts und unten. Soll (40, 60), gemessen (42, 59), bisher
+(0, 0): Das Kreuz sitzt 2 mm zu weit rechts und 1 mm zu hoch, der Versatz wird (−2, +1). Über 20 mm wirft
+`measuredOffset` einen Fehler. Der Versatz gilt für alle Projekte an diesem Drucker, steht nicht im Dokument und nicht in der
+Gesamtsicherung. Er wirkt nur in `.lac` und in der Sperre, nicht in Vorschau, SVG und PNG.
 
 ## Handschrift erfassen
 

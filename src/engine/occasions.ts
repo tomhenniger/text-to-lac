@@ -17,6 +17,8 @@ export interface OccasionField {
   size: number;
   align?: TextLayer['align'];
   valign?: TextFrame['align'];
+  /** Fließtext. In allen anderen Feldern bleiben die geschriebenen Zeilen ganz. */
+  flow?: boolean;
 }
 /** Fertiger Aufbau eines Blatts. Man füllt Felder aus, die Plätze stimmen. */
 export interface Occasion {
@@ -33,7 +35,7 @@ export interface Occasion {
 
 const L = (de: string, en: string): Label => ({ de, en });
 type Box = readonly [x: number, y: number, w: number, h: number];
-const field = (id: string, label: Label, sample: Label, [x, y, w, h]: Box, size: number, more: Pick<OccasionField, 'align' | 'valign'> = {}): OccasionField => ({ id, label, sample, x, y, w, h, size, ...more });
+const field = (id: string, label: Label, sample: Label, [x, y, w, h]: Box, size: number, more: Pick<OccasionField, 'align' | 'valign' | 'flow'> = {}): OccasionField => ({ id, label, sample, x, y, w, h, size, ...more });
 
 const TO = L('Erika Mustermann\nMusterstraße 12\n12345 Musterstadt', 'Jane Sample\n12 Example Street\nSpringfield, IL 62701');
 const FROM = L('Max Muster\nBeispielweg 3\n54321 Beispielort', 'John Sample\n3 Sample Lane\nPortland, OR 97201');
@@ -42,11 +44,11 @@ const to = (box: Box, size = 5): OccasionField => field('to', L('Empfänger', 'R
 const date = (box: Box, align: TextLayer['align'] = 'left'): OccasionField => field('date', L('Datum', 'Date'), L('27. Dezember 2026', 'December 27, 2026'), box, 4, { align });
 const subject = (box: Box): OccasionField => field('subject', L('Betreff', 'Subject'), L('Danke für die schönen Tage', 'Thank you for the lovely stay'), box, 5);
 const body = (box: Box, size = 4.5): OccasionField =>
-  field('body', L('Text', 'Message'), L('Liebe Erika,\n\nvielen Dank für die schönen Tage bei euch. Wir denken noch oft daran und freuen uns auf das nächste Mal.', 'Dear Jane,\n\nThank you for the lovely days at your place. We think of them often and look forward to next time.'), box, size);
+  field('body', L('Text', 'Message'), L('Liebe Erika,\n\nvielen Dank für die schönen Tage bei euch. Wir denken noch oft daran und freuen uns auf das nächste Mal.', 'Dear Jane,\n\nThank you for the lovely days at your place. We think of them often and look forward to next time.'), box, size, { flow: true });
 const closing = (box: Box): OccasionField => field('closing', L('Gruß', 'Closing'), L('Herzliche Grüße\nMax', 'With love,\nJohn'), box, 5);
-const front = (box: Box): OccasionField => field('front', L('Vorderseite', 'Front'), L('Alles Gute!', 'Best wishes!'), box, 16, { align: 'center', valign: 'middle' });
+const front = (box: Box): OccasionField => field('front', L('Vorderseite', 'Front'), L('Alles Gute!', 'Best wishes!'), box, 16, { align: 'center', valign: 'middle', flow: true });
 const imprint = (box: Box): OccasionField => field('back', L('Rückseite', 'Back'), L('Selbst geschrieben', 'Handmade'), box, 3, { align: 'center', valign: 'bottom' });
-const inside = (box: Box): OccasionField => field('body', L('Text', 'Message'), L('Liebe Oma,\n\nalles Gute zum Geburtstag und viele schöne Tage im neuen Jahr!\n\nDeine Lena', 'Dear Grandma,\n\nHappy birthday, and many good days in the year ahead!\n\nLove, Lena'), box, 5.5, { valign: 'middle' });
+const inside = (box: Box): OccasionField => field('body', L('Text', 'Message'), L('Liebe Oma,\n\nalles Gute zum Geburtstag und viele schöne Tage im neuen Jahr!\n\nDeine Lena', 'Dear Grandma,\n\nHappy birthday, and many good days in the year ahead!\n\nLove, Lena'), box, 5.5, { valign: 'middle', flow: true });
 
 /** Etikettenbogen: je Etikett ein Feld, von oben links zeilenweise. */
 const labels = (cols: number, rows: number, w: number, h: number, left: number, top: number, dx: number, dy: number, pad: number): OccasionField[] =>
@@ -102,7 +104,7 @@ export function fillOccasion(o: Occasion, values: Readonly<Record<string, string
   return o.fields.flatMap((f) => {
     const text = Object.hasOwn(values, f.id) ? values[f.id]!.trim() : '';
     if (!text) return [];
-    const placed = frameText(text, face, paper, { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h }, true, { onRuling: false, align: f.align ?? 'left', size: f.size, frame: { maxSize: f.size, align: f.valign ?? 'top' } });
+    const placed = frameText(text, face, paper, { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h }, true, { onRuling: false, align: f.align ?? 'left', size: f.size, frame: { maxSize: f.size, align: f.valign ?? 'top', keepLines: !f.flow } });
     return [{ ...placed, field: f }];
   });
 }

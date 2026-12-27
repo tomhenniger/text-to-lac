@@ -43,6 +43,40 @@ test('Text schreiben, exportieren, neu laden', async ({ page }) => {
   expect(again).toEqual({ id: first.id, name: 'Karte', layers: 1 });
 });
 
+test('Umschlag mit zwei Stiften, eingemessenem Drucker und einer Datei je Stift', async ({ page }) => {
+  await openHarness(page);
+  const out = await page.evaluate(async () => {
+    const { hs } = window;
+    await hs.start.start();
+    const face = (await hs.fonts.loadFont('EMSReadability'))!;
+    const o = hs.occasions.OCCASIONS.find((x) => x.id === 'envelope-dl')!;
+    const paper = hs.occasions.occasionPaper(o);
+    const black = { color: '#000000', width: 0.5, kind: 'fine' as const };
+    const layers = hs.occasions.fillOccasion(o, { from: 'Max Muster', to: 'Jörg Groß\n12345 Köln' }, face, paper).map((p) => ({ id: p.field.id, name: p.field.id, visible: true, locked: false, transform: p.transform, pen: black, process: 'draw' as const, ...p.content }));
+    hs.editor.edit('Umschlag', (d) => ({ ...d, paper, layers }));
+    hs.pens.setPen(['to'], { color: '#F54336', width: 1, kind: 'marker', speed: 80 }, 'Stift');
+    await hs.printers.putPrinter({ ...hs.printers.activePrinter(), offset: { dx: 1.5, dy: -1 } });
+    const { doc } = hs.editor.useEditor.getState();
+    const drawn = new Map(await Promise.all(doc.layers.map(async (layer) => [layer.id, await hs.client.tasks.run('draw', { layer, paper })] as const)));
+    const groups = await hs.client.tasks.run('route', { groups: hs.document.placeLayers(doc, drawn) });
+    const steps = hs.tools.toolSteps(groups);
+    const sizes = await Promise.all([{ groups }, ...steps].map(async (s) => (await hs.client.tasks.run('lac', { groups: s.groups, offset: hs.printers.printerOffset() })).length));
+    await hs.editor.flush();
+    return { steps: steps.map((s) => [s.label.de, s.label.en, s.groups.length]), files: sizes.filter((n) => n > 1000).length };
+  });
+  expect(out.steps).toHaveLength(2);
+  expect(out.steps.map((s) => s[2])).toEqual([1, 1]);
+  expect(out.files).toBe(3);
+  await page.reload();
+  await page.waitForFunction(() => 'hs' in window);
+  const kept = await page.evaluate(async () => {
+    await window.hs.start.start();
+    const to = window.hs.editor.useEditor.getState().doc.layers.find((l) => l.id === 'to')!;
+    return { offset: window.hs.printers.printerOffset(), pen: to.pen };
+  });
+  expect(kept).toEqual({ offset: { dx: 1.5, dy: -1 }, pen: { color: '#F54336', width: 1, kind: 'marker', speed: 80 } });
+});
+
 test('v1-Daten übernehmen', async ({ page }) => {
   await openHarness(page);
   const out = await page.evaluate(

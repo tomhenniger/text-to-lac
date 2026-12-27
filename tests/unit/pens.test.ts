@@ -5,6 +5,7 @@ import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { thickenStrokes } from '../../src/engine/bold.ts';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
+import { EngineError } from '../../src/engine/errors.ts';
 import { bbox, strokeLength } from '../../src/engine/geometry.ts';
 import { drawLine, field } from '../../src/engine/imaging/raster.ts';
 import { applyOffset, type PlotGroup, sortByPen } from '../../src/engine/output/guard.ts';
@@ -152,6 +153,16 @@ describe('Strichstärke', () => {
     expect(layerSignature({ ...plain, ...wider }, p)).toBe(layerSignature(plain, p));
     expect(layerSignature({ ...bold, ...wider }, p)).not.toBe(layerSignature(bold, p));
     expect(layerSignature({ ...bold, pen: { ...black, color: '#ffffff' }, transform: { ...bold.transform, x: 1 } }, p)).toBe(layerSignature(bold, p));
+  });
+  it('extreme Werte aus fremden Dateien enden schnell', () => {
+    const [text, , svg, photo] = oldDoc().layers as [Layer, Layer, Layer, Layer];
+    const wild = { pen: { color: '#000000', width: 0.05 }, transform: { x: 0, y: 0, scale: 1000, rotation: 0 } };
+    const paper = oldDoc().paper;
+    const t0 = performance.now();
+    drawLayer({ ...svg, ...wild, params: { mode: 'fill', matchPen: true } } as Layer, paper, sources);
+    for (const style of ['hatch', 'squiggle', 'spiral', 'fill']) drawLayer({ ...photo, ...wild, style, params: { matchPen: true } } as Layer, paper, sources);
+    expect(() => drawLayer({ ...text, ...wild, onRuling: false, lineWidth: 30 } as Layer, paper, sources)).toThrow(EngineError);
+    expect(performance.now() - t0).toBeLessThan(20_000);
   });
   it('Flächen richten sich nach der Stiftbreite, alte Projekte behalten ihren Abstand', () => {
     const rows = (width: number, params: Record<string, string | boolean>): number =>

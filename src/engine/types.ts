@@ -170,6 +170,8 @@ export interface TextFrame {
   /** Größte Versalhöhe beim Einpassen. */
   maxSize: number;
   align: 'top' | 'middle' | 'bottom';
+  /** Beim Einpassen lieber kleiner werden als geschriebene Zeilen umzubrechen, etwa bei Anschriften. */
+  keepLines?: boolean | undefined;
 }
 
 export interface TextLayer {

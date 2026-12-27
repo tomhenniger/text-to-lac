@@ -22,6 +22,8 @@ export const SVG_PARAMS: readonly Param[] = [
 const MAX_HEIGHT = 1000;
 /** Linienabstand in Stiftbreiten, bei dem eine Fläche deckt. */
 export const SOLID = 0.9;
+/** Abstand nach Stiftbreite, höchstens 4000 Linien über das Bild: Der Maßstab kommt auch aus fremden Dateien. */
+export const penSpacing = (penWidth: number, pitch: number, w: number, h: number): number => Math.max(penWidth * pitch, Math.max(w, h) / 4000);
 
 export interface SvgDrawing extends Drawing {
   hasText: boolean;
@@ -71,7 +73,7 @@ export function drawShapes(content: SvgContent, width: number, params: ParamValu
     const filled = shapes.filter((s) => s.fill);
     // Linien ohne Füllung sind schon ihre eigene Mittellinie.
     for (const s of shapes) if (s.stroke && !isPaper(s.stroke) && !(mode === 'fill' && s.fill && flag(p, 'outline'))) add(s.stroke, s.lines.flatMap(tidy));
-    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, w, h, flag(p, 'matchPen') ? penWidth * SOLID : num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
+    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, w, h, flag(p, 'matchPen') ? penSpacing(penWidth, SOLID, w, h) : num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
     else for (const [color, strokes] of midlines(filled, w, h, num(p, 'minLength'), flag(p, 'split'))) add(color, strokes);
   }
   return { groups: [...pens].filter(([, s]) => s.length).map(([color, strokes], i) => ({ name: `${i + 1}`, color: color || null, strokes })), w, h, hasText };

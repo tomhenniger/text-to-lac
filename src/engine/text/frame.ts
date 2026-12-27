@@ -66,8 +66,10 @@ export function inFrame(t: Text, frame: NonNullable<TextLayer['frame']>, ruling:
       }
       return true;
     };
-    // Erst ohne zerteilte Wörter; nur wenn das unlesbar klein würde, darf ein Wort brechen.
-    if (!search((s) => s.fits && !s.layout.broken) && !search((s) => s.fits)) {
+    // Geschriebene Zeilen bleiben ganz, wenn verlangt, und Wörter immer. Erst wenn das unlesbar klein würde, bricht es um,
+    // und auch dann nur die Wörter, die selbst in Mindestgröße nicht in eine Zeile passen.
+    const { broken } = settle(least).layout;
+    if (!(frame.keepLines && search((s) => s.fits && !s.layout.wraps)) && !search((s) => s.fits && s.layout.broken <= broken)) {
       size = least;
       // Nur ganze Zeilen, die Platz haben; der Rest wird gemeldet.
       const inside = (s: ReturnType<typeof settle>): number => {

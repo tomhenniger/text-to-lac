@@ -51,6 +51,8 @@ export interface PlacedText {
   content: TextLayer;
   transform: Transform;
 }
+/** Freie Zeilen bekommen etwas mehr Luft als 1,5: Sonst stoßen Unterlängen an die Oberlängen darunter. */
+const LINE_HEIGHT = 1.8;
 const place = (x: number, y: number): Transform => ({ x, y, scale: 1, rotation: 0 });
 
 /** Text, der von selbst in den Rändern läuft und auf den Linien sitzt: Blatt wählen, lostippen. */
@@ -62,7 +64,7 @@ export function pageText(text: string, face: FontFace, paper: Paper, offset: Off
 export function pointText(text: string, face: FontFace, paper: Paper, [x, y]: Point, offset: Offset = NO_OFFSET): PlacedText {
   const area = writableArea(paper, offset);
   const right = x < area.maxX - 10 ? area.maxX : Math.max(paper.w, x + 10);
-  return { content: newTextLayer(text, face, { size: sizeFor(paper), width: right - x, onRuling: paper.ruling !== 'none' }), transform: place(x, y) };
+  return { content: newTextLayer(text, face, { size: sizeFor(paper), width: right - x, lineHeight: LINE_HEIGHT, onRuling: paper.ruling !== 'none' }), transform: place(x, y) };
 }
 
 /** Text in einem aufgezogenen Rahmen, wahlweise eingepasst. */
@@ -71,6 +73,7 @@ export function frameText(text: string, face: FontFace, paper: Paper, box: Box, 
   const content = newTextLayer(text, face, {
     size: sizeFor(paper),
     width: Math.max(1, box.maxX - box.minX),
+    lineHeight: LINE_HEIGHT,
     onRuling: paper.ruling !== 'none',
     ...rest,
     frame: { height: Math.max(1, box.maxY - box.minY), fit, maxSize: 40, align: 'top', ...frame },
