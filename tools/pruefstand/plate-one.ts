@@ -8,7 +8,7 @@ import { sheetToMat } from '../../src/engine/plate/sheets.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { drawStrokes } from '../../tests/support/overlay.ts';
 import { cornersOf, photographPlate, type SheetPose } from '../../tests/support/plate.ts';
-import { handCorners, randomScene, type Scene, SCENES } from '../../tests/support/plate-scenes.ts';
+import { handCorners, randomScene, type Scene, SCENES, strangeScene } from '../../tests/support/plate-scenes.ts';
 
 export interface PlateScore {
   id: string;
@@ -134,9 +134,9 @@ export function overlay(image: Rgba, r: PlateReading, longest = 1400): Rgba {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  // Zahl unterhalb der Szenenzahl = benannte Szene, darüber eine ausgeloste.
+  // Zahl unterhalb der Szenenzahl = benannte Szene, darüber eine ausgeloste, negativ eine mit fremder Matte.
   const i = Number(process.argv[2]);
-  const { score, image, reading } = scoreScene(SCENES[i] ?? randomScene(i - SCENES.length));
+  const { score, image, reading } = scoreScene(i < 0 ? strangeScene(-1 - i) : SCENES[i] ?? randomScene(i - SCENES.length));
   const dir = new URL('../../.pruefstand/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   writeFileSync(new URL(`platte-${score.id}.png`, dir), await encodePng(overlay(image, reading)));

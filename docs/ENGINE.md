@@ -203,11 +203,13 @@ const transform = placeOn(sheet.pose, [place.x, place.baseline ?? place.y], doc.
 - `ask` leer heißt: Raster und Umriss bestätigen einander. Sonst erst fragen, dann vertrauen. `corners`: vier Punkte
   ziehen, Start `r.corners`. `turn`: Bildkante antippen, an der hinten liegt (0 oben, 1 rechts, 2 unten, 3 links).
   `mat` bleibt auch nach Handarbeit stehen, wenn kein Raster zu sehen ist: Lage nur ungefähr.
-- `sheet.error` ist die geschätzte Abweichung in mm und gehört neben das Blatt. Blattecken nachziehen: Start
+- `sheet.error` ist die geschätzte Abweichung in mm und gehört neben das Blatt. Mit Vorbehalt `outline` ist sie keine
+  Schätzung: Der Rand wurde nicht gefunden, zeig statt der Zahl den Vorbehalt und biete die Ecken an. Blattecken nachziehen: Start
   `sheetCorners(lens, sheet)`, Ergebnis an `plateSheet`; auf dem Kopf oder quer: `turnSheet` mit 1, 2 oder 3.
 - Keine Blätter gefunden (`sheets: []`) ist kein Fehler. Sehr dunkles Papier im Schatten kann fehlen: Ecken anbieten.
 - Nur das Blatt im Bild: Ecken aus `detectSheet`, dann `looseSheet` mit dem gewählten Papier. Die Lage bleibt die des
-  Papiers (Anlegeecke).
+  Papiers (Anlegeecke). Die erste Ecke muss die obere linke des Blatts sein; steht es im Foto auf dem Kopf, die Ecken
+  um zwei weiterzählen und neu lesen. `turnSheet` ist hier falsch, es würde die Lage ändern.
 - `Paper.rotation` dreht das Blatt im Uhrzeigersinn um seine obere linke Ecke `matX`/`matY`; `placeLayers` rechnet es ein.
   Die Vorschau der Matte muss es ebenso drehen.
 - Blatt mit durchgehender Liniatur: `ruling` ist gesetzt und `places` leer, der Text folgt den Linien des Papiers.

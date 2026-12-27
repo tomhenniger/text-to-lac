@@ -150,3 +150,22 @@ export function randomScene(i: number): Scene {
     ...('ruling' in kind ? { ruling: [[...kind.ruling!]] } : {}),
   };
 }
+
+/** Wie `randomScene`, aber mit einer Matte oder Aufnahme, der nicht ohne Weiteres zu trauen ist. */
+export function strangeScene(i: number): Scene {
+  const base = randomScene(5000 + i);
+  const kinds: [string, Partial<PlateShot>][] = [
+    ['Raster 13 mm', { look: { pitch: 13 } }],
+    ['Raster 14 mm', { look: { pitch: 14 } }],
+    ['Raster 15,24 mm', { look: { pitch: 15.24 } }],
+    ['Raster 16 mm', { look: { pitch: 16, labels: false } }],
+    ['Raster 17 mm', { look: { pitch: 17 } }],
+    ['15 mm ohne Schriftfelder', { look: { labels: false } }],
+    ['Schriftfelder an allen vier Seiten', { look: { front: true } }],
+    ['dunkler Tisch', { desk: [30, 28, 27] }],
+    ['dunkler Tisch, 15 mm ohne Schriftfelder', { desk: [30, 28, 27], look: { labels: false } }],
+    ['Plattenecke abgeschnitten', { aim: [215, 200], eye: [215, 210, 480] }],
+  ];
+  const [name, change] = kinds[i % kinds.length]!;
+  return { ...base, id: `fremd-${i}`, title: `${name}: ${base.title}`, shot: { ...base.shot, ...change } };
+}

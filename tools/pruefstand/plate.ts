@@ -6,9 +6,11 @@ import { head, line, n, one, pool } from './pool.ts';
 /** `pnpm platte [erste] [Anzahl]`: benannte Szenen und danach ausgeloste ab der angegebenen Nummer. */
 const first = Number(process.argv[2] ?? 100);
 const count = Number(process.argv[3] ?? 30);
-const scores = await pool([...SCENES.map((_, i) => i), ...Array.from({ length: count }, (_, i) => SCENES.length + first + i)].map((i) => () => one<PlateScore>('plate-one.ts', i)));
+const STRANGE = 30;
+const scores = await pool([...SCENES.map((_, i) => i), ...Array.from({ length: count }, (_, i) => SCENES.length + first + i), ...Array.from({ length: STRANGE }, (_, i) => -1 - i)].map((i) => () => one<PlateScore>('plate-one.ts', i)));
 const named = scores.slice(0, SCENES.length);
-const drawn = scores.slice(SCENES.length);
+const drawn = scores.slice(SCENES.length, SCENES.length + count);
+const strange = scores.slice(SCENES.length + count);
 
 const mm = (list: readonly (number | null)[]): string => list.map((v) => (v === null ? '–' : n(v, 2))).join(' · ') || '–';
 /** Ohne Frage und ohne Vorbehalt ausgegeben: Darauf verlässt sich, wer nicht nachmisst. */
@@ -19,12 +21,13 @@ const summary = (title: string, list: readonly PlateScore[]): string => {
   const mean = trusted.flatMap((s) => s.mean.filter((v) => v !== null));
   const missing = trusted.flatMap((s) => s.worst.filter((v) => v === null)).length;
   const places = list.reduce((a, s) => ({ found: a.found + s.places.found, expected: a.expected + s.places.expected, invented: a.invented + s.places.invented }), { found: 0, expected: 0, invented: 0 });
-  return line([title, String(list.length), String(trusted.length), n(mean.reduce((a, b) => a + b, 0) / mean.length, 2), `**${n(Math.max(...worst), 2)}**`, `**${worst.filter((v) => v >= 2).length}**`, String(missing), `${places.found}/${places.expected}`, String(places.invented)]);
+  return line([title, String(list.length), String(trusted.length), n(mean.reduce((a, b) => a + b, 0) / Math.max(1, mean.length), 2), `**${n(Math.max(0, ...worst), 2)}**`, `**${worst.filter((v) => v >= 2).length}**`, String(missing), `${places.found}/${places.expected}`, String(places.invented)]);
 };
 const md = [
   ...head(['Fotos', 'Anzahl', 'ohne Rückfrage', 'Fehler Mittel (mm)', 'schlechteste Ecke (mm)', 'sicher gemeldet, aber ≥ 2 mm', 'Blatt übersehen', 'Plätze gefunden', 'Plätze erfunden']),
   summary('Benannt', named),
   summary(`Ausgelost (${first}–${first + count - 1})`, drawn),
+  summary('Fremde Matte oder schlechte Aufnahme', strange),
   '',
   ...head(['Szene', 'Mittel (mm)', 'schlechteste Ecke (mm)', 'selbst geschätzt (mm)', 'Rückfrage oder Vorbehalt', 'Plätze', 'wie erwartet']),
   ...named.map((s) => line([s.title, mm(s.mean), mm(s.worst), mm(s.estimate), [...s.asked, ...new Set(s.doubts)].join(', ') || '–', s.ruling.trim() || (s.places.expected ? `${s.places.found}/${s.places.expected}` : '–'), s.ok ? 'ja' : '**nein**'])),
@@ -32,8 +35,9 @@ const md = [
   `Rechenzeit je Foto (sechs zugleich): ${n(scores.reduce((a, s) => a + s.ms, 0) / scores.length / 1000, 1)} s.`,
 ].join('\n');
 console.log(md);
-const odd = scores.filter((s) => !s.ok);
+const odd = [...named, ...drawn].filter((s) => !s.ok);
 console.log(`\nNicht wie erwartet: ${odd.length}\n${odd.map((s) => JSON.stringify(s)).join('\n')}`);
+console.log(`\nFremde Matte:\n${strange.map((s) => `${s.title} | ${[...s.asked, ...s.doubts].join(', ') || 'sicher'} | ${mm(s.worst)}`).join('\n')}`);
 const out = new URL('../../.pruefstand/', import.meta.url);
 mkdirSync(out, { recursive: true });
 writeFileSync(new URL('platte.md', out), `${md}\n`);

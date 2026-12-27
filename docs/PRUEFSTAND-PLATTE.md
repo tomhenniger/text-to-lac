@@ -1,22 +1,31 @@
 # Prüfstand: Foto der Platte
 
-Stand 27.12.2026. Neu messen mit `pnpm platte` (rund eine Minute, Bilder landen in `.pruefstand/`); `pnpm platte 100 60`
+Stand 27.12.2026. Neu messen mit `pnpm platte` (rund zwei Minuten, Bilder landen in `.pruefstand/`); `pnpm platte 100 60`
 lost ab Nummer 100 sechzig Fotos aus.
 
-**Alle Zahlen stammen von nachgebauten Fotos.** Ein echtes Foto der Platte lag nicht vor; die erste Aufnahme am Gerät
-entscheidet. Bis dahin gilt „Lage einmessen“ als Gegenprobe.
+**Alle Zahlen stammen von nachgebauten Fotos.** Ein eigenes Foto der Platte zum Messen lag nicht vor, nur Produktbilder als
+Vorbild; die erste Aufnahme am Gerät entscheidet. Bis dahin gilt „Lage einmessen“ als Gegenprobe.
 
 **Ziel war unter 1 mm im Mittel und unter 2 mm im schlechtesten Fall. Von 90 ausgelosten Fotos wurden 88 ohne Rückfrage
-gelesen, die schlechteste Ecke lag 0,47 mm daneben. Keine Lage wurde als sicher gemeldet und war falsch.**
+und ohne Vorbehalt gelesen, die schlechteste Ecke lag 0,47 mm daneben. Bei zweien fand die App die Lage der Platte, aber
+nicht den Blattrand (bis über 20 mm daneben), und sagte das mit dem Vorbehalt „Umriss unklar“. Keine falsche Lage wurde als
+sicher gemeldet, auch nicht auf 30 Fotos mit fremder Matte oder schlechter Aufnahme.**
 
 | Fotos | Anzahl | ohne Rückfrage | Fehler Mittel (mm) | schlechteste Ecke (mm) | sicher gemeldet, aber ≥ 2 mm | Plätze gefunden | Plätze erfunden |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Benannte Szenen | 30 | 24 | 0,12 | **0,70** | **0** | 21/21 | 0 |
 | Ausgelost 100–159 | 60 | 60 | 0,10 | **0,35** | **0** | 168/169 | 0 |
 | Ausgelost 160–189 | 30 | 28 | 0,09 | **0,47** | **0** | 74/74 | 0 |
+| Fremde Matte oder schlechte Aufnahme | 30 | 1 | 0,19 | **0,26** | **0** | – | – |
 
 Gemessen wird der Abstand jeder ausgegebenen Blattecke von der wahren. Die ausgelosten Fotos wurden nicht zum Einstellen
 benutzt; dafür dienten die benannten Szenen und die Nummern 0 bis 59.
+Von diesen 60 blieben drei übrig: zwei mit Vorbehalt „Umriss unklar“ (Papier stößt an die Schriftfelder), eins mit
+übersehenem dunkelgrünem Papier im Schatten.
+
+Fremde Matte oder schlechte Aufnahme: Raster 13, 14, 15,24, 16 und 17 mm, 15 mm ohne Schriftfelder, Schriftfelder an allen
+vier Seiten, dunkler Tisch, abgeschnittene Plattenecke, je dreimal. 29 fragen nach, eins (Schriftfelder an allen Seiten)
+wurde richtig gelesen. Ein erfundener Platz kommt hier nur auf Fotos vor, bei denen die App ohnehin nachfragt.
 
 ![Erkannte Blätter und Plätze](pruefstand/platte.png)
 
@@ -80,7 +89,10 @@ Produktfotos abgelesen: [Set mit Matte](https://bambuhub.net/img/v/cutting-upgra
 ## Grenzen
 
 - Sehr dunkles Papier im Schatten kann übersehen werden. Es erscheint dann kein Blatt, die Ecken setzt man von Hand.
-- Ragt ein Blatt über die Schriftfelder am Mattenrand, kommt gelegentlich ein Vorbehalt mit grob geschätzten Ecken.
+- Stößt ein Blatt an die Schriftfelder, reicht eine Spiegelung bis an sein Papier oder liegt auf dunklem Papier ein Schatten,
+  kommt gelegentlich der Vorbehalt „Umriss unklar“. Die Ecken sind dann nur ein Anfang zum Nachziehen.
+- Auf dunklem Tisch wird die Platte nicht immer gefunden; dann setzt man ihre Ecken von Hand.
+- Selten fehlt ein Kästchen (1 von 243 Plätzen).
 - Blasses Karo kann als Liniatur gelesen werden (1 von 90), Abstand und Lage der Linien stimmen auch dann.
 - Nachgebaut sind Perspektive, Verzeichnung, Wellen bis 2 mm, Schatten, Lichtverlauf, Spiegelung, Unschärfe und Rauschen.
   Nicht nachgebaut: verschmutzte Matte, Klebereste, Hände oder Werkzeug im Bild, zerknittertes Papier.

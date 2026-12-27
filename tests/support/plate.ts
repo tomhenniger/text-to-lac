@@ -17,6 +17,8 @@ export interface MatLook {
   marks: 'crosses' | 'lines' | 'none';
   /** Zielscheiben und Schriftfelder. */
   labels: boolean;
+  /** Auch vorn ein Schriftfeld: Dann verrät nichts mehr, wo hinten ist. */
+  front?: boolean;
 }
 export const REAL_MAT: MatLook = { base: [26, 26, 28], print: [205, 205, 208], pitch: 15, marks: 'crosses', labels: true };
 
@@ -106,6 +108,7 @@ function matTexture(look: MatLook): { ink: Field; plate: Field } {
     for (const [a, len] of [[89, 36], [128, 44], [175, 35]] as const) {
       box(ink, a, -12, len, 6.5);
       box(ink, -12, a, 6.5, len);
+      if (look.front) box(ink, a, 305.5, len, 6.5);
       box(ink, 305.5, a, 6.5, len);
     }
     for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) box(ink, 285 + i * 1.9, -16 + j * 1.9, 1.9, 1.9);
