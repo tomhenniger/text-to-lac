@@ -68,9 +68,9 @@ q('[data-ziel]').forEach(function(b){b.onclick=function(){sicht(b.dataset.ziel)}
 var z0=w.dataset.zustand;q('[data-ziel]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.ziel===(/auswertung/.test(z0)?'auswertung':/raten/.test(z0)?'raten':'blatt'))});
 q('.inh li').forEach(function(l){var r=q('.zo[data-n="'+l.dataset.n+'"]')[0];l.onmouseenter=function(){r.classList.add('an')};l.onmouseleave=function(){r.classList.remove('an')}});
 ${matrix.toString().startsWith('(') ? 'const LAGE=' + JSON.stringify(LAGE) + ',tan=' + Math.tan(LAGE.steiler * Math.PI / 180) + ',matrix=' + matrix.toString() + ';' : ''}
-function nach(){var o={};q('[data-u]').forEach(function(b){o[b.dataset.u]=b.getAttribute('aria-checked')==='true'});g('nach').setAttribute('transform','matrix('+matrix(${nx},${ny},o).map(function(n){return n.toFixed(4)}).join(' ')+')');g('ueb').disabled=!q('[data-u][aria-checked=true]').length}
+function nach(){var o={};q('[data-u]').forEach(function(b){o[b.dataset.u]=b.getAttribute('aria-checked')==='true'});g('nach').setAttribute('transform','matrix('+matrix(${nx},${ny},o).map(function(n){return n.toFixed(4)}).join(' ')+')');g('ueb').disabled=!q('[data-u][aria-checked=true],.bu li.er').length}
 document.addEventListener('click',function(e){if(e.target.closest('[data-u]'))nach()});nach();
-q('.bu .k').forEach(function(b){b.onclick=function(){var l=b.closest('li'),an=l.classList.toggle('er');b.textContent=an?'Ersetzt':'Ersetzen'}});
+q('.bu .k').forEach(function(b){b.onclick=function(){var l=b.closest('li'),an=l.classList.toggle('er');b.textContent=an?'Ersetzt':'Ersetzen';nach()}});
 var R=0,richtig=0,N=${RUNDEN.length},offen=true;
 function runde(){offen=true;q('.zet').forEach(function(e){e.style.display=+e.dataset.r===R?'':'none';e.disabled=false;e.classList.remove('meins')});q('.wer').forEach(function(e){e.textContent=''});g('rn').textContent='Wort '+(R+1)+' von '+N;g('rt').textContent='Tipp auf das Wort, das von dir ist.';g('rw').style.visibility='hidden'}
 function wahl(e){if(!offen)return;offen=false;var ja=e.dataset.hand==='1';if(ja)richtig++;q('.zet[data-r="'+R+'"]').forEach(function(x){x.disabled=true;var m=x.dataset.hand==='1';x.classList.toggle('meins',m);x.parentNode.querySelector('.wer').textContent=m?'Von dir':'Vom Stift'});q('.stri i')[R].className=ja?'ja':'nein';

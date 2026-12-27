@@ -149,6 +149,21 @@ deaktiviert. **Fokus** ist überall gleich: 2 px `akzent-text`, 1 px Abstand, nu
   hinterlegt. Darunter steht sofort, was übernommen wird. Pfeiltasten 3 px, mit Umschalt 15.
 - *Generatoren:* Die Auswahl zeigt echte Ergebnisse in echter Stiftbreite, keine Symbole.
 - *3D:* Am Modell ziehen dreht, die Lampe sitzt in einem eigenen Kreis. Das Ansichtenblatt folgt der Projektionsmethode 1.
+- *Leiter (Handschrift erfassen):* Minimum (31 Kästchen, etwa 2 Minuten), Einfach, Detailliert, Textprobe. Jede Stufe sagt, was man
+  dazubekommt, und zeigt es an derselben Vorschau. Aufhören geht nach jeder Stufe, die Schrift ist dann fertig, nicht halb. Quer dazu
+  steht „Nur was ich brauche“: Text eintippen, es bleiben die Zeichen, die darin vorkommen. Kein Fortschrittsbalken über alle Stufen.
+- *Übungsblatt:* Der Probetext daneben wächst mit jedem Kästchen und mischt Eigenes mit Ergänztem. Darunter steht genau ein nächster
+  lohnender Schritt mit Umfang und Zeit, nie eine Liste.
+- *Ergänztes:* Auf dem Bildschirm blass in `ergaenzt` mit gestricheltem Kästchen, Geschriebenes in Tintenblau. Dazu eine Legende
+  mit Anzahl für „selbst geschrieben“, „abgeleitet“ und „eingebaut“. Im Prüfblatt ein Punkt unter dem Zeichen, denn dort gibt es nur einen Stift. Ergänztes
+  ist kein Fehler und zählt nie zu den Auffälligen.
+- *Papiervorlage:* A4, Minimum oben, darunter eine Trennlinie mit „Bis hier reicht es.“ Beide Teile haben dieselben Kästchen. Leere
+  Kästchen bleiben leer und werden ergänzt.
+- *Prüfblatt:* ein Blatt, ein Stift, sieben Abschnitte. Es muss auch für sich schön sein, darum keine Kopfleiste und keine Kästen um Kästen.
+- *Auswertung:* Unterschiede in Worten, jeder mit eigenem Schalter. Eine gemeinsame Vorschau „So schreibt der Stift danach“ folgt jedem
+  Schalter sofort. Abweichende Buchstaben stehen als Paar alt und neu. „Übernehmen“ ist aus, solange nichts eingeschaltet ist. Es gibt keine Gesamtnote und keine Prozentzahl für „Ähnlichkeit“.
+- *Ratespiel:* je Runde dasselbe Wort zweimal, eine Frage, sofortige Antwort ohne Wertung. Am Ende ein Satz mit dem Ergebnis; woran man es
+  erkannt hat, steht in der Auswertung.
 - *Einlesen:* Reihenfolge ist Dringlichkeit: „Braucht dich“, „Wird gelesen“, „Fertig“. Ein Fehler hält die anderen Blätter nicht auf.
 
 **Leer, Laden, Fehler**
@@ -207,7 +222,7 @@ Bewegung. Bildfolgen liegen in `docs/design/bilder/folgen/`.
 | Einfach und Pro | dasselbe Blatt rückt an seinen Platz, Spalten gehen und kommen von ihrem Rand | lang, hin | Überblendung |
 | Buchstabe erfasst | grüner Strich fährt die erkannte Form nach, Haken wird gezeichnet, Rahmen ist schon weiter | buchstabe; lang, hin | Form blendet grün auf |
 | Nachzeichnen | lange Linien zuerst, dann kleine; das Foto tritt zurück | bild als Obergrenze | alle Linien blenden ein |
-| Ausgeben | Kopf fährt den Stiftweg, hält beim Stiftwechsel an | Zeitleiste; Hinweis mittel | startet nie von selbst |
+| Ausgeben (Simulation) | Kopf fährt den Stiftweg und bleibt am Stiftwechsel stehen, damit man die Reihenfolge sieht. Sagt nichts über den Drucker | Zeitleiste; Hinweis mittel | startet nie von selbst |
 | Gespeichert | Haken wird gezeichnet, Uhrzeit rückt weiter | lang, ruhig | Haken und Uhrzeit blenden ein |
 | Widerrufen | das Geänderte rückt zurück, sein Rahmen leuchtet kurz auf | mittel, hin | Rahmen leuchtet auf |
 | Zoom | folgt der Geste, läuft nach dem Loslassen aus | feder, feder-fest | endet sofort |
@@ -225,6 +240,50 @@ Auskunft gibt, und das Endbild ist dasselbe. Was der Hand folgt, folgt ihr weite
 Du-Anrede, kurze Sätze, echte Umlaute, „…“ mit schmalem Abstand davor. Knöpfe sagen, was passiert: „Vorlage drucken“,
 nicht „Weiter“. Im einfachen Modus „Linien“ statt „Vektorisierung“, „Kleine Flecken weglassen“ statt „Entstören“.
 Zahlen deutsch mit Komma und Einheit, Dauer gerundet mit „etwa“.
+
+**Englisch** ist gleichwertig, keine Übersetzung Wort für Wort: amerikanische Schreibweise, „you“, Kontraktionen sparsam, Satzschreibung
+statt Großschreibung jedes Worts („New layer“, nicht „New Layer“), „…“ ohne Abstand. 0.5 mm, 62% ohne Abstand, 2:32 PM, December 27. Maße
+bleiben metrisch, denn Stifte und Maschine sind es; US Letter steht neben A4. Nach der Briefanrede geht es groß weiter („Dear Grandma, / Thank you …“). Kürzel
+sind in beiden Sprachen dieselben. Der Name „Handschrift“ bleibt.
+
+Knöpfe und Regler brauchen Platz für die längere der beiden Fassungen; Beschriftungen in Reglerfeldern bleiben unter 18 Zeichen.
+Kein Satz wird aus Teilen zusammengesetzt, außer Zahl plus Einheit.
+
+| Deutsch | English | Anmerkung |
+|---|---|---|
+| Einfach, Pro | Simple, Pro | die zwei Modi |
+| Blatt | Sheet | nie „page“ oder „canvas“; die Fläche darum: Zeichenfläche, Canvas |
+| Ebene, Ebenen | Layer, Layers | |
+| Vorlage (Ebene) | Template | das Foto unter der Nachzeichnung |
+| Stift | Pen | das Gerät am Halter und die Einstellung der Ebene; nie „brush“ |
+| Stifthalter, Stiftwechsel | Pen holder, Pen change | |
+| Strich | Stroke | eine Linie von Ansetzen bis Abheben |
+| Strichstärke, Zug | Stroke width, Pass | |
+| Stiftweg, Leerfahrt | Pen travel, Pen-up move | |
+| Schrift | Style | wählbare Schrift; „font“ nur bei Dateien und Lizenzen |
+| Schwungvoll, Schreibschrift, Druckschrift | Flowing, Script, Print | Namen der eingebauten Schriften |
+| Meine Handschrift | My handwriting | |
+| Handschrift erfassen | Capture your handwriting | im Menü kurz: Capture handwriting… |
+| Kästchen | Box | Minimum: 31 im Deutschen, 30 im Englischen, dort ohne ß |
+| Minimum, Einfach, Detailliert, Textprobe | Minimum, Basic, Detailed, Writing sample | Stufen der Leiter; „Basic“, weil „Simple“ der Modus ist |
+| Nur was ich brauche | Only what I need | |
+| ergänzt; abgeleitet, eingebaut | filled in; derived, built in | was die Anwendung statt dir liefert |
+| Lebendigkeit | Variation | von gleichmäßig, even, bis lebhaft, lively |
+| Prüfblatt, Ratespiel | Test sheet, Guessing game | |
+| Übernehmen | Apply | |
+| Zeichnung nachzeichnen | Trace a drawing | Werkzeug: Trace; Ergebnis: Tracing |
+| Empfindlichkeit, Entstören, Glätten, Lücken schließen | Sensitivity, Remove specks, Smooth, Close gaps | |
+| Auswahl, Knoten, Radierer, Formen, Pipette | Select, Nodes, Eraser, Shapes, Eyedropper | |
+| Einrasten, Hilfslinien, Lineale | Snap, Guides, Rulers | |
+| Ausrichten, Spiegeln | Align, Flip | |
+| Eigenschaften, Verlauf, Bereiche | Properties, History, Panels | |
+| Widerrufen, Wiederholen, Sichern | Undo, Redo, Save | |
+| Ausgeben (Einfach), Exportieren (Pro) | Export | Ziel: Export for Bambu Suite |
+| Zeichenbereich | Drawing area | was der Stift erreicht |
+| Generatoren, Schraffur | Generators, Hatching | |
+
+Vier Seiten liegen auf Englisch vor: `pro-en`, `einfach-start-en`, `einfach-text-en`, `startseite-en`. `node sprachpruefung.mjs` findet, was
+dort noch deutsch ist.
 
 ## Verboten
 

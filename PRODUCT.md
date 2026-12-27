@@ -9,7 +9,9 @@ Mit dem Stifthalter eines Bambu-Lab-Druckers (A2L) echte Striche aufs Papier bri
 
 1. **Text schreiben**, in einer eingebauten Ein-Linien-Schrift oder in der eigenen Handschrift
 2. **Zeichnung nachzeichnen**, aus Foto oder Scan oder von Hand auf einer blassen Vorlage
-3. **Handschrift erfassen**, einfach in rund 5 Minuten oder detailliert in 20 bis 30, auf Wunsch mit einer Textprobe von 10 Minuten
+3. **Handschrift erfassen**, als Leiter: 31 Kästchen in 2 Minuten reichen, danach lohnt sich jede Stufe für sich (Einfach,
+   Detailliert, Textprobe). Was fehlt, wird ergänzt und als ergänzt gezeigt. Ein Prüfblatt vom Drucker zeigt, wie nah die Schrift
+   der eigenen kommt, und schlägt in Worten vor, was man ändert.
 
 Dazu kommen **Generatoren**, vom schattierten 3D-Modell über Ansichtenblatt und Muster bis zum QR-Code. Sie haben eine eigene
 Auswahl mit echten Vorschauen und müssen mit ihren Vorgaben schon gut aussehen. Beim ersten Besuch stehen die drei Wege vorn.
@@ -63,7 +65,7 @@ Ein-Linien-Schriftzug „Handschrift“, Grün `#00ae42` der einzige Akzent.
 2. **Was man sieht, wird gezeichnet.** Jede Handschrift auf dem Bildschirm sind echte Striche. Zahlen kommen aus dem Dokument.
 3. **Nichts geht still schief.** Fehlende Zeichen, schlechte Scans und Striche außerhalb werden gezeigt, mit einem Ausweg.
 4. **Auffälliges zuerst.** Beim Einlesen und Prüfen steht oben, was einen Menschen braucht.
-5. **Jederzeit aufhören können.** Erfassen, Nachzeichnen und Dokumente sichern sich selbst.
+5. **Jederzeit aufhören können.** Beim Erfassen ist jede Stufe ein fertiges Ergebnis. Erfassen, Nachzeichnen und Dokumente sichern sich selbst.
 6. **Ein Weg, zwei Tiefen.** Einfach und Pro teilen Dokument, Bausteine und Sprache. Es gibt keine Funktion doppelt.
 7. **Bewegung ist eine Auskunft.** Sie zeigt, woher etwas kommt oder dass es gespeichert ist, und hält nie auf.
 8. **Unsicheres wird gefragt, nicht geraten.** Erkanntes nennt seine Genauigkeit in Millimetern oder zeigt die Stelle.

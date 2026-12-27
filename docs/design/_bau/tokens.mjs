@@ -32,6 +32,7 @@ export const farben = {
   'tinte-tuerkis':['#1a6d7f', '#1a6d7f', 'Tinte'],
   'tinte-ocker':  ['#93600f', '#93600f', 'Tinte'],
   'tinte-rosa':   ['#b03d66', '#b03d66', 'Tinte'],
+  ergaenzt:     ['#8b959c', '#8b959c', 'Ergänzte Zeichen auf dem Blatt, nie als Text der Bedienung'],
   'tisch-einfach':   ['#191b1a', '#d6d9d7', 'Einfacher Modus: Tisch. Ersetzt dort `tisch`'],
   'flaeche-einfach': ['#272a28', '#f5f6f5', 'Einfacher Modus: Leisten und Spalten. Ersetzt dort `flaeche`'],
 };

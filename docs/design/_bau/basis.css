@@ -115,7 +115,7 @@ body.einfach{--color-flaeche:var(--color-flaeche-einfach);--color-tisch:var(--co
 .ausw>button{display:grid;align-items:center;width:100%;border-radius:var(--radius-md);position:relative;transition:background-color var(--dauer-kurz) var(--ease-ruhig)}
 .ausw>button:hover{background:var(--color-schwebe)}
 .ausw>button[aria-checked=true]{background:var(--color-feld);box-shadow:inset 0 0 0 1.5px var(--color-akzent-text)}
-:root{--color-ergaenzt:#8b959c}
+
 /* Druck antwortet sofort */
 .k:active:not(:disabled),.wl>button:active,.ausw>button:active{transform:scale(.975)}.k,.wl>button{transition:background-color var(--dauer-kurz) var(--ease-ruhig),color var(--dauer-kurz) var(--ease-ruhig),transform var(--dauer-druck) var(--ease-ruhig)}
 /* Weniger Bewegung: Wege werden Überblendungen, nichts fehlt */

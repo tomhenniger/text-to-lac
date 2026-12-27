@@ -21,7 +21,7 @@ export default () => seite({
   stil: `
 body{font-size:var(--text-base);line-height:var(--lh-base);display:flex;flex-direction:column;min-height:100%;background:var(--color-tisch)}
 main{flex:1;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(1280px,100% - 96px);margin:0 auto;padding:40px 0 28px}
-h1{font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin-bottom:26px}
+h1{font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin-bottom:26px;text-wrap:balance}
 .ti{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:26px 36px;min-height:0}
 .auf{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0;text-align:left}.auf.gr{grid-row:1/3}
 .pap{display:block;position:relative;min-height:0;background:var(--color-papier) var(--korn);box-shadow:var(--shadow-bogen);overflow:hidden;transition:transform var(--dauer-mittel) var(--ease-ruhig)}

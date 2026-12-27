@@ -1,13 +1,13 @@
-import { seite, ic, marke, tinte, setze, huelle, zeilenbild, T, regler, feld, wahl, schalter, knopf, nurSym, pfad } from '../teile.mjs';
+import { seite, ic, marke, tinte, setze, huelle, zeilenbild, T, regler, feld, wahl, schalter, knopf, nurSym, pfad, tr } from '../teile.mjs';
 import { abschnitte, E, STIFTE, alle, summe, blatt } from '../dokument.mjs';
 import { zahl, zeit } from '../striche.mjs';
 
 const L = 18, f = E.haus.h;
-export const WERKZEUGE = [['auswahl', 'Auswahl', 'V'], 0, ['text', 'Text', 'T'], ['stift', 'Stift', 'B'], ['bezier', 'Bézier', 'P'], ['knoten', 'Knoten', 'A'], ['radierer', 'Radierer', 'E'], 0, ['nachzeichnen', 'Nachzeichnen', 'N'], ['formen', 'Formen', 'U'], 0, ['hand', 'Hand', 'H'], ['zoom', 'Zoom', 'Z']];
+export const WERKZEUGE = [['auswahl', tr('Auswahl', 'Select'), 'V'], 0, ['text', 'Text', 'T'], ['stift', tr('Stift', 'Pen'), 'B'], ['bezier', 'Bézier', 'P'], ['knoten', tr('Knoten', 'Nodes'), 'A'], ['radierer', tr('Radierer', 'Eraser'), 'E'], 0, ['nachzeichnen', tr('Nachzeichnen', 'Trace'), 'N'], ['formen', tr('Formen', 'Shapes'), 'U'], 0, ['hand', 'Hand', 'H'], ['zoom', 'Zoom', 'Z']];
 
 // Stifte: Suite-Sorten, markierte Stellen im Brief
-const SORTEN = [['Fine Point', [.3, .5, .7]], ['Gel', [.5, 1]], ['Marker', [1, 2.5]], ['Water Color', [2, 2.5]]], FARBEN = [['schwarz', 'Schwarz'], ['blau', 'Blau'], ['rot', 'Rot'], ['gruen', 'Grün'], ['tuerkis', 'Türkis'], ['ocker', 'Ocker'], ['rosa', 'Rosa']];
-const flach = E.brief.st.zeilen.flatMap(z => z.split(' ')), stellenNr = ['Kuchen', 'Socken'].map(w => flach.indexOf(w)), stellen = stellenNr.map(i => huelle(E.brief.st.filter(s => s.wort === i))); if (stellenNr.includes(-1)) throw new Error('Stelle fehlt');
+const SORTEN = [['Fine Point', [.3, .5, .7]], ['Gel', [.5, 1]], ['Marker', [1, 2.5]], ['Water Color', [2, 2.5]]], FARBEN = [['schwarz', tr('Schwarz', 'Black')], ['blau', tr('Blau', 'Blue')], ['rot', tr('Rot', 'Red')], ['gruen', tr('Grün', 'Green')], ['tuerkis', tr('Türkis', 'Teal')], ['ocker', tr('Ocker', 'Ochre')], ['rosa', tr('Rosa', 'Pink')]];
+const flach = E.brief.st.zeilen.flatMap(z => z.split(' ')), stellenNr = tr(['Kuchen', 'Socken'], ['cake,', 'socks.']).map(w => flach.indexOf(w)), stellen = stellenNr.map(i => huelle(E.brief.st.filter(s => s.wort === i))); if (stellenNr.includes(-1)) throw new Error('Stelle fehlt');
 const flaeche = (prozent, B, HO, kl, [wz, oben, unten] = [44, 76, 26]) => {
 const Z = prozent / 100 * 96 / 25.4, W = B - wz - 288 - 2, HH = HO - oben - unten - 3;
 const bx = Math.round((W - L - blatt.w * Z) / 2), by = Math.round((HH - L - blatt.h * Z) / 2) + 4, px = mm => +(mm * Z).toFixed(1);
@@ -20,38 +20,44 @@ const lineal = (n, senk) => { // Millimeter-Lineal, Null am Blattrand
 };
 
 return `<div class="ansicht ${kl}" data-darf><div style="position:absolute;left:18px;top:0">${lineal(0, false)}</div><div style="position:absolute;left:0;top:18px">${lineal(0, true)}</div><div class="ecke"></div>
-<div class="flaeche"><svg class="blatt" style="left:${bx}px;top:${by}px;width:${px(blatt.w)}px;height:${px(blatt.h)}px" viewBox="0 0 ${blatt.w} ${blatt.h}" role="img" aria-label="Brief mit Zeichnung eines Fachwerkhauses">
+<div class="flaeche"><svg class="blatt" style="left:${bx}px;top:${by}px;width:${px(blatt.w)}px;height:${px(blatt.h)}px" viewBox="0 0 ${blatt.w} ${blatt.h}" role="img" aria-label="${tr('Brief mit Zeichnung eines Fachwerkhauses', 'Letter with a drawing of a timber house')}">
 
 ${['datum', 'brief', 'haus', 'dach', 'gruss'].map(k => `<use href="#e-${k}" stroke-width="${STIFTE[E[k].stift][2]}"/>`).join('')}<g class="aw-brief">${tinte(E.brief.st.filter(s => stellenNr.includes(s.wort)), 'var(--color-papier)', .9)}${tinte(E.brief.st.filter(s => stellenNr.includes(s.wort)), T.rot, .5)}</g></svg>
 <svg class="auflage" aria-hidden="true"><g transform="translate(${bx} ${by})">
 <path class="hilfslinie" d="M${Math.round(px(22))}.5 -999V1999M-999 ${Math.round(px(E.brief.h.y))}.5H1999"/>
 <g class="aw-haus"><rect x="${px(f.x)}" y="${px(f.y)}" width="${px(f.w)}" height="${px(f.h)}" fill="none" stroke="var(--color-akzent)" stroke-width="1.5"/>
 ${[0, .5, 1].flatMap(a => [0, .5, 1].map(b => a === .5 && b === .5 ? '' : `<rect class="griff" x="${(px(f.x + f.w * a) - 4).toFixed(1)}" y="${(px(f.y + f.h * b) - 4).toFixed(1)}" width="8" height="8"/>`)).join('')}
-<path d="M${px(f.x + f.w / 2) - 5} ${px(f.y + f.h / 2)}h10m-5 -5v10" stroke="var(--color-akzent)" stroke-width="1.5"/></g>${(b => `<g class="aw-brief"><rect x="${px(b.x - 2)}" y="${px(b.y - 2)}" width="${px(b.w + 4)}" height="${px(b.h + 4)}" fill="none" stroke="var(--color-akzent)" stroke-width="1.5"/>${stellen.map(q => `<rect x="${px(q.x - 1)}" y="${px(q.y - 1)}" width="${px(q.w + 2)}" height="${px(q.h + 2)}" fill="var(--color-akzent)" fill-opacity=".14"/>`).join('')}</g>`)(E.brief.h)}${(d => `<g class="pip" transform="translate(${px(d.x + d.w * .55)} ${px(d.y + d.h * .5)})"><rect x="14" y="-34" width="178" height="26" rx="4" fill="#1a1f1c"/><rect x="22" y="-26" width="10" height="10" rx="2" fill="#a63a26" stroke="#fcfcfa"/><text x="40" y="-16.500" fill="#fcfcfa" font-size="13">Rot, Gel 0,5 übernehmen</text><g transform="translate(-1 -19) scale(.83)" fill="#fcfcfa" stroke="#1a1f1c" stroke-width="1.800" stroke-linejoin="round"><path d="M2 22l1-1h3l9-9-3-3-9 9v3l-1 1zM10 7l7 7 1.500-1.500-1.500-1.500 3-3a3 3 0 0 0-4-4l-3 3L11.500 5.500z"/></g></g>`)(E.dach.h)}</g></svg></div></div>`; };
+<path d="M${px(f.x + f.w / 2) - 5} ${px(f.y + f.h / 2)}h10m-5 -5v10" stroke="var(--color-akzent)" stroke-width="1.5"/></g>${(b => `<g class="aw-brief"><rect x="${px(b.x - 2)}" y="${px(b.y - 2)}" width="${px(b.w + 4)}" height="${px(b.h + 4)}" fill="none" stroke="var(--color-akzent)" stroke-width="1.5"/>${stellen.map(q => `<rect x="${px(q.x - 1)}" y="${px(q.y - 1)}" width="${px(q.w + 2)}" height="${px(q.h + 2)}" fill="var(--color-akzent)" fill-opacity=".14"/>`).join('')}</g>`)(E.brief.h)}${(d => `<g class="pip" transform="translate(${px(d.x + d.w * .55)} ${px(d.y + d.h * .5)})"><rect x="14" y="-34" width="178" height="26" rx="4" fill="#1a1f1c"/><rect x="22" y="-26" width="10" height="10" rx="2" fill="#a63a26" stroke="#fcfcfa"/><text x="40" y="-16.500" fill="#fcfcfa" font-size="13">${tr('Rot, Gel 0,5 übernehmen', 'Use Red, Gel 0.5')}</text><g transform="translate(-1 -19) scale(.83)" fill="#fcfcfa" stroke="#1a1f1c" stroke-width="1.800" stroke-linejoin="round"><path d="M2 22l1-1h3l9-9-3-3-9 9v3l-1 1zM10 7l7 7 1.500-1.500-1.500-1.500 3-3a3 3 0 0 0-4-4l-3 3L11.500 5.500z"/></g></g>`)(E.dach.h)}</g></svg></div></div>`; };
 const daumen = e => { const h = e.h, s = Math.min(34 / h.w, 24 / h.h), k = .62; return `<svg class="daumen" width="36" height="25" viewBox="${h.x + h.w / 2 - 19 / s} ${h.y + h.h / 2 - 14 / s} ${38 / s} ${28 / s}"><use href="#e-${e.id}" style="stroke-width:${(k / s).toFixed(2)}"/></svg>`; };
 for (const [k, e] of Object.entries(E)) e.id = k;
 const pf = n => `var(--color-tinte-${STIFTE[n][1]})`;
 const ebene = (e, { an, aus, zu, name } = {}) => `<li data-e="${e.id || ''}" class="ebene${an ? ' an' : ''}${aus ? ' versteckt' : ''}"${an ? ' aria-current="true"' : ''}>
-  <button class="auge" aria-label="${aus ? 'Einblenden' : 'Ausblenden'}">${ic(aus ? 'augeZu' : 'auge', 15)}</button>
+  <button class="auge" aria-label="${aus ? tr('Einblenden', 'Show') : tr('Ausblenden', 'Hide')}">${ic(aus ? 'augeZu' : 'auge', 15)}</button>
   ${e.st ? daumen(e) : `<span class="daumen foto">${ic('bild', 16)}</span>`}
   <span class="kurz">${name || e.name}</span>
-  ${e.stift ? `<span class="tusche" style="--f:${pf(e.stift)}" title="${STIFTE[e.stift][0]}"></span>` : '<span class="leise neben">Vorlage</span>'}
-  <button class="riegel${zu ? ' zu' : ''}" aria-label="${zu ? 'Entsperren' : 'Sperren'}">${ic(zu ? 'schloss' : 'schlossAuf', 13)}</button></li>`;
+  ${e.stift ? `<span class="tusche" style="--f:${pf(e.stift)}" title="${STIFTE[e.stift][0]}"></span>` : `<span class="leise neben">${tr('Vorlage', 'Template')}</span>`}
+  <button class="riegel${zu ? ' zu' : ''}" aria-label="${zu ? tr('Entsperren', 'Unlock') : tr('Sperren', 'Lock')}">${ic(zu ? 'schloss' : 'schlossAuf', 13)}</button></li>`;
 
-const M = {
+const M = tr({
   Datei: [['Neu …', '⌘N'], ['Öffnen …', '⌘O'], ['Zuletzt benutzt', '', 1], 0, ['Sichern', '⌘S'], ['Kopie sichern …', '⇧⌘S'], 0, ['Bild oder SVG einfügen …', '⇧⌘I'], ['Handschrift erfassen …', ''], ['Schriften verwalten …', ''], 0, ['Exportieren …', '⌘E']],
   Bearbeiten: [['Widerrufen: Haus verschieben', '⌘Z'], ['Wiederholen', '⇧⌘Z', 0, 1], 0, ['Ausschneiden', '⌘X'], ['Kopieren', '⌘C'], ['Einsetzen', '⌘V'], ['Duplizieren', '⌘J'], 0, ['Alles auswählen', '⌘A'], ['Auswahl aufheben', '⌘D']],
   Ebene: [['Neue Ebene', '', 1], ['Duplizieren', '⌘J'], ['Umbenennen …', '⏎'], ['Löschen', '⌫'], 0, ['Nach vorn', '⌘+'], ['Nach hinten', '⌘-'], ['Ausrichten', '', 1], 0, ['Sperren', '⌘L'], ['Ausblenden', '⌘,'], 0, ['Neu nachzeichnen …', ''], ['In Striche umwandeln', '⇧⌘O', 0, 1], ['Nach Farben auf Stifte aufteilen', '']],
   Ansicht: [['Einzoomen', '⌘+'], ['Auszoomen', '⌘-'], ['Blatt einpassen', '⌘0'], ['Tatsächliche Größe', '⌘1'], 0, ['Lineale', '⌘R', 0, 0, 1], ['Hilfslinien', '⌘.', 0, 0, 1], ['Einrasten', '⇧⌘.', 0, 0, 1], ['Zeichenbereich der Maschine', ''], ['Leerfahrten zeigen', ''], 0, ['Bereiche', '', 1], ['Helles Thema', ''], ['Sprache', '', 1]],
   Hilfe: [['Befehl suchen …', '⌘K'], ['Tastenkürzel', '?'], ['Kurze Einführung', ''], 0, ['Stifthalter einrichten', ''], ['Über Handschrift', '']],
-};
-M.Ebene[5][1] = '⌘]'; M.Ebene[6][1] = '⌘[';
+}, {
+  File: [['New…', '⌘N'], ['Open…', '⌘O'], ['Open recent', '', 1], 0, ['Save', '⌘S'], ['Save a copy…', '⇧⌘S'], 0, ['Place image or SVG…', '⇧⌘I'], ['Capture handwriting…', ''], ['Manage styles…', ''], 0, ['Export…', '⌘E']],
+  Edit: [['Undo: Move house', '⌘Z'], ['Redo', '⇧⌘Z', 0, 1], 0, ['Cut', '⌘X'], ['Copy', '⌘C'], ['Paste', '⌘V'], ['Duplicate', '⌘J'], 0, ['Select all', '⌘A'], ['Deselect', '⌘D']],
+  Layer: [['New layer', '', 1], ['Duplicate', '⌘J'], ['Rename…', '⏎'], ['Delete', '⌫'], 0, ['Bring forward', '⌘+'], ['Send backward', '⌘-'], ['Align', '', 1], 0, ['Lock', '⌘L'], ['Hide', '⌘,'], 0, ['Trace again…', ''], ['Convert to strokes', '⇧⌘O', 0, 1], ['Split into pens by color', '']],
+  View: [['Zoom in', '⌘+'], ['Zoom out', '⌘-'], ['Fit sheet to window', '⌘0'], ['Actual size', '⌘1'], 0, ['Rulers', '⌘R', 0, 0, 1], ['Guides', '⌘.', 0, 0, 1], ['Snap', '⇧⌘.', 0, 0, 1], ['Machine drawing area', ''], ['Show pen-up moves', ''], 0, ['Panels', '', 1], ['Light theme', ''], ['Language', '', 1]],
+  Help: [['Find a command…', '⌘K'], ['Keyboard shortcuts', '?'], ['Quick tour', ''], 0, ['Set up the pen holder', ''], ['About Handschrift', '']],
+}), EB = M[tr('Ebene', 'Layer')];
+EB[5][1] = '⌘]'; EB[6][1] = '⌘[';
 const menue = n => `<div class="menue offen-${n}" role="menu">${M[n].map(z => z === 0 ? '<hr>' : `<button role="menuitem" ${z[3] ? 'disabled' : ''}><span class="h">${z[4] ? ic('haken', 14) : ''}</span>${z[0]}${z[2] ? `<span style="margin-left:auto">${ic('rechts', 14)}</span>` : z[1] ? `<kbd>${z[1]}</kbd>` : ''}</button>`).join('')}</div>`;
 
-const befehle = [['Befehle', [['alLinks', 'Links ausrichten', 'Ebene', ''], ['alMitteH', 'Waagerecht mittig ausrichten', 'Ebene', ''], ['alMitteV', 'Senkrecht mittig ausrichten', 'Ebene', ''], ['blatt', 'Text auf die Linien ausrichten', 'Text', ''], ['gitter', 'Am Raster ausrichten', 'Ansicht', '⇧⌘;']]], ['Einstellungen', [['ausrichten', 'Ausrichtung des Blatts: quer', 'Dokument', '']]]];
+const befehle = tr([['Befehle', [['alLinks', 'Links ausrichten', 'Ebene', ''], ['alMitteH', 'Waagerecht mittig ausrichten', 'Ebene', ''], ['alMitteV', 'Senkrecht mittig ausrichten', 'Ebene', ''], ['blatt', 'Text auf die Linien ausrichten', 'Text', ''], ['gitter', 'Am Raster ausrichten', 'Ansicht', '⇧⌘;']]], ['Einstellungen', [['ausrichten', 'Ausrichtung des Blatts: quer', 'Dokument', '']]]], [['Commands', [['alLinks', 'Align left', 'Layer', ''], ['alMitteH', 'Align horizontal centers', 'Layer', ''], ['alMitteV', 'Align vertical centers', 'Layer', ''], ['blatt', 'Align text to the lines', 'Text', ''], ['gitter', 'Align to grid', 'View', '⇧⌘;']]], ['Settings', [['ausrichten', 'Sheet alignment on the bed', 'Document', '']]]]);
 
 export default () => seite({
-  titel: 'Pro-Modus', thema: 'dunkel',
+  titel: tr('Pro-Modus', 'Pro mode'), thema: 'dunkel',
   stil: `
 body{display:grid;grid-template:"menue menue menue" var(--mass-menueleiste) "opt opt opt" var(--mass-optionsleiste) "wz tisch ber" minmax(0,1fr) "st st st" var(--mass-statusleiste)/var(--mass-werkzeugleiste) minmax(0,1fr) var(--mass-bereiche);overflow:hidden;gap:1px;background:var(--color-rahmen);user-select:none}
 body>*{background:var(--color-flaeche)}
@@ -61,7 +67,7 @@ body>*{background:var(--color-flaeche)}
 .mb .menue{position:absolute;top:30px;left:0;display:none}.m.offen .menue{display:block}
 .dok{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:baseline}
 .mb .re{margin-left:auto;display:flex;gap:8px;align-items:center}
-.mb .such{width:176px;color:var(--color-leise);height:26px}
+.mb .such{width:176px;white-space:nowrap;color:var(--color-leise);height:26px}
 .op{grid-area:opt;display:flex;align-items:center;gap:12px;padding:0 12px 0 0}
 .op>.wz{display:flex;align-items:center;justify-content:center;width:var(--mass-werkzeugleiste);height:100%;border-right:1px solid var(--color-linie)}
 .op>.tr{width:1px;height:20px;background:var(--color-linie)}
@@ -133,63 +139,63 @@ body>*{background:var(--color-flaeche)}
 .suche .erg button .leise{margin-left:auto}.suche .erg button kbd{min-width:44px;text-align:right}.suche .erg button.ist-schwebe{background:var(--color-akzent);color:var(--color-auf-akzent)}.suche .erg button.ist-schwebe *{color:inherit}
 .suche mark{background:none;color:inherit;font-weight:700}
 .suche .un{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--color-linie);font-size:var(--text-xs);color:var(--color-leise)}
-@media (max-width:1240px){.ansicht.weit,.z85{display:none}.ansicht.schmal{display:block}.eig{overflow-y:auto;scrollbar-width:thin}.be>section:first-child{flex:0 1 304px}.z62{display:inline!important}.dok,.op .weit{display:none}.mb .such{width:150px}}
+@media (max-width:1240px){.ansicht.weit,.z85{display:none}.ansicht.schmal{display:block}.eig{overflow-y:auto;scrollbar-width:thin}.be>section:first-child{flex:0 1 304px}.z62{display:inline!important}.dok,.op .weit{display:none}}
 @media (pointer:coarse){:root{--mass-menueleiste:52px;--mass-optionsleiste:48px;--mass-werkzeugleiste:52px;--mass-statusleiste:44px}
 .wl{padding:4px 0}.wl>button{width:44px;height:44px}.wl>hr{margin:3px 0}.mb .m>button,.mb .such,.sl>button{height:44px}.mb .menue{top:48px}.op{gap:8px}.op .g{gap:0}
 .reiter,.reiter>button.tab,.fuss{height:44px}.zwei{grid-template-columns:1fr 1fr 44px}.ebene{height:44px;gap:6px;padding:0}.ebene>button{width:44px;height:44px}.ebenen{padding:0}.eb{flex:none}.stifte li,.verlauf li{height:44px}
 .be>section:first-child{flex:1 1 0}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .stifte{display:none}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .reiter>button.tab[data-tab]{color:var(--color-leise);font-weight:500}html:not([data-zustand~=stifte]):not([data-zustand~=verlauf]) .reiter>button.tab[data-tab]::after{content:none}}`,
   inhalt: `
 <header class="mb"><span class="marke">${marke(19, 1.9)}</span>
-<nav style="display:flex" aria-label="Menü">${Object.keys(M).map(n => `<div class="m"><button aria-haspopup="menu" aria-expanded="false">${n}</button>${menue(n)}</div>`).join('')}</nav>
-<div class="dok"><span class="stark">Brief an Oma</span><span class="leise neben">gesichert um 14:32</span></div>
-<div class="re"><button class="f such" id="suchknopf">${ic('suche', 14)}<span class="links">Befehl suchen</span><kbd style="margin-left:auto">⌘K</kbd></button>
-<div class="u" role="group" aria-label="Modus"><button aria-pressed="false">Einfach</button><button aria-pressed="true">Pro</button></div>${knopf('Exportieren', { art: 'haupt' })}</div></header>
+<nav style="display:flex" aria-label="${tr('Menü', 'Menu')}">${Object.keys(M).map(n => `<div class="m"><button aria-haspopup="menu" aria-expanded="false">${n}</button>${menue(n)}</div>`).join('')}</nav>
+<div class="dok"><span class="stark">${tr('Brief an Oma', 'Letter to Grandma')}</span><span class="leise neben">${tr('gesichert um 14:32', 'saved at 2:32 PM')}</span></div>
+<div class="re"><button class="f such" id="suchknopf">${ic('suche', 14)}<span class="links">${tr('Befehl suchen', 'Find a command')}</span><kbd style="margin-left:auto">⌘K</kbd></button>
+<div class="u" role="group" aria-label="${tr('Modus', 'Mode')}"><button aria-pressed="false">${tr('Einfach', 'Simple')}</button><button aria-pressed="true">Pro</button></div>${knopf(tr('Exportieren', 'Export'), { art: 'haupt' })}</div></header>
 
-<div class="op" role="toolbar" aria-label="Optionen: Auswahl"><span class="wz">${ic('auswahl', 18)}</span>
-<div class="kl"><span class="leise">Auswählen</span><div class="u"><button aria-pressed="true">Ebene</button><button aria-pressed="false">Strich</button></div></div><span class="tr"></span>
-<div class="g" role="group" aria-label="Am Blatt ausrichten">${[['alLinks', 'Links'], ['alMitteH', 'Waagerecht mittig'], ['alRechts', 'Rechts'], ['alOben', 'Oben'], ['alMitteV', 'Senkrecht mittig'], ['alUnten', 'Unten']].map(([a, b]) => nurSym(a, b + ' ausrichten')).join('')}</div>
-<div class="kl weit"><span class="leise">an</span><button class="f" style="width:84px"><span>Blatt</span><span style="margin-left:auto"></span>${ic('runter', 14)}</button></div><span class="tr"></span>
-<div class="g">${nurSym('spiegelH', 'Waagerecht spiegeln')}${nurSym('spiegelV', 'Senkrecht spiegeln')}${nurSym('drehen', 'Um 90 Grad drehen')}</div><span class="tr"></span>
-<button class="sch" role="switch" aria-checked="true" style="width:auto;gap:8px"><i></i><span>Einrasten</span></button>
-<span class="weit" style="display:contents"><button class="sch" role="switch" aria-checked="true" style="width:auto;gap:8px"><i></i><span>Hilfslinien</span></button></span>
-<div class="g" style="margin-left:auto">${nurSym('zurueck', 'Widerrufen')}${nurSym('vor', 'Wiederholen', '', 16, 'disabled')}</div></div>
+<div class="op" role="toolbar" aria-label="${tr('Optionen: Auswahl', 'Options: Select')}"><span class="wz">${ic('auswahl', 18)}</span>
+<div class="kl"><span class="leise">${tr('Auswählen', 'Select')}</span><div class="u"><button aria-pressed="true">${tr('Ebene', 'Layer')}</button><button aria-pressed="false">${tr('Strich', 'Stroke')}</button></div></div><span class="tr"></span>
+<div class="g" role="group" aria-label="${tr('Am Blatt ausrichten', 'Align to sheet')}">${[['alLinks', 'Links', 'left'], ['alMitteH', 'Waagerecht mittig', 'horizontal centers'], ['alRechts', 'Rechts', 'right'], ['alOben', 'Oben', 'top'], ['alMitteV', 'Senkrecht mittig', 'vertical centers'], ['alUnten', 'Unten', 'bottom']].map(([a, b, c]) => nurSym(a, tr(b + ' ausrichten', 'Align ' + c))).join('')}</div>
+<div class="kl weit"><span class="leise">${tr('an', 'to')}</span><button class="f" style="width:84px"><span>${tr('Blatt', 'Sheet')}</span><span style="margin-left:auto"></span>${ic('runter', 14)}</button></div><span class="tr"></span>
+<div class="g">${nurSym('spiegelH', tr('Waagerecht spiegeln', 'Flip horizontally'))}${nurSym('spiegelV', tr('Senkrecht spiegeln', 'Flip vertically'))}${nurSym('drehen', tr('Um 90 Grad drehen', 'Rotate 90 degrees'))}</div><span class="tr"></span>
+<button class="sch" role="switch" aria-checked="true" style="width:auto;gap:8px"><i></i><span>${tr('Einrasten', 'Snap')}</span></button>
+<span class="weit" style="display:contents"><button class="sch" role="switch" aria-checked="true" style="width:auto;gap:8px"><i></i><span>${tr('Hilfslinien', 'Guides')}</span></button></span>
+<div class="g" style="margin-left:auto">${nurSym('zurueck', tr('Widerrufen', 'Undo'))}${nurSym('vor', tr('Wiederholen', 'Redo'), '', 16, 'disabled')}</div></div>
 
-<div class="op pp" role="toolbar" aria-label="Optionen: Pipette"><span class="wz">${ic('pipette', 18)}</span><span>Klick die Ebene an, deren Stift das <span class="stark">Fachwerkhaus</span> bekommen soll.</span><span class="leise">Mit gedrückter Umschalttaste gibst du den eigenen Stift weiter.</span><span style="margin-left:auto;padding-right:4px">${knopf('Abbrechen', { art: 'ohne' })}</span></div>
-<div class="stp" role="dialog" aria-label="Stift wählen"><div class="pd"><div class="pb">${zeilenbild('Schwarz, 0,3 mm', { font: 'EMSFelix', leben: .8, versal: 5, saat: 3, strich: .3, farbe: T.schwarz, hoehe: 34 })}</div>
+<div class="op pp" role="toolbar" aria-label="${tr('Optionen: Pipette', 'Options: Eyedropper')}"><span class="wz">${ic('pipette', 18)}</span><span>${tr('Klick die Ebene an, deren Stift das <span class="stark">Fachwerkhaus</span> bekommen soll.', 'Click the layer whose pen the <span class="stark">Timber house</span> should get.')}</span><span class="leise">${tr('Mit gedrückter Umschalttaste gibst du den eigenen Stift weiter.', 'Hold Shift to hand on its own pen instead.')}</span><span style="margin-left:auto;padding-right:4px">${knopf(tr('Abbrechen', 'Cancel'), { art: 'ohne' })}</span></div>
+<div class="stp" role="dialog" aria-label="${tr('Stift wählen', 'Choose pen')}"><div class="pd"><div class="pb">${zeilenbild(tr('Schwarz, 0,3 mm', 'Black, 0.3 mm'), { font: 'EMSFelix', leben: .8, versal: 5, saat: 3, strich: .3, farbe: T.schwarz, hoehe: 34 })}</div>
 ${SORTEN.map(([n, b]) => `<div class="sorte"><span>${n}</span><div class="br" role="radiogroup" aria-label="${n}">${b.map(x => `<button role="radio" aria-checked="${n === 'Fine Point' && x === .3}"><i style="height:${Math.max(1, x * 3.2)}px"></i>${zahl(x, 1)}</button>`).join('')}</div></div>`).join('')}
-<div class="fa" role="radiogroup" aria-label="Farbe">${FARBEN.map(([k, n], i) => `<button role="radio" aria-checked="${!i}" aria-label="${n}" title="${n}"><span class="tusche" style="--f:${T[k]}"></span></button>`).join('')}</div>${regler('Tempo', '50 mm/s', .5)}</div>
-<div class="menue"><h3>Diesen Stift übertragen</h3>${[['kopie', 'Kopieren', '⌥⌘C'], ['einfuegen', 'Einsetzen', '⌥⌘V'], ['pipette', 'Von anderer Ebene holen', 'I'], ['pfeilR', 'Auf markierte Ebenen', ''], ['alleKopie', 'Auf alle Ebenen', ''], ['ersetzen', 'Überall ersetzen …', '']].map(([s, n, k]) => `<button ${s === 'pipette' ? 'data-pip' : ''}><span class="h">${ic(s, 14)}</span>${n}${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('')}<hr><button><span class="h"></span>Eigener Stift …</button></div></div>
+<div class="fa" role="radiogroup" aria-label="${tr('Farbe', 'Color')}">${FARBEN.map(([k, n], i) => `<button role="radio" aria-checked="${!i}" aria-label="${n}" title="${n}"><span class="tusche" style="--f:${T[k]}"></span></button>`).join('')}</div>${regler(tr('Tempo', 'Speed'), '50 mm/s', .5)}</div>
+<div class="menue"><h3>${tr('Diesen Stift übertragen', 'Apply this pen elsewhere')}</h3>${[['kopie', tr('Kopieren', 'Copy'), '⌥⌘C'], ['einfuegen', tr('Einsetzen', 'Paste'), '⌥⌘V'], ['pipette', tr('Von anderer Ebene holen', 'Pick up from another layer'), 'I'], ['pfeilR', tr('Auf markierte Ebenen', 'To selected layers'), ''], ['alleKopie', tr('Auf alle Ebenen', 'To all layers'), ''], ['ersetzen', tr('Überall ersetzen …', 'Replace everywhere…'), '']].map(([s, n, k]) => `<button ${s === 'pipette' ? 'data-pip' : ''}><span class="h">${ic(s, 14)}</span>${n}${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('')}<hr><button><span class="h"></span>${tr('Eigener Stift …', 'Custom pen…')}</button></div></div>
 
-<div class="wl" role="toolbar" aria-orientation="vertical" aria-label="Werkzeuge">${WERKZEUGE.map(w => w ? `<button aria-pressed="${w[0] === 'auswahl'}" aria-label="${w[1]}" title="${w[1]} (${w[2]})" ${['formen', 'stift', 'nachzeichnen'].includes(w[0]) ? 'data-mehr' : ''}>${ic(w[0], 18)}</button>` : '<hr>').join('')}
-<div class="aktiv-stift" title="Aktiver Stift: Fine Point 0,3, Schwarz"><i></i><span class="zahl leise" style="font-size:11px;line-height:12px">0,3</span></div></div>
+<div class="wl" role="toolbar" aria-orientation="vertical" aria-label="${tr('Werkzeuge', 'Tools')}">${WERKZEUGE.map(w => w ? `<button aria-pressed="${w[0] === 'auswahl'}" aria-label="${w[1]}" title="${w[1]} (${w[2]})" ${['formen', 'stift', 'nachzeichnen'].includes(w[0]) ? 'data-mehr' : ''}>${ic(w[0], 18)}</button>` : '<hr>').join('')}
+<div class="aktiv-stift" title="${tr('Aktiver Stift: Fine Point 0,3, Schwarz', 'Active pen: Fine Point 0.3, Black')}"><i></i><span class="zahl leise" style="font-size:11px;line-height:12px">${tr('0,3', '0.3')}</span></div></div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(E).map(([k, e]) => `<g id="e-${k}" class="t" stroke="${pf(e.stift)}"><path d="${pfad(e.st)}"/></g>`).join('')}</defs></svg><main class="ti" data-darf aria-label="Zeichenfläche">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(E).map(([k, e]) => `<g id="e-${k}" class="t" stroke="${pf(e.stift)}"><path d="${pfad(e.st)}"/></g>`).join('')}</defs></svg><main class="ti" data-darf aria-label="${tr('Zeichenfläche', 'Canvas')}">
 ${flaeche(85, 1440, 900, 'weit')}${flaeche(62, 1180, 820, 'schmal', [52, 100, 44])}</main>
 
-<aside class="be" aria-label="Bereiche">
-<section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Eigenschaften</button><span style="margin-left:auto">${nurSym('mehr', 'Mehr')}</span></div>
-<div class="eig"><div class="kopfz">${ic('nachzeichnen', 16)}<span class="stark kurz">Fachwerkhaus</span><span class="leise neben" style="margin-left:auto">aus haus.jpg</span></div>
-<div class="zwei">${feld('X', zahl(f.x, 1) + ' mm')}${feld('Y', zahl(f.y, 1) + ' mm')}<span></span>${feld('B', zahl(f.w, 1) + ' mm')}${feld('H', zahl(f.h, 1) + ' mm')}${nurSym('kette', 'Seitenverhältnis halten', 'an')}${feld('Winkel', '0,0°')}${feld('Größe', '97 %')}<span></span></div>
-${wahl('Schwarz <span class="leise">0,3 mm</span>', `<span class="tusche" style="--f:${T.schwarz}"></span>`, 'stf')}
-<h3>Nachzeichnung</h3>${regler('Empfindlichkeit', '62 %', .62)}${regler('Entstören', '1,2 mm', .3)}${regler('Glätten', '35 %', .35)}${regler('Lücken schließen', '0,8 mm', .27)}
-${schalter('An Kreuzungen durchlaufen', true)}${schalter('Foto darunter zeigen', false)}</div>
-<div class="eig txt"><div class="kopfz">${ic('text', 16)}<span class="stark kurz">Brief</span><span class="leise neben" style="margin-left:auto">${E.brief.st.zeilen.length} Zeilen</span></div>
-${wahl('Meine Handschrift')}<div class="zwei">${feld('Größe', '4,3 mm')}${feld('Zeile', '9,6 mm')}<span></span></div>${regler('Lebendigkeit', '80 %', .8)}
-<h3>Stifte im Text</h3>${wahl('Nur markierte Stellen')}<ul class="vert"><li><span class="tusche" style="--f:${T.blau}"></span><span>Blau <span class="leise zahl">0,5 mm</span></span><span class="leise">übriger Text</span></li><li><span class="tusche" style="--f:${T.rot}"></span><span>Rot <span class="leise zahl">0,5 mm</span></span><span class="leise">2 Stellen</span></li></ul>
-<h3>Strich</h3>${regler('Strichstärke', '0,5 mm, 1 Zug', .1)}${schalter('Zweiter Strich als Schatten', false)}</div></section>
-<section class="eb"><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">Ebenen</button><span class="leise neben" style="margin-left:auto;padding-right:8px">6</span></div>
-<ul class="ebenen" aria-label="Ebenen">${ebene(E.gruss)}${ebene(E.dach)}${ebene(E.haus, { an: true })}${ebene(E.brief)}${ebene(E.datum, { zu: true })}${ebene({ name: 'haus.jpg' }, { aus: true, zu: true })}</ul>
-<div class="fuss">${nurSym('plus', 'Neue Ebene')}${nurSym('ordner', 'Gruppieren')}${nurSym('kopie', 'Duplizieren')}<span style="margin-left:auto">${nurSym('papierkorb', 'Löschen')}</span></div></section>
-<section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-tab="stifte">Stifte</button><button class="tab" role="tab" aria-selected="false" data-tab="verlauf">Verlauf</button></div>
+<aside class="be" aria-label="${tr('Bereiche', 'Panels')}">
+<section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">${tr('Eigenschaften', 'Properties')}</button><span style="margin-left:auto">${nurSym('mehr', tr('Mehr', 'More'))}</span></div>
+<div class="eig"><div class="kopfz">${ic('nachzeichnen', 16)}<span class="stark kurz">${tr('Fachwerkhaus', 'Timber house')}</span><span class="leise neben" style="margin-left:auto">${tr('aus haus.jpg', 'from house.jpg')}</span></div>
+<div class="zwei">${feld('X', zahl(f.x, 1) + ' mm')}${feld('Y', zahl(f.y, 1) + ' mm')}<span></span>${feld(tr('B', 'W'), zahl(f.w, 1) + ' mm')}${feld('H', zahl(f.h, 1) + ' mm')}${nurSym('kette', tr('Seitenverhältnis halten', 'Keep proportions'), 'an')}${feld(tr('Winkel', 'Angle'), tr('0,0°', '0.0°'))}${feld(tr('Größe', 'Size'), tr('97 %', '97%'))}<span></span></div>
+${wahl(tr('Schwarz <span class="leise">0,3 mm</span>', 'Black <span class="leise">0.3 mm</span>'), `<span class="tusche" style="--f:${T.schwarz}"></span>`, 'stf')}
+<h3>${tr('Nachzeichnung', 'Tracing')}</h3>${regler(tr('Empfindlichkeit', 'Sensitivity'), tr('62 %', '62%'), .62)}${regler(tr('Entstören', 'Remove specks'), tr('1,2 mm', '1.2 mm'), .3)}${regler(tr('Glätten', 'Smooth'), tr('35 %', '35%'), .35)}${regler(tr('Lücken schließen', 'Close gaps'), tr('0,8 mm', '0.8 mm'), .27)}
+${schalter(tr('An Kreuzungen durchlaufen', 'Run through crossings'), true)}${schalter(tr('Foto darunter zeigen', 'Show photo underneath'), false)}</div>
+<div class="eig txt"><div class="kopfz">${ic('text', 16)}<span class="stark kurz">${tr('Brief', 'Letter')}</span><span class="leise neben" style="margin-left:auto">${E.brief.st.zeilen.length} ${tr('Zeilen', 'lines')}</span></div>
+${wahl(tr('Meine Handschrift', 'My handwriting'))}<div class="zwei">${feld(tr('Größe', 'Size'), tr('4,3 mm', '4.3 mm'))}${feld(tr('Zeile', 'Spacing'), tr('9,6 mm', '9.6 mm'))}<span></span></div>${regler(tr('Lebendigkeit', 'Variation'), tr('80 %', '80%'), .8)}
+<h3>${tr('Stifte im Text', 'Pens in the text')}</h3>${wahl(tr('Nur markierte Stellen', 'Marked words only'))}<ul class="vert"><li><span class="tusche" style="--f:${T.blau}"></span><span>${tr('Blau', 'Blue')} <span class="leise zahl">${tr('0,5 mm', '0.5 mm')}</span></span><span class="leise">${tr('übriger Text', 'rest of the text')}</span></li><li><span class="tusche" style="--f:${T.rot}"></span><span>${tr('Rot', 'Red')} <span class="leise zahl">${tr('0,5 mm', '0.5 mm')}</span></span><span class="leise">${tr('2 Stellen', '2 words')}</span></li></ul>
+<h3>${tr('Strich', 'Stroke')}</h3>${regler(tr('Strichstärke', 'Stroke width'), tr('0,5 mm, 1 Zug', '0.5 mm, 1 pass'), .1)}${schalter(tr('Zweiter Strich als Schatten', 'Second stroke as shadow'), false)}</div></section>
+<section class="eb"><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true">${tr('Ebenen', 'Layers')}</button><span class="leise neben" style="margin-left:auto;padding-right:8px">6</span></div>
+<ul class="ebenen" aria-label="${tr('Ebenen', 'Layers')}">${ebene(E.gruss)}${ebene(E.dach)}${ebene(E.haus, { an: true })}${ebene(E.brief)}${ebene(E.datum, { zu: true })}${ebene({ name: tr('haus.jpg', 'house.jpg') }, { aus: true, zu: true })}</ul>
+<div class="fuss">${nurSym('plus', tr('Neue Ebene', 'New layer'))}${nurSym('ordner', tr('Gruppieren', 'Group'))}${nurSym('kopie', tr('Duplizieren', 'Duplicate'))}<span style="margin-left:auto">${nurSym('papierkorb', tr('Löschen', 'Delete'))}</span></div></section>
+<section><div class="reiter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-tab="stifte">${tr('Stifte', 'Pens')}</button><button class="tab" role="tab" aria-selected="false" data-tab="verlauf">${tr('Verlauf', 'History')}</button></div>
 <ul class="stifte" style="min-height:98px">${[1, 2, 3].map(n => `<li><span class="tusche" style="--f:${pf(n)}"></span><span>${STIFTE[n][0]} <span class="leise zahl">${zahl(STIFTE[n][2], 1)} mm</span></span><span class="leise zahl">${zahl(alle[n - 1].laenge / 1000, 1)} m</span><span class="leise zahl">${zeit(abschnitte[n - 1][1] - abschnitte[n - 1][0])}</span></li>`).join('')}</ul>
-<ul class="stifte verlauf" style="min-height:98px"><li>Nachgezeichnet: haus.jpg <span class="leise zahl">14:21</span></li><li>Dachziegel auf Rot <span class="leise zahl">14:26</span></li><li class="an">Haus verschoben <span class="leise zahl">14:32</span></li></ul></section>
+<ul class="stifte verlauf" style="min-height:98px"><li>${tr('Nachgezeichnet: haus.jpg', 'Traced house.jpg')} <span class="leise zahl">${tr('14:21', '2:21 PM')}</span></li><li>${tr('Dachziegel auf Rot', 'Roof tiles to Red')} <span class="leise zahl">${tr('14:26', '2:26 PM')}</span></li><li class="an">${tr('Haus verschoben', 'Moved house')} <span class="leise zahl">${tr('14:32', '2:32 PM')}</span></li></ul></section>
 </aside>
 
-<footer class="sl"><button style="border:0;width:62px;white-space:nowrap" title="Zoom"><span class="z85">85 %</span><span class="z62" style="display:none">62 %</span>${ic('runter', 12).replace('class="sym"', 'class="sym" style="color:inherit"')}</button><span>A4 quer, 297 × 210 mm</span><span>X ${zahl(214.3, 1)}&ensp;Y ${zahl(96, 1)} mm</span><span>${zahl(summe.striche)} Striche</span><span>${zahl(summe.laenge / 1000, 1)} m Stiftweg</span><span>etwa ${zeit(summe.dauer)}</span><span class="re">${ic('haken', 14)}Alles im Zeichenbereich</span><span>A2L</span></footer>
+<footer class="sl"><button style="border:0;width:62px;white-space:nowrap" title="Zoom"><span class="z85">${tr('85 %', '85%')}</span><span class="z62" style="display:none">${tr('62 %', '62%')}</span>${ic('runter', 12).replace('class="sym"', 'class="sym" style="color:inherit"')}</button><span>${tr('A4 quer, 297 × 210 mm', 'A4 landscape, 297 × 210 mm')}</span><span>X ${zahl(214.3, 1)}&ensp;Y ${zahl(96, 1)} mm</span><span>${zahl(summe.striche)} ${tr('Striche', 'strokes')}</span><span>${zahl(summe.laenge / 1000, 1)} ${tr('m Stiftweg', 'm pen travel')}</span><span>${tr('etwa', 'about')} ${zeit(summe.dauer)}</span><span class="re">${ic('haken', 14)}${tr('Alles im Zeichenbereich', 'Everything within the drawing area')}</span><span>A2L</span></footer>
 
-<div class="suche" role="dialog" aria-label="Befehl suchen"><div><div class="ein">${ic('suche', 18)}<input value="ausr" aria-label="Befehl suchen"><kbd>esc</kbd></div>
-<div class="erg">${befehle.map(([g, l], gi) => `<h3>${g}</h3>${l.map((b, i) => `<button class="${gi + i === 0 ? 'ist-schwebe' : ''}">${ic(b[0], 16)}<span>${b[1].replace(/ausr/i, '<mark>$&</mark>')}</span><span class="leise neben">${b[2]}</span>${b[3] ? `<kbd>${b[3]}</kbd>` : ''}</button>`).join('')}`).join('')}</div>
-<div class="un"><span>↑↓ wählen</span><span>⏎ ausführen</span><span style="margin-left:auto">6 Treffer</span></div></div></div>`,
+<div class="suche" role="dialog" aria-label="${tr('Befehl suchen', 'Find a command')}"><div><div class="ein">${ic('suche', 18)}<input value="${tr('ausr', 'align')}" aria-label="${tr('Befehl suchen', 'Find a command')}"><kbd>esc</kbd></div>
+<div class="erg">${befehle.map(([g, l], gi) => `<h3>${g}</h3>${l.map((b, i) => `<button class="${gi + i === 0 ? 'ist-schwebe' : ''}">${ic(b[0], 16)}<span>${b[1].replace(tr(/ausr/i, /align/i), '<mark>$&</mark>')}</span><span class="leise neben">${b[2]}</span>${b[3] ? `<kbd>${b[3]}</kbd>` : ''}</button>`).join('')}`).join('')}</div>
+<div class="un"><span>${tr('↑↓ wählen', '↑↓ select')}</span><span>${tr('⏎ ausführen', '⏎ run')}</span><span style="margin-left:auto">${tr('6 Treffer', '6 results')}</span></div></div></div>`,
   skript: `
 (function(){var q=function(s){return[].slice.call(document.querySelectorAll(s))},ms=q('.m');
 function auf(m){ms.forEach(function(x){var o=x===m;x.classList.toggle('offen',o);x.firstElementChild.setAttribute('aria-expanded',o)})}
@@ -203,6 +209,6 @@ q('[data-tab]').forEach(function(b){b.onclick=function(){var n=b.dataset.tab,o=h
 function tabs(){q('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',(b.dataset.tab==='verlauf')===hat('verlauf'))})}tabs();
 q('.stf')[0].onclick=function(){setz('stift',!hat('stift'))};q('[data-pip]')[0].onclick=function(){setz('stift',false);setz('pipette',true)};q('.pp .k')[0].onclick=function(){setz('pipette',false)};
 q('.wl>button').forEach(function(b){b.onclick=function(){q('.wl>button').forEach(function(x){x.setAttribute('aria-pressed',x===b)})}});
-if(hat('menue'))auf(ms[2]);if(hat('menue')){var b=q('.offen-Ebene>button')[10];b.classList.add('ist-schwebe')}
+if(hat('menue'))auf(ms[2]);if(hat('menue')){var b=q('.offen-${tr('Ebene', 'Layer')}>button')[10];b.classList.add('ist-schwebe')}
 })();`,
 });

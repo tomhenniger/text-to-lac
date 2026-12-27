@@ -24,7 +24,7 @@ export const nurSym = (sym, titel, extra = '', g = 16, attr = '') => `<button cl
 
 // ---- gemeinsame Inhalte
 export const H = haus();
-export const BRIEF = tr('Liebe Oma,\n\ndanke für die Handschuhe. Sie passen genau, und warm sind sie auch. Am zweiten Feiertag war ich damit im Wald, bei minus sechs Grad, und hatte trotzdem warme Finger.\n\nIm Frühjahr komme ich dich besuchen. Dann bringe ich Kuchen mit und du zeigst mir, wie man Socken strickt.\n\nBis dahin: bleib gesund!', 'Dear Grandma,\n\nthank you for the mittens. They fit perfectly and they really are warm. I wore them in the woods on Boxing Day, and even at twenty degrees my fingers stayed cozy.\n\nI will come and visit in the spring. I am bringing cake, and you can teach me how to knit socks.\n\nUntil then, take good care!');
+export const BRIEF = tr('Liebe Oma,\n\ndanke für die Handschuhe. Sie passen genau, und warm sind sie auch. Am zweiten Feiertag war ich damit im Wald, bei minus sechs Grad, und hatte trotzdem warme Finger.\n\nIm Frühjahr komme ich dich besuchen. Dann bringe ich Kuchen mit und du zeigst mir, wie man Socken strickt.\n\nBis dahin: bleib gesund!', 'Dear Grandma,\n\nThank you for the mittens. They fit perfectly and they really are warm. I wore them in the woods on Sunday, and even at twenty degrees my fingers stayed cozy.\n\nI will come and visit in the spring. I am bringing cake, and you can teach me how to knit socks.\n\nUntil then, take good care!');
 export const schriftart = { font: 'EMSFelix', leben: .8 };
 
 const SCHRIFT = `@font-face{font-family:"Source Sans 3";src:url(data:font/woff2;base64,${lies('schrift/source-sans-3-latin-wght-normal.woff2').toString('base64')}) format("woff2");font-weight:200 900}`;

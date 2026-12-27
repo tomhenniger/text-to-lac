@@ -1,6 +1,6 @@
 import { seite, kopf, modus, ic, tinte, T, setze, huelle, knopf, schieber, nurSym, schriftart, bunt, zoomer, tr, EN } from '../teile.mjs';
 import { zahlen, ordne, zeit, zahl } from '../striche.mjs';
-export const TEXT = tr('Hallo Frau Brandt,\n\nder Ersatzschlüssel liegt wie besprochen bei Familie Öztürk im zweiten Stock. Die Pflanzen brauchen nur am Samstag Wasser, die Orchidee gar keins.\n\nWir sind am 4. Januar zurück. Vielen Dank fürs Aufpassen!\n\nJonas aus dem Dritten', 'Hi Mrs. Miller,\n\nthe spare key is with the Garcias on the second floor, just as we said. The plants only need water on Saturday, and the orchid none at all.\n\nWe will be back on January 4. Thank you so much for looking after everything!\n\nJonas from the third floor');
+export const TEXT = tr('Hallo Frau Brandt,\n\nder Ersatzschlüssel liegt wie besprochen bei Familie Öztürk im zweiten Stock. Die Pflanzen brauchen nur am Samstag Wasser, die Orchidee gar keins.\n\nWir sind am 4. Januar zurück. Vielen Dank fürs Aufpassen!\n\nJonas aus dem Dritten', 'Hi Mrs. Miller,\n\nThe spare key is with the Garcias on the second floor, just as we said. The plants only need water on Saturday, and the orchid none at all.\n\nWe will be back on January 4. Thank you so much for looking after everything!\n\nJonas from the third floor');
 const w = 148, h = 210, st = setze(TEXT, { ...schriftart, versal: 4, x: 16, y: 26, breite: 112, zeile: 9.4, saat: 31 });
 if (huelle(st).x + huelle(st).w > w - 8 || huelle(st).y + huelle(st).h > h - 12) throw new Error('Text passt nicht aufs Blatt');
 const schriften = [[tr('Meine Handschrift', 'My handwriting'), tr('selbst erfasst', 'captured'), 'EMSFelix', .8], [tr('Schwungvoll', 'Flowing'), tr('eingebaut', 'built in'), 'EMSAllure', .3], [tr('Schreibschrift', 'Script'), tr('eingebaut', 'built in'), 'HersheyScript1', 0], [tr('Druckschrift', 'Print'), tr('eingebaut', 'built in'), 'EMSTech', .3]];
@@ -21,7 +21,7 @@ textarea,.tf{width:100%;height:${7 * 22}px;resize:none;border:0;outline:0;backgr
 .tf{height:${6 * 22}px}.tf mark{background:var(--color-akzent-sanft);color:inherit;box-shadow:0 0 0 2px var(--color-akzent-sanft);text-decoration:underline 2px ${T.rot};text-underline-offset:4px}
 [data-theme=dunkel] .tf mark{text-decoration-color:var(--color-fehler)}
 .kz{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.kz .gt{margin:0}.kz .k{margin-right:-14px;font-weight:400}
-.sw>button{grid-template-columns:1fr auto;gap:12px;height:44px;padding:0 14px}.sw svg{justify-self:start}
+.sw>button{grid-template-columns:1fr auto;gap:12px;height:44px;padding:0 14px}.sw svg{justify-self:start;overflow:visible}
 .papb{position:absolute;left:50%;top:calc(50% - 30px);transform:translate(-50%,-50%);height:calc(100% - 128px);width:auto}
 .leiste-unten .f{background:var(--color-flaeche);height:44px}
 .pst{display:none}[data-zustand~=stifte] .pst{display:contents}[data-zustand~=stifte] .ptx{display:none}.ptx{display:contents}

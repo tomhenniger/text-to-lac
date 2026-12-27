@@ -25,6 +25,9 @@ export const LISTE = [
   ...['hell', 'dunkel'].flatMap(t => [['', ''], ['-auswertung', '+auswertung'], ['-raten', '+raten+geraten']].map(([n, z]) => ['pruefblatt' + n + (t === 'hell' ? '' : '-dunkel'), 'pruefblatt', t + z, D])), ['pruefblatt-raten-telefon', 'pruefblatt', 'hell+raten', TE, { ganz: true }], ['pruefblatt-auswertung-ipadhoch', 'pruefblatt', 'hell+auswertung', HK, { ganz: true }],
   ['pruefblatt-blatt', 'pruefblatt-blatt', 'hell', [900, 1240], { fein: true }],
   ['papiervorlage', 'papiervorlage', 'hell', [900, 1240], { fein: true }], ['papiervorlage-ausgefuellt', 'papiervorlage', 'dunkel+voll', [900, 1240], { fein: true }],
+  ...[['pro', '', D], ['pro', 'suche', D], ['pro', 'menue', D], ['pro', 'stift', D], ['pro', 'text', D], ['pro', 'pipette', D], ['pro', 'verlauf', D], ['pro', '', P, 'ipad'], ['einfach-start', '', D], ['einfach-text', '', D], ['einfach-text', 'stifte', D], ['startseite', 'halt70', D], ['startseite', 'halt100', D, 'ganz'],
+    ...['einfach-start', 'einfach-text', 'startseite'].flatMap(s => [[s, s === 'startseite' ? 'halt100' : '', TE, 'telefon'], [s, s === 'startseite' ? 'halt100' : '', HK, 'ipadhoch']]), ['einfach-text', 'stifte', TE, 'telefon']]
+    .flatMap(([s, z, m, g]) => ['hell', 'dunkel'].map(t => [['en', s, z.replace(/halt\d+/, ''), g, t === 'hell' ? '' : t].filter(Boolean).join('-'), s + '-en', t + (z ? '+' + z : ''), m, { ganz: g === 'ganz' || (!!g && s.startsWith('einfach')) }])),
   ['index', 'index', 'hell', D, { ganz: true, nur: 1 }], ['index-dunkel', 'index', 'dunkel', D, { nur: 1 }],
   ['bausteine-dunkel', 'bausteine', 'dunkel', [1440, 980]], ['bausteine-hell', 'bausteine', 'hell', [1440, 980]],
 ];
