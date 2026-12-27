@@ -46,7 +46,7 @@ export interface PlateReading {
 export interface PlateOptions {
   /** Von Hand gesetzte äußere Ecken der ganzen Platte samt Griffleiste im Bild (0..1), reihum im Uhrzeigersinn. */
   corners?: Quad | undefined;
-  /** Antwort auf die Frage nach der Rückseite, wie `PlateReading.turn`. */
+  /** Antwort auf die Frage nach der Rückseite, wie `PlateReading.turn`. Zählt nur, solange der Aufdruck sie nicht eindeutig zeigt. */
   turn?: Turn | undefined;
   onProgress?: (done: number) => void;
 }

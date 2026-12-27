@@ -91,7 +91,7 @@ Grün: Blatt, blau: Kästchen, orange: Schreiblinie, rot: Umriss der ganzen Plat
 | Durchgezogenes Raster statt Kreuzen | 0,11 | 0,18 | 0,40 | – | – | ja |
 | Platte und Blatt links abgeschnitten | 16,27 | 31,95 | 5,00 | edge | – | ja |
 | Dunkler Tisch, ohne Hilfe | 0,10 | 0,16 | 0,40 | – | – | ja |
-| Schutzfolie, zwei Magnete, Blatt ragt vorn über, Sofa | 0,02 | 0,03 | 0,20 | – | – | ja |
+| Schutzfolie, zwei Magnete, Blatt ragt vorn über, Stoff | 0,02 | 0,03 | 0,20 | – | – | ja |
 | LIGHT-GRIP, auf dem Kopf, Blatt stößt an die Griffleiste | 0,02 | 0,03 | 0,20 | – | – | ja |
 | Magnete auf einer Blattecke und halb über dem Rand | 0,05 | 0,07 | 0,20 | – | – | ja |
 | Formular unter Folie mit Magneten | 0,06 | 0,09 | 0,30 | – | 16/16 | ja |
@@ -106,7 +106,7 @@ Grün: Blatt, blau: Kästchen, orange: Schreiblinie, rot: Umriss der ganzen Plat
 „lined 9.01 / 27.9“ heißt: Liniatur mit 9,01 mm Abstand, erste Linie bei 27,9 mm. Szenen ohne lesbares Raster müssen nachfragen,
 überlappende oder abgeschnittene Blätter einen Vorbehalt tragen.
 
-Rechenzeit, allein im selben Prozess gemessen (Prozessorzeit): 1,4 bis 2,4 s je echtem Foto, vorher 2,5 bis 3,8 s. Gerechnet wird
+Rechenzeit, allein im selben Prozess gemessen (Prozessorzeit): 1,4 bis 1,8 s je echtem Foto, vorher 2,4 bis 3,0 s. Gerechnet wird
 auf 2000 px, nur die Feinmessung liest das Originalbild.
 
 ## Wie die App die Platte findet
