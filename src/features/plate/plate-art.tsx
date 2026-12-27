@@ -39,7 +39,7 @@ export function PlateSketch({ marks, className, children }: { /** Was gemeint is
       <path d={sketched} className="plate-sketch-grid" />
       <path d={path(PEN)} className="plate-sketch-grid" strokeDasharray="5 4" />
       <path d={grip} fillRule="evenodd" className="plate-sketch-grip" />
-      {LABELS.map((b) => {
+      {LABELS.map(({ name: b }) => {
         const wide = b.maxX - b.minX > b.maxY - b.minY;
         const [x, y] = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
         return (
