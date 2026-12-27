@@ -207,7 +207,7 @@ for (const theme of ['hell', 'dunkel'] as const)
     await expect(dim(page, /Eigenes Maß/)).toHaveCount(0);
   });
 
-test('Pro: eigene, ausgeschaltete und verschobene Maße überleben anderes Papier und stehen im Export', async ({ page }) => {
+test('Pro: eigene und ausgeschaltete Maße überleben anderes Papier und stehen im Export', async ({ page }) => {
   test.slow();
   const svg = async (): Promise<number> => {
     await page.keyboard.press('ControlOrMeta+e');
@@ -228,7 +228,7 @@ test('Pro: eigene, ausgeschaltete und verschobene Maße überleben anderes Papie
   await idle(page);
   const all = await svg();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Papier/ }).or(page.getByRole('combobox', { name: 'Papier' })).first().click();
+  await page.getByRole('combobox', { name: 'Format' }).or(page.getByRole('button', { name: /^Format/ })).click();
   await page.getByRole('option', { name: /US Letter/ }).or(page.getByRole('menuitemradio', { name: /US Letter/ })).first().click();
   await idle(page);
   await row(page).click();
