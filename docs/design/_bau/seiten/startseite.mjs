@@ -4,6 +4,8 @@ import { zeichen } from '../vorlagen.mjs';
 import { drei as D } from '../drei.mjs';
 import { kanneSatz, zeichne, generatoren as G } from '../muster.mjs';
 const klein = n => ({ capheight: FONTS[n].capheight, glyphs: Object.fromEntries(Object.entries(FONTS[n].glyphs).filter(([c]) => c.codePointAt(0) < 0x2100).map(([c, g]) => [c, { adv: Math.round(g.adv), strokes: g.strokes.map(s => s.map(p => p.map(Math.round))) }])) });
+// Der untere Punkt des Doppelpunkts ist in den Schriftdaten offen gezeichnet: durch den Satzpunkt ersetzen
+{ const g = FONTS.HersheyScript1.glyphs; g[':'] = { ...g[':'], strokes: [g[':'].strokes[0], ...g['.'].strokes] }; }
 const F = { EMSAllure: klein('EMSAllure'), HersheyScript1: klein('HersheyScript1'), EMSFelix: klein('EMSFelix') };
 const START = 'Schreib hier etwas.\nDer Stift schreibt mit.';
 const SW = 320, SH = 124;
@@ -28,10 +30,9 @@ h1{font-size:40px;line-height:46px;font-weight:600;letter-spacing:-.015em;text-w
 .bue{background:var(--color-tisch);position:relative;overflow:hidden;padding:36px 0 28px}
 .bogen{position:relative;aspect-ratio:${SW}/${SH}}
 .bogen .blatt{position:absolute;inset:0;width:100%;height:100%;overflow:visible;box-shadow:var(--shadow-bogen)}
-.schl{fill:var(--color-flaeche);stroke:var(--color-rahmen);stroke-width:.3}.sch-d{stroke:var(--color-linie-stark);stroke-width:.4}
+.schl{fill:var(--color-flaeche);stroke:var(--color-rahmen);stroke-width:.3}.halt{filter:drop-shadow(0 1.200px 1.200px rgb(20 25 22/.35))}:root[data-theme=dunkel] .schl{fill:#6d7571;stroke:#454c48}:root[data-theme=dunkel] .sch-d{stroke:#39403c}.sch-d{stroke:var(--color-linie-stark);stroke-width:.4}
 .ste{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:10px;margin-top:22px;position:relative}
-.ste textarea{height:56px;border:0;outline:0;resize:none;border-radius:var(--radius-md);padding:6px 16px 0;border-bottom:6px solid transparent;background-clip:border-box;line-height:22px;background:var(--color-feld);box-shadow:inset 0 0 0 1px var(--color-linie-stark);overflow:auto}
-.ste textarea:focus{box-shadow:inset 0 0 0 2px var(--color-akzent-text)}
+.ste .trahmen{padding:6px 0;height:56px}.ste textarea{display:block;width:100%;height:44px;border:0;outline:0;resize:none;padding:0 16px;line-height:22px;background:none;overflow:auto}
 .ste .f.gross{height:56px;background:var(--color-feld);position:relative}.ste .k.gross{height:56px;padding:0 24px}
 .ste select{appearance:none;border:0;background:none;width:100%;height:100%;outline:0}.ste .f>.sym{position:absolute;right:14px;pointer-events:none}
 main{padding:104px 0 0;display:grid;gap:128px}
@@ -46,14 +47,14 @@ main .k{margin:12px 0 0 -14px;color:var(--color-akzent-text)}
 .wis{background:var(--color-tisch);margin-top:128px;padding:56px 0 64px}.wis .in{display:grid;grid-template-columns:1fr 1fr;gap:48px 64px}.wis h2{font-size:var(--text-lg);line-height:var(--lh-lg);font-weight:600;margin-bottom:14px}
 .wis dl{display:grid;grid-template-columns:120px 1fr;gap:8px 24px}.wis dt{font-weight:500}.wis dd{color:var(--color-leise);text-wrap:pretty}
 footer{padding:18px 0 24px;color:var(--color-leise);font-size:var(--text-sm)}footer .in{display:flex;gap:8px 24px;flex-wrap:wrap;justify-content:space-between}
-@media (max-width:1000px){.auf{grid-template-columns:1fr}.auf p{max-width:60ch}.w2,.w3,.wis .in{grid-template-columns:1fr;gap:32px}.w3>div{order:-1}main{gap:96px;padding-top:80px}.ste{grid-template-columns:1fr 200px}.ste textarea{grid-column:1/-1}.arten{max-width:520px}.k1 nav a{display:none}}
-@media (max-width:640px){.in{width:calc(100% - 40px)}h1{font-size:32px;line-height:37px}.bogen{aspect-ratio:150/138}.bue{padding:24px 0 20px}.ste{grid-template-columns:1fr}.ste textarea{height:56px}main h2{font-size:24px;line-height:30px}.w1 .t0{grid-template-columns:1fr;justify-items:start}main{gap:72px;padding-top:64px}.wis{margin-top:72px}.breit{margin:0 -20px;width:calc(100% + 40px)}.wis dl{grid-template-columns:96px 1fr}}`,
+@media (max-width:1000px){.auf{grid-template-columns:1fr}.auf p{max-width:60ch}.w2,.w3,.wis .in{grid-template-columns:1fr;gap:32px}.w3>div{order:-1}main{gap:96px;padding-top:80px}.ste{grid-template-columns:1fr 200px}.ste .trahmen{grid-column:1/-1}.arten{max-width:520px}.k1 nav a{display:none}}
+@media (max-width:640px){.in{width:calc(100% - 40px)}h1{font-size:32px;line-height:37px}.bogen{aspect-ratio:150/138}.bue{padding:24px 0 20px}.ste{grid-template-columns:1fr}main h2{font-size:24px;line-height:30px}.w1 .t0{grid-template-columns:1fr;justify-items:start}main{gap:72px;padding-top:64px}.wis{margin-top:72px}.breit{margin:0 -20px;width:calc(100% + 40px)}.wis dl{grid-template-columns:96px 1fr}}`,
   inhalt: `
 <header class="in k1"><a href="#" aria-label="Handschrift, Startseite" style="color:inherit;display:flex;align-items:center;min-height:44px">${marke(34, 1.5)}</a><nav><a href="#wege">Was geht damit</a><a href="#brauchst">Was du brauchst</a>${nurSym('sprache', 'Sprache wählen', 'mittel', 18)}${nurSym('mond', 'Thema wechseln', 'mittel', 18, 'id="thema"')}<span style="width:8px"></span>${knopf('Öffnen', { extra: 'mittel' })}</nav></header>
 <div class="in auf"><h1>Text und Zeichnungen, mit&nbsp;echtem&nbsp;Stift aufs&nbsp;Papier</h1><p>Handschrift macht daraus Wege für den Stifthalter am Bambu Lab A2L. Läuft im Browser, ohne Konto und ohne Server.</p></div>
 <div class="bue" data-darf><div class="in"><div class="bogen"><svg class="blatt" id="blatt" viewBox="0 0 ${SW} ${SH}" role="img" aria-label="Blatt, auf dem dein Text geschrieben wird"><g id="t" class="t" stroke="${T.blau}" stroke-width=".95"></g>
-<g id="halter"><rect class="schl" x="-240" y="23" width="700" height="4.500" id="schiene"/><rect class="schl" x="6" y="15" width="21" height="20" rx="1.200"/><path class="t sch-d" d="M10 31.500h13"/><g transform="rotate(-34)"><path d="M-1.700 6.500L0 0l1.700 6.500z" fill="#c9cfcc" stroke="#6f7773" stroke-width=".3"/><path d="M-.5 2L0 0l.5 2z" fill="#23408f"/><path d="M-2.600 11.500L-1.700 6.500h3.400l.9 5v20.500h-5.200z" fill="#23408f"/><rect class="schl" x="-4.200" y="20" width="8.400" height="6" rx=".8"/></g></g></svg></div>
-<form class="ste" onsubmit="return false"><label style="display:contents"><span class="nur-vorlesen">Dein Text</span><textarea id="ein" maxlength="90" spellcheck="false">${START}</textarea></label>
+<g id="halter" class="halt"><rect class="schl" x="-240" y="23" width="700" height="4.500" id="schiene"/><rect class="schl" x="6" y="15" width="21" height="20" rx="1.200"/><path class="t sch-d" d="M10 31.500h13"/><g transform="rotate(-34)"><path d="M-1.700 6.500L0 0l1.700 6.500z" fill="#c9cfcc" stroke="#6f7773" stroke-width=".3"/><path d="M-.5 2L0 0l.5 2z" fill="#23408f"/><path d="M-2.600 11.500L-1.700 6.500h3.400l.9 5v20.500h-5.200z" fill="#23408f"/><rect class="schl" x="-4.200" y="20" width="8.400" height="6" rx=".8"/></g></g></svg></div>
+<form class="ste" onsubmit="return false"><label class="trahmen"><span class="nur-vorlesen">Dein Text</span><textarea id="ein" maxlength="90" spellcheck="false">${START}</textarea></label>
 <label class="f gross"><span class="nur-vorlesen">Schrift</span><select id="art"><option value="EMSAllure">Schwungvoll</option><option value="HersheyScript1">Schreibschrift</option><option value="EMSFelix">Zügig</option></select>${ic('runter', 16)}</label>${knopf('Damit weitermachen', { art: 'haupt', extra: 'gross' })}</form></div></div>
 <main id="wege">
 <section class="in w1"><div class="t0"><div><h2>Deine eigene Handschrift</h2><p>Schreib einmal das Alphabet in Kästchen, auf dem Tablet oder auf Papier. Fünf Minuten später schreibt der Stift wie du, und kein a sieht aus wie das andere.</p></div><button class="k mittel ohne">Handschrift erfassen${ic('pfeilR', 18)}</button></div>${bl('0 0 320 92', abc + `<g class="zieht">${tinte(satz, T.blau, .6)}</g>`, 'Oben ausgefüllte Kästchen, darunter ein Satz in derselben Handschrift', 'breit')}</section>

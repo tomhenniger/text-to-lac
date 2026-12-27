@@ -13,15 +13,24 @@ export const rauschen = saat => { const r = zufall(saat), g = Array.from({ lengt
 export const rund = (s, cap) => {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of s) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
   const gr = Math.max(c - a, d - b), zu = Math.hypot(s[0][0] - s.at(-1)[0], s[0][1] - s.at(-1)[1]) < cap * .02;
-  if (!(zu && gr < cap * .21) && !(s.length < 4 && gr < cap * .1)) return s;
-  const r = cap * .034, x = (a + c) / 2, y = (b + d) / 2; return Array.from({ length: 11 }, (_, i) => [x + r * Math.cos(i * .628), y + r * Math.sin(i * .628)]);
+  if (!(zu && gr < cap * .21) && gr >= cap * .12) return s;
+  const r = cap * .018, x = (a + c) / 2, y = (b + d) / 2; return Array.from({ length: 25 }, (_, i) => [x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12)]);
 };
-/** Für große Schrift: gleichmäßig abtasten, mitteln, wieder ausdünnen. Enden bleiben fest. */
+/** Für große Schrift: Spline durch die Stützpunkte (echte Ecken bleiben), dann leicht mitteln und ausdünnen. Punkte und Enden bleiben fest. */
 export const glaette = (st, schritt = .3, runden = 6) => st.map(s => {
-  if (s.length < 3) return s; const o = [s[0]];
-  for (let i = 1; i < s.length; i++) { const k = Math.max(1, Math.round(Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]) / schritt)); for (let j = 1; j <= k; j++) o.push([s[i - 1][0] + (s[i][0] - s[i - 1][0]) * j / k, s[i - 1][1] + (s[i][1] - s[i - 1][1]) * j / k]); }
-  let q = o; for (let r = 0; r < runden; r++) q = q.map((p, i) => i === 0 || i === q.length - 1 ? p : [(q[i - 1][0] + 2 * p[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * p[1] + q[i + 1][1]) / 4]);
-  return Object.assign(q.filter((p, i) => i % 3 === 0 || i === q.length - 1), { wort: s.wort, zeile: s.zeile, buchstabe: s.buchstabe, zeichen: s.zeichen });
+  const H = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), e = s[s.length - 1];
+  if (s.length < 3 || (s.length === 25 && H(s[0], e) < .02)) return s;
+  const v = [s[0]]; for (let i = 1; i < s.length - 1; i++) if (H(s[i], v[v.length - 1]) > schritt * 3 && H(s[i], e) > schritt * 3) v.push(s[i]); v.push(e);
+  const ecke = i => { if (i <= 0 || i >= v.length - 1) return true; const a = v[i - 1], b = v[i], c = v[i + 1]; return ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / (H(a, b) * H(b, c) || 1) < .1; };
+  const o = [v[0]];
+  for (let i = 1; i < v.length; i++) {
+    const p1 = v[i - 1], p2 = v[i], p0 = ecke(i - 1) ? p1 : v[i - 2], p3 = ecke(i) ? p2 : v[i + 1];
+    const d1 = Math.sqrt(H(p0, p1)), d2 = Math.sqrt(H(p1, p2)) || 1e-6, d3 = Math.sqrt(H(p2, p3)), n = Math.max(1, Math.round(d2 * d2 / schritt));
+    const m = k => { const g = (p2[k] - p1[k]) / d2; return [d1 ? ((p1[k] - p0[k]) / d1 * d2 + g * d1) / (d1 + d2) * d2 : g * d2, d3 ? ((p3[k] - p2[k]) / d3 * d2 + g * d3) / (d2 + d3) * d2 : g * d2]; }, X = m(0), Y = m(1);
+    for (let j = 1; j <= n; j++) { const t = j / n, a = 2 * t * t * t - 3 * t * t + 1, b = t * t * t - 2 * t * t + t, c = 1 - a, d = t * t * t - t * t; o.push([a * p1[0] + b * X[0] + c * p2[0] + d * X[1], a * p1[1] + b * Y[0] + c * p2[1] + d * Y[1]]); }
+  }
+  let q = o; for (let r = 0; r < runden * 3; r++) q = q.map((p, i) => i === 0 || i === q.length - 1 ? p : [(q[i - 1][0] + 2 * p[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * p[1] + q[i + 1][1]) / 4]);
+  return Object.assign(q.filter((p, i) => i % 2 === 0 || i === q.length - 1), { wort: s.wort, zeile: s.zeile, buchstabe: s.buchstabe, zeichen: s.zeichen });
 });
 /** Text setzen. leben 0..1 streut Grundlinie, Größe, Neigung und verformt jeden Buchstaben ein wenig. */
 export function setze(text, { font = 'EMSFelix', versal = 5, x = 0, y = 0, breite = Infinity, zeile = 9, leben = .5, saat = 1, richten = 'links', wort = 1 } = {}) {
