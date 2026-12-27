@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { AREA } from '../engine/machine/a2l.ts';
 import { transformer } from '../engine/geometry.ts';
 import type { Doc, Layer, Transform } from '../engine/types.ts';
@@ -14,7 +14,6 @@ import { type Stage, useStageStore } from './stage.ts';
 import { texts } from './texts.ts';
 import { useTool } from './tool.ts';
 import { sheet } from './ui-state.ts';
-import { UnderlayImage } from './underlay.tsx';
 
 const WORDS: Record<TransformKind | 'frame', readonly [string, string]> = { move: ['verschoben', 'Moved'], scale: ['skaliert', 'Resized'], rotate: ['gedreht', 'Rotated'], frame: ['neu umbrochen', 'Reflowed'] };
 
@@ -66,6 +65,7 @@ export function watchTravel(): () => void {
   });
 }
 
+const UnderlayImage = lazy(() => import('./underlay.tsx').then((m) => ({ default: m.UnderlayImage })));
 const NONE: readonly string[] = [];
 const viewOnly: CanvasTool = { ...handTool, id: 'view' };
 
@@ -118,7 +118,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
       rulers={stage.rulers ?? false}
       area={stage.area ? area : null}
       {...(stage.overlays && { overlays: stage.overlays })}
-      under={stage.under !== undefined ? stage.under : underlay && <UnderlayImage underlay={underlay} />}
+      under={stage.under !== undefined ? stage.under : underlay?.visible && <Suspense fallback={null}><UnderlayImage underlay={underlay} /></Suspense>}
       {...(stage.onActivate && { onActivate: stage.onActivate })}
       onSelect={select}
       onTransform={onTransform}

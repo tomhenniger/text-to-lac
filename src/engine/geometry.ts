@@ -58,7 +58,8 @@ export function inverseTransformer(t: Transform): (p: Point) => Point {
   };
 }
 
-function distToSegment(p: Point, a: Point, b: Point): number {
+/** Abstand eines Punkts zur Strecke. */
+export function distToSegment(p: Point, a: Point, b: Point): number {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const l2 = dx * dx + dy * dy;
