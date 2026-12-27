@@ -28,9 +28,12 @@ export default function SelectOptions() {
       <Switch inline checked={snap} onChange={(v) => setSettings({ snap: v })}>
         {t.snap}
       </Switch>
-      <Switch inline checked={guides} onChange={(v) => setSettings({ guides: v })}>
-        {t.guides}
-      </Switch>
+      {/* Hochkant reicht der Platz nicht; der Schalter steht auch im Menü „Ansicht“. */}
+      <span className="max-[900px]:hidden">
+        <Switch inline checked={guides} onChange={(v) => setSettings({ guides: v })}>
+          {t.guides}
+        </Switch>
+      </span>
     </>
   );
 }

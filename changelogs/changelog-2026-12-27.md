@@ -55,6 +55,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.
 
 - Fehlende Zeichen einer Schrift werden gemeldet statt still weggelassen.

@@ -118,6 +118,9 @@ selbst um) oder `animate`, `glide`, `drawPath`, `Spring` aus `ui/motion.ts`. `pr
 Verschiedenes, das man sonst sucht: `ParamControls` baut Regler aus den `params` der Engine, `Select` und Menüs liegen in `ui/menu.tsx`,
 `Corners`, `Compare`, `Timeline`, `Steps`, `Zoomer` in `ui/parts.tsx`, `NineGrid` in `ui/nine-grid.tsx`, Handschriftliches in `ui/ink.tsx`.
 
+`Busy` nimmt in einer Fläche Platz ein, `Busy inline` steht in einer festen Zeile. Über Reglern immer `inline`, sonst rutschen sie beim
+Zeichnen unter dem Zeiger weg. Eine Taste zwischen zwei Klicks aufs Blatt beendet den Doppelklick.
+
 **Trusted Types** verbieten `innerHTML` im Build, auch in Paketen. Radix-Teile deshalb nur aus `src/ui` nehmen; `Select` von
 Radix scheitert daran.
 
