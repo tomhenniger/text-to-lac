@@ -343,13 +343,6 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
     {dead && !loose && <dead.DeadZones paper={paper} on={areas} />}
     </>
   ), [underlay, sheets, at, loose, dead, paper, areas]);
-  const stage = {
-    tool: null,
-    frame,
-    under,
-    over: !writing ? sheets.map((s, n) => <Pick key={n} pose={spot(s.pose)} loose={loose} on={n === at} label={s.doubts.length ? t.doubtful : t.open(title(s))} onPick={() => pick(n)} />) : sheets.map((s, n) => s.places.length > 0 && !s.doubts.length && <Places key={n} sheet={{ ...s, pose: spot(s.pose) }} loose={loose} texts={s.places.map((_, i) => layerFor(plate, `${n}:${i}`, layers)?.text ?? '')} active={n === at ? place : null} onPick={(i) => { setPicked(n); setPlace(i); }} />),
-  };
-
   const title = (s: PlateSheet): string => {
     if (s.doubts.length) return t.doubtful;
     if (s.places.length) return t.form(s.places.length);
@@ -357,6 +350,13 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
     const p = PAPERS.find((x) => x.id === s.pose.preset);
     return p ? label(p.label) : t.sheet;
   };
+  const stage = {
+    tool: null,
+    frame,
+    under,
+    over: !writing ? sheets.map((s, n) => <Pick key={n} pose={spot(s.pose)} loose={loose} on={n === at} label={s.doubts.length ? t.doubtful : t.open(title(s))} onPick={() => pick(n)} />) : sheets.map((s, n) => s.places.length > 0 && !s.doubts.length && <Places key={n} sheet={{ ...s, pose: spot(s.pose) }} loose={loose} texts={s.places.map((_, i) => layerFor(plate, `${n}:${i}`, layers)?.text ?? '')} active={n === at ? place : null} onPick={(i) => { setPicked(n); setPlace(i); }} />),
+  };
+
   const detail = (s: PlateSheet): string => {
     if (s.doubts.length) return t.faint;
     const { w, h, rotation: r } = s.pose;

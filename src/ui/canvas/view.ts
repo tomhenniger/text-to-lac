@@ -288,7 +288,7 @@ export class SheetView {
   /** Blatt oder ein Ausschnitt (mm) in den freien Platz. */
   fit(what: Box | 'sheet' = 'sheet', animated = true): void {
     this.fitted = what;
-    this.go(this.target(what), animated ? 'feder' : 'jump');
+    if (this.props) this.go(this.target(what), animated ? 'feder' : 'jump');
   }
   zoomTo(scale: number, at?: Point): void {
     this.fitted = null;
