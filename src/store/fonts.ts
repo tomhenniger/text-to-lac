@@ -29,8 +29,11 @@ async function handFace(font: HandFont): Promise<FontFace> {
 export async function loadFont(id: string): Promise<FontFace | null> {
   const assetId = outlineAsset(id);
   if (assetId === null) {
+    // Eingebaute zuerst: Sie gehen auch ohne Ablage, und keine fremde Datei kann sich für eine ausgeben.
+    const builtin = loadBuiltinFont(id);
+    if (builtin) return builtin;
     const own = await read('fonts', id);
-    return own ? await handFace(own) : await (loadBuiltinFont(id) ?? null);
+    return own ? handFace(own) : null;
   }
   const known = outlines.get(id);
   if (known) return known;

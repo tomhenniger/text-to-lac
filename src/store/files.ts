@@ -119,7 +119,7 @@ export function renameRefs(doc: Doc, asset: (id: string) => string, font: (id: s
 export function resolveConflicts(b: Bundle, existing: readonly HandFont[], docIds: ReadonlySet<string>): Bundle {
   const same = (f: HandFont): string => JSON.stringify([f.name, f.metrics, f.spaceWidth, f.glyphs, f.style]);
   const known = new Map(existing.map((f) => [f.id, f]));
-  // Eigene Schriften gehen beim Laden vor. Mit einer eingebauten Kennung änderte eine fremde Datei vorhandene Projekte.
+  // Unter einer eingebauten Kennung wäre die Schrift nie zu sehen.
   const reserved = (id: string): boolean => outlineAsset(id) !== null || BUILTIN_FONTS.some((b) => b.id === id);
   const renamed = new Map<string, string>();
   const fonts: HandFont[] = [];

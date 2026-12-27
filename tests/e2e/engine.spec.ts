@@ -85,7 +85,7 @@ test('v1-Daten übernehmen', async ({ page }) => {
     async ([font, layout]) => {
       localStorage.setItem('hw_fonts', JSON.stringify({ hw_meine_schrift: font }));
       localStorage.setItem('ttl_studio_layout', JSON.stringify(layout));
-      const taken = await window.hs.start.start();
+      const { taken } = await window.hs.start.start();
       const { doc } = window.hs.editor.useEditor.getState();
       return { taken, name: doc.name, types: doc.layers.map((l) => l.type), fonts: window.hs.library.useLibrary.getState().fonts.map((f) => f.name), kept: localStorage.getItem('hw_fonts') !== null };
     },
