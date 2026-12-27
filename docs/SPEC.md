@@ -79,8 +79,22 @@ ergibt gleiche Ausgabe. Glyphen-Schlüssel nie als Eigenschaft eines normalen Ob
 Ein Assistent, zwei Umfänge, zwei Wege. Umfang und Weg sind frei kombinierbar, jederzeit unterbrechbar,
 und Einfach lässt sich später zu Detailliert ausbauen, ohne etwas zu verlieren.
 
-**Einfach (rund 5 Minuten).** a–z, A–Z, 0–9, äöüÄÖÜß und die üblichen Satzzeichen, je eine Form, für
-häufige Kleinbuchstaben zwei. Auf Papier genau eine A4-Seite.
+**Minimum zuerst (rund 2 Minuten).** Tom, 27.12.: Eine ganze A4-Seite ist viel; ein Minimum festlegen, und wer mag,
+schreibt mehr für mehr Genauigkeit und Variation. Deshalb kein großer Block, sondern eine Leiter, die man auf jeder
+Stufe verlassen kann. Ab dem Minimum ist die Schrift benutzbar.
+- *Minimum*: a–z, ß und . , ! ? je einmal, also 31 Kästchen. Ergänzt wird selbst: ä ö ü aus a o u mit Punkten, : ; aus . und ,
+  und Großbuchstaben, die wie die kleinen aussehen (C O S U V W X Z), in passender Größe. Was dann noch fehlt, kommt aus der
+  eingebauten Schrift, die der eigenen am ähnlichsten ist, angepasst in Neigung und Größe.
+- *Einfach (rund 5 Minuten)*: dazu die übrigen Großbuchstaben, Ziffern und Zeichen, häufige Buchstaben ein zweites Mal.
+- Ergänztes ist in der Übersicht als solches erkennbar und verschwindet, sobald man das Zeichen selbst schreibt.
+- **Nur was ich brauche**: Aus einem schon getippten Text heraus erfasst man genau die Zeichen, die darin vorkommen und
+  noch fehlen („Alles Gute, Oma!“ sind 11).
+- Papier: eine einzige A4-Seite. Das Minimum steht in den oberen Reihen, darunter eine Linie „Bis hier reicht es, der Rest
+  macht die Schrift lebendiger“. Leere Kästchen sind nie ein Fehler.
+- Der Gewinn ist sichtbar: Neben dem Schreiben steht ein Probetext, der mit jedem Kästchen besser wird, und der nächste
+  lohnende Schritt mit Dauer („Noch 5 Buchstaben, dann wiederholt sich das e nicht mehr“). Nie mahnen.
+- Mit nur einer Form je Buchstabe verhindert die Variation beim Schreiben, dass gleiche Buchstaben wie Kopien wirken:
+  weiche Verformung des ganzen Strichs, kein Zittern.
 
 **Detailliert (rund 20 bis 30 Minuten).**
 - drei bis vier Formen je Buchstabe, erweiterter Zeichensatz
