@@ -141,9 +141,14 @@ const handlers: Handlers = {
   async readFile({ file }) {
     const b = await readFile(file, loadFont);
     // Die Oberfläche lädt Schriften später selbst, ohne Zeitgrenze. Unlesbare und bremsende bleiben deshalb hier zurück.
+    // Übliche brauchen um 0,1 s. Gezählt wird nur, was darüber hinausgeht, sonst verlöre eine große Sicherung gute Schriften.
+    let extra = 0;
     const usable = async (a: (typeof b.assets)[number]): Promise<boolean> => {
+      if (a.kind !== 'font') return true;
       const start = performance.now();
-      return a.kind !== 'font' || (await loadOutlineFont(a.data, 'probe', a.name).then(() => performance.now() - start < 5000, () => false));
+      const readable = await loadOutlineFont(a.data, 'probe', a.name).then(() => true, () => false);
+      extra += Math.max(0, performance.now() - start - 500);
+      return readable && extra < 2000;
     };
     const assets: typeof b.assets = [];
     for (const a of b.assets) if (await usable(a)) assets.push(a);

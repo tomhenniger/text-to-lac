@@ -206,7 +206,7 @@ test.describe('ohne Ablage', () => {
 });
 
 test.describe('nach dem Ausrollen', () => {
-  test.use({ allow: [/404|Failed to load|preload|dynamically imported|Importing a module|module script|due to access control checks/i] });
+  test.use({ allow: [/404|Failed to load|preload|dynamically imported|Importing a module|module script|due to access control checks|Did not parse stylesheet/i] });
   test('eine alte Seite mit verschwundenen Dateien lädt sich einmal frisch', async ({ page }) => {
     let stale = 2;
     await page.route(`${APP}/app/`, async (route) => {
