@@ -15,7 +15,7 @@ export interface SamplePage {
 }
 
 /** Gröber als bei Kästchen: Eine ganze Seite am Stück muss auch auf dem iPad in den Speicher passen. */
-const SCALE = 10;
+const SCALE = 14;
 
 /** Liest eine linierte Seite der Textprobe als Striche ein. */
 export function scanSamplePage(img: Rgba, { onProgress }: ScanOptions = {}): SamplePage {

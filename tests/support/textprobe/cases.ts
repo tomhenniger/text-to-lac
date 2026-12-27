@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs';
 import { PROBE_TEXTS } from '../../../src/engine/align/texts.ts';
 import { type FontFace, faceOf } from '../../../src/engine/font/face.ts';
+import type { AlignInput } from '../../../src/engine/align/types.ts';
 import type { Lang } from '../../../src/engine/types.ts';
+import type { Camera } from '../synth.ts';
+import { FLATBED, onPaper, PHONE } from './paper.ts';
 import { fontScript, type Script, toHandFont, ujiScripts } from './scripts.ts';
 import { HAND, type Hand, type Page, writePage } from './writer.ts';
 
@@ -19,6 +22,8 @@ export interface Case {
   scan: boolean;
   seed: number;
   lang: Lang;
+  /** Auf die linierte Vorlage geschrieben und wieder eingelesen. */
+  paper?: Camera;
 }
 
 const ALL = ['EMSReadability', 'EMSTech', 'EMSElfin', 'EMSNixish', 'EMSOsmotron', 'HersheySans1', 'EMSAllure', 'EMSFelix', 'HersheyScript1'];
@@ -53,6 +58,9 @@ export function ujiCases(set: Case['set'], count = 5): Case[] {
   );
 }
 
+/** Dieselben Schriften auf Papier, abwechselnd Flachbettscanner und Telefonfoto. */
+export const onSheet = (cases: Case[]): Case[] => cases.map((c, i) => ({ ...c, seed: c.seed + 20000, scan: false, paper: (i + Math.floor(i / 6)) % 2 ? PHONE : FLATBED }));
+
 /** Je Fall ein anderer Schreiber: Neigung, Laufweite, Wortabstand, Schwankung, Blattlage. */
 export function handFor(c: Case): Hand {
   const v = (k: number, lo: number, hi: number): number => lo + (hi - lo) * ((((c.seed * 7919 + k * 104729) % 1009) + 1009) % 1009) / 1009;
@@ -64,14 +72,14 @@ export function handFor(c: Case): Hand {
     wordGap: v(4, 0.85, 1.3),
     habit: c.source.includes('_') ? 0 : v(5, 0.7, 1.2),
     jitter: v(6, 0.6, 1.4),
-    skewDeg: v(7, -1.5, 1.5),
-    pitchMm: v(8, 8.5, 11),
+    skewDeg: v(7, -1.5, 1.5) * (c.paper ? 0.2 : 1),
+    pitchMm: c.paper ? 9 : v(8, 8.5, 11),
     trouble: v(9, 0, 0.03),
     dotDrift: v(10, 0, 0.5),
   };
 }
 
-export function build(c: Case): { page: Page; start: FontFace[] } {
+export function build(c: Case): { page: Page; start: FontFace[]; baselines?: AlignInput['baselines']; kept: number } {
   const real = c.source.includes('_');
   const script = real ? ujiAll().get(c.source)! : fontScript(c.source);
   const family = c.source.replace(/^EMS|^Hershey/, '').slice(0, 5);
@@ -83,7 +91,9 @@ export function build(c: Case): { page: Page; start: FontFace[] } {
         : c.start === 'schlecht'
           ? [fontScript(BAD[c.source]!)]
           : ALL.filter((n) => real || !n.includes(family)).map(fontScript);
-  return { page: writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan }), start: start.map((s) => faceOf(toHandFont([s], s.name))) };
+  const page = writePage(PROBE_TEXTS[c.lang], script, handFor(c), c.seed, { scan: c.scan });
+  const read = c.paper ? onPaper(page, c.lang, c.paper, c.seed) : { page, kept: 1 };
+  return { ...read, start: start.map((s) => faceOf(toHandFont([s], s.name))) };
 }
 
-export const label = (c: Case): string => `${c.source} ${c.joined ? 'verbunden' : 'Druck'} ${c.start}${c.scan ? ' Scan' : ''} ${c.lang} #${c.seed}`;
+export const label = (c: Case): string => `${c.source} ${c.joined ? 'verbunden' : 'Druck'} ${c.start}${c.scan ? ' Scan' : ''}${c.paper ? (!c.paper.tiltX ? ' Scanner' : ' Foto') : ''} ${c.lang} #${c.seed}`;

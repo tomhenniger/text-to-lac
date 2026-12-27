@@ -49,8 +49,6 @@ const FORMATS: PaperFormat[] = ['A4', 'Letter'];
 
 /** Liest eine ausgefüllte Vorlage ein (v2 oder v1). Wirft `EngineError` mit einem Text für die Oberfläche. */
 export function scanPage(img: Rgba, opt: ScanOptions = {}): ScannedPage {
-  if (img.w * img.h > MAX_PIXELS) throw new EngineError('image-too-large', { de: 'Das Bild hat mehr als 50 Megapixel.', en: 'The image has more than 50 megapixels.' });
-  if (Math.min(img.w, img.h) < 700) throw new EngineError('scan-too-small', { de: 'Das Bild ist zu klein. Nimm das Original der Kamera, nicht eine verkleinerte Kopie.', en: 'The image is too small. Use the original photo, not a resized copy.' });
   const { sheet, align } = locate(img);
   if (sheet.id?.extent === 'sample') throw new EngineError('scan-is-sample', { de: 'Das ist eine Seite der Textprobe. Lies sie dort ein.', en: 'This page belongs to the writing sample. Import it there.' });
   const warp = flatten(img, sheet, align);
@@ -59,6 +57,8 @@ export function scanPage(img: Rgba, opt: ScanOptions = {}): ScannedPage {
 }
 
 export function locate(img: Rgba): { sheet: Sheet; align: Alignment } {
+  if (img.w * img.h > MAX_PIXELS) throw new EngineError('image-too-large', { de: 'Das Bild hat mehr als 50 Megapixel.', en: 'The image has more than 50 megapixels.' });
+  if (Math.min(img.w, img.h) < 700) throw new EngineError('scan-too-small', { de: 'Das Bild ist zu klein. Nimm das Original der Kamera, nicht eine verkleinerte Kopie.', en: 'The image is too small. Use the original photo, not a resized copy.' });
   const pages = FORMATS.map((f) => {
     const { w, h } = pageSize(f);
     return { positions: markerPositions(w, h), size: 6 };
@@ -114,9 +114,11 @@ export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) =
   const h = align.toImage;
   const reach = 1.3;
   const N = 40;
+  // Auf der linierten Seite bedeckt Schrift oft mehr als die halbe Linie: Dort zählt je Höhe das Hellste, die Linie bleibt darin als Einschnitt.
+  const lined = sheet.id?.extent === 'sample';
+  const K = lined ? 60 : 25;
   /** Lage der dunklen Linie quer zur Suchrichtung; Median entlang der Linie blendet Tinte aus. */
   const offset = (from: Point, to: Point, across: Point): number | null => {
-    const K = 25;
     const rows: number[][] = Array.from({ length: N + 1 }, () => []);
     for (let k = 0; k < K; k++) {
       const t = (k + 0.5) / K;
@@ -125,7 +127,7 @@ export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) =
         rows[i]!.push(sampleLuma(img, ...applyH(h, [from[0] + (to[0] - from[0]) * t + across[0] * d, from[1] + (to[1] - from[1]) * t + across[1] * d])));
       }
     }
-    const profile = rows.map((r) => quantile(r, 0.5));
+    const profile = rows.map((r) => quantile(r, lined ? 0.85 : 0.5));
     const paper = quantile(profile, 0.7);
     let at = 0;
     for (let i = 1; i <= N; i++) if (profile[i]! < profile[at]!) at = i;
@@ -147,7 +149,7 @@ export function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) =
     const y = offset([c.x + c.inkX, c.y + c.baseY], [c.x + c.w - 1, c.y + c.baseY], [0, 1]);
     if (y !== null) dy.push({ x: c.x + c.w / 2, y: c.y + c.baseY, v: y });
     // Die linierte Seite hat keine senkrechten Linien.
-    const x = sheet.id?.extent === 'sample' ? null : offset([c.x, c.y + 0.6], [c.x, c.y + c.h - 0.6], [1, 0]);
+    const x = lined ? null : offset([c.x, c.y + 0.6], [c.x, c.y + c.h - 0.6], [1, 0]);
     if (x !== null) dx.push({ x: c.x, y: c.y + c.h / 2, v: x });
   }
   // Die Eckmarken sind durch die Entzerrung schon genau und halten die Fläche am Rand fest.

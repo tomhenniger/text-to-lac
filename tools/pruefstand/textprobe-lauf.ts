@@ -5,9 +5,9 @@ import { judge, score } from '../../tests/support/textprobe/metric.ts';
 import { build, type Case } from '../../tests/support/textprobe/cases.ts';
 
 const c = workerData as Case;
-const { page, start } = build(c);
+const { page, start, baselines, kept } = build(c);
 const t0 = performance.now();
-const a = new Aligner({ text: page.text, strokes: page.strokes, start });
+const a = new Aligner({ text: page.text, strokes: page.strokes, start, ...(baselines ? { baselines } : {}) });
 const rounds: number[] = [];
 for (const p of a.run())
   if (p.phase === 'learn') {
@@ -24,4 +24,4 @@ const rows = result.words.flatMap((w, j) =>
     return t ? [{ t, right: check(l.pieces, l.char).right, char: l.char }] : [];
   }),
 );
-parentPort!.postMessage({ c, ms, rounds, score: score(page, result), rows, page: a.pageShape, atoms: a.ink.atoms.length, lines: [page.baselines.length, result.lines.length], xh: result.xHeight / page.xHeight });
+parentPort!.postMessage({ c, ms, kept, rounds, score: score(page, result), rows, page: a.pageShape, atoms: a.ink.atoms.length, lines: [page.baselines.length, result.lines.length], xh: result.xHeight / page.xHeight });

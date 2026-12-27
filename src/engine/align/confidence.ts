@@ -44,8 +44,8 @@ export function inputs(t: Traits, page: number): number[] {
 }
 
 /** Geeicht mit tools/pruefstand/textprobe-eichen.ts auf der Abstimmmenge, nicht von Hand ändern. */
-const BIAS = 4.139;
-const WEIGHTS: readonly number[] = [0.228, -0.227, -11.249, 7.446, 0.26, 2.553, -2.425, -0.088, -0.342, 0.228, 0.6, -0.899, 0.545, -1.611, -17.876];
+const BIAS = 2.792;
+const WEIGHTS: readonly number[] = [0.174, -0.12, -9.391, 6.243, 1.128, 1.885, -2.13, -0.003, -0.419, 0.47, 0.75, -0.723, 0.587, -1.302, -4.497];
 
 /** Ab hier wird ohne Nachfrage übernommen. */
 export const SURE = 0.97;

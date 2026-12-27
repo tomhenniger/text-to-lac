@@ -1,16 +1,18 @@
 /**
- * Prüfstand der Textprobe: node tools/pruefstand/textprobe.ts [abstimmen|prüfen] [--uji] [--per n] [--rows datei]
+ * Prüfstand der Textprobe: node tools/pruefstand/textprobe.ts [abstimmen|prüfen] [--uji] [--papier] [--per n] [--rows datei]
  */
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import type { Traits } from '../../src/engine/align/confidence.ts';
-import { type Case, fontCases, label, ujiCases } from '../../tests/support/textprobe/cases.ts';
+import { type Case, fontCases, label, onSheet, ujiCases } from '../../tests/support/textprobe/cases.ts';
 import type { Score } from '../../tests/support/textprobe/metric.ts';
 
 interface Outcome {
   c: Case;
   ms: number;
+  /** Anteil der geschriebenen Tinte, den der Scan wiederfindet. */
+  kept: number;
   rounds: number[];
   score: Score;
   rows: { t: Traits; right: boolean; char: string }[];
@@ -23,7 +25,9 @@ interface Outcome {
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const set: Case['set'] = args.includes('prüfen') ? 'prüfen' : 'abstimmen';
-const cases = args.includes('--uji') ? ujiCases(set, Number(opt('--per') ?? 5)) : fontCases(set, Number(opt('--per') ?? 1));
+const paper = args.includes('--papier');
+const drawn = args.includes('--uji') ? ujiCases(set, Number(opt('--per') ?? 5)) : fontCases(set, Number(opt('--per') ?? 1));
+const cases = paper ? onSheet(drawn) : drawn;
 const results: Outcome[] = [];
 const queue = [...cases];
 const run = (c: Case): Promise<void> =>
@@ -32,7 +36,7 @@ const run = (c: Case): Promise<void> =>
     w.on('message', (m: Outcome) => results.push(m)).on('error', fail).on('exit', () => ok());
   });
 await Promise.all(
-  Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 3)) }, async () => {
+  Array.from({ length: Math.max(1, Math.min(paper ? 5 : 8, availableParallelism() - 3)) }, async () => {
     for (let c = queue.shift(); c; c = queue.shift()) await run(c);
   }),
 );
@@ -47,11 +51,11 @@ for (const r of results) {
 }
 const groups = new Map<string, Outcome[]>();
 for (const r of results)
-  for (const g of [r.c.joined ? 'verbunden, alle' : 'Druckschrift, alle', `${r.c.joined ? 'verbunden' : 'Druckschrift'}, Start ${r.c.start}`]) groups.set(g, [...(groups.get(g) ?? []), r]);
-console.log('\n| Gruppe | Seiten | richtig gelegt | übernommen | davon richtig |\n|---|---|---|---|---|');
+  for (const g of [r.c.joined ? 'verbunden, alle' : 'Druckschrift, alle', `${r.c.joined ? 'verbunden' : 'Druckschrift'}, Start ${r.c.start}`, ...(r.c.paper ? [`${r.c.joined ? 'verbunden' : 'Druckschrift'}, ${r.c.paper.tiltX ? 'Foto' : 'Scanner'}`] : [])]) groups.set(g, [...(groups.get(g) ?? []), r]);
+console.log('\n| Gruppe | Seiten | richtig gelegt | übernommen | davon richtig | streng | Tinte gelesen |\n|---|---|---|---|---|---|---|');
 for (const [g, list] of [...groups].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   const sum = (f: (s: Score) => number): number => list.reduce((a, r) => a + f(r.score), 0);
-  console.log(`| ${g} | ${list.length} | ${pct(sum((s) => s.foundRight), sum((s) => s.written))} | ${pct(sum((s) => s.sure), sum((s) => s.written))} | ${pct(sum((s) => s.sureRight), sum((s) => s.sure))} |`);
+  console.log(`| ${g} | ${list.length} | ${pct(sum((s) => s.foundRight), sum((s) => s.written))} | ${pct(sum((s) => s.sure), sum((s) => s.written))} | ${pct(sum((s) => s.sureRight), sum((s) => s.sure))} | ${pct(sum((s) => s.sureStrict), sum((s) => s.sure))} | ${paper ? pct(list.reduce((a, r) => a + r.kept, 0), list.length) : '–'} |`);
 }
 const file = opt('--rows');
 if (file) writeFileSync(file, JSON.stringify(results.map((r) => ({ case: label(r.c), joined: r.c.joined, page: r.page, rows: r.rows }))));
