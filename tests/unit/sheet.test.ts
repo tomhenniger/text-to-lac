@@ -87,7 +87,7 @@ describe('Ansichtenblatt', () => {
       expect(side.minX).toBeGreaterThan(front.maxX);
       if (method === 'first') expect(top.minY).toBeGreaterThan(front.maxY);
       else expect(top.maxY).toBeLessThan(front.minY);
-      const all = bbox(r.strokes)!;
+      const all = bbox([...r.strokes, ...r.dimStrokes])!;
       expect(Math.min(all.minX, all.minY)).toBeGreaterThanOrEqual(0);
       expect(all.maxX).toBeLessThanOrEqual(277);
       expect(all.maxY).toBeLessThanOrEqual(190);

@@ -40,7 +40,6 @@
 .disclose { display: flex; align-items: center; gap: 6px; min-height: 26px; }
 @media (pointer: coarse) { .disclose { min-height: 44px; } }
 
-/* Maße unter ihrem Ansichtenblatt: Die Linie bindet sie an ihre Ebene, das Auge sitzt unter dem Vorschaubild. */
+/* Maße unter ihrem Ansichtenblatt: Das Auge sitzt unter dem Vorschaubild. Sind sie gemeint, tritt das Blatt zurück. */
 .dims-eye { display: grid; place-items: center; width: 36px; flex: none; }
-.ui-row[data-sub]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--color-akzent-sanft); opacity: 0; }
-.ui-row[data-sub="on"]::after { opacity: 1; }
+.ui-row:has(+ [data-sub][aria-selected="true"]) { background: color-mix(in srgb, var(--color-akzent-sanft) 45%, transparent); }

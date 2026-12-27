@@ -17,21 +17,24 @@ export default function DimPen({ own, base, onChange }: { own: Pen | undefined; 
   const pen = own ?? base;
   const [name, sort] = own ? [label(penName(own)), label(penSort(own))] : [t.same, ''];
   return (
-    <div className="dims-pen">
-      <PenPopover pen={pen} onChange={onChange}>
-        <button ref={field} type="button" className="pen-row" aria-label={`${t.pen}: ${name} ${sort}`.trim()} onClick={() => own ?? onChange(another([base]))}>
-          <StrokeChip color={pen.color} width={pen.width} />
-          <span className="ui-truncate">{name}</span>
-          <span className="ui-quiet text-small ui-num ui-truncate">{sort}</span>
-          <Icon name="runter" size={14} />
-        </button>
-      </PenPopover>
-      {own && (
-        <IconButton icon="zurueck" label={t.reset} onClick={() => {
-          field.current?.focus();
-          onChange(undefined);
-        }} />
-      )}
+    <div>
+      <span className="ui-quiet text-small">{t.pen}</span>
+      <div className="dims-pen">
+        <PenPopover pen={pen} onChange={onChange}>
+          <button ref={field} type="button" className="pen-row" aria-label={`${t.pen}: ${name} ${sort}`.trim()} onClick={() => own ?? onChange(another([base]))}>
+            <StrokeChip color={pen.color} width={pen.width} />
+            <span className="ui-truncate">{name}</span>{' '}
+            <span className="ui-quiet text-small ui-num ui-truncate">{sort}</span>
+            <Icon name="runter" size={14} />
+          </button>
+        </PenPopover>
+        {own && (
+          <IconButton icon="zurueck" label={t.reset} onClick={() => {
+            field.current?.focus();
+            onChange(undefined);
+          }} />
+        )}
+      </div>
     </div>
   );
 }

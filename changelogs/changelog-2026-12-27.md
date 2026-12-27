@@ -70,6 +70,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Ebenen spiegeln, Lücken beim Nachzeichnen schließen, Maße und Anschriften in der eigenen Handschrift.
 - **Alle Projekte:** Jedes gespeicherte Projekt lässt sich finden, öffnen und löschen, auch zurückholen. Bisher erschienen im einfachen Modus nur die letzten drei.
 - **Ansichtenblatt mit allen Maßen:** Durchmesser, Radien, Lagen, Tiefen, Senkungen, Fasen und Winkel werden am Modell erkannt und nach den Regeln technischer Zeichnungen eingetragen, mit Mittellinien. Wählbar sind keine, Außenmaße oder alle, dazu jedes einzeln.
+- **Eigener Stift für die Maße:** Maße auf dem Ansichtenblatt können eine andere Farbe und Breite haben als die Zeichnung, in beiden Modi. Es bleibt eine Ebene; im Pro-Modus steht darunter die Zeile „Maße“ mit eigenem Auge und Stift. „In Striche umwandeln“ macht daraus zwei Ebenen.
 - **Eigene Maße:** auf dem Blatt Kreis, Kanten oder Ecken anklicken. Der Wert wird am Modell gemessen, das Maß lässt sich an seiner Linie verschieben. In beiden Modi, auch mit Finger und Tastatur.
 
 ## UI-Änderungen
@@ -85,6 +86,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- **Auge in der Ebenenliste:** Der Klick mit der Maus wählte die Zeile, statt die Ebene aus- oder einzublenden. Beim Ziehen bleibt der Inhalt der Zeile sichtbar.
+- **Vorschaubilder** zeigen mehrere Stifte einer Ebene in ihren Farben.
 - **Neues landet im erreichbaren Teil:** Text, Zeichnungen, Generatoren, 3D-Modelle und Vorlagen kommen auch auf gedrehtem oder überstehendem Papier dorthin, wo der Stift hinkommt. Bisher zählte nur gerade liegendes Papier.
 - Kopfzeile auf dem Telefon: Der Name des Projekts liegt nicht mehr über den Knöpfen.
 - **Ansichtenblatt füllt immer das Blatt:** Es richtet sich in beiden Modi nach dem Papier, auch in alten Projekten und beim Wechsel von Format oder Ausrichtung. Verschieben, Vergrößern und Drehen entfallen, der gedruckte Maßstab stimmt damit immer. Der Platz wird besser genutzt, und ein zu großer Maßstab wird gemeldet. Die Drehfolge füllt das Blatt beim Umschalten.

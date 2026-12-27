@@ -347,7 +347,9 @@ deaktiviert. **Fokus** ist überall gleich: 2 px `akzent-text`, 1 px Abstand, nu
   ausgeblendet.
 - *Ebenen:* Ziehen zeigt eine 2 px breite Einfügestelle in `akzent`, die gezogene Zeile schwebt. Tastatur: Leertaste greift,
   Pfeile verschieben, Esc bricht ab. Die Zeile enthält eigene Knöpfe, also als `treegrid` auszeichnen, nicht als `listbox`.
-  Augen sind immer sichtbar, Schlösser nur bei gesperrten, ausgewählten oder überfahrenen Zeilen.
+  Augen sind immer sichtbar, Schlösser nur bei gesperrten, ausgewählten oder überfahrenen Zeilen. Ein Teil einer Ebene
+  (Maße) steht als eigene Zeile der zweiten Stufe darunter: Name auf derselben Kante, Auge unter dem Vorschaubild, kein
+  Schloss, nicht greifbar. Ist er gewählt, tritt die Zeile der Ebene auf 45 % `akzent-sanft` zurück.
 - *Textfeld:* Der Rand sitzt an einer Hülle mit 10 px Luft oben und unten, das Feld darin ist ein Vielfaches der
   Zeilenhöhe (22) hoch. So wird nie eine Zeile angeschnitten.
 - *Auswahl auf dem Blatt:* Rahmen 1,5 px `akzent`, acht Griffe 8 × 8 in `papier` mit grünem Rand, Drehen außerhalb der Ecken.

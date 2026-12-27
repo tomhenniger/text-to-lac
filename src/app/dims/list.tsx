@@ -75,7 +75,12 @@ export default function DimsList({ host, raw, hidden, onChange, onShow, children
     <div className="dims">
       <Segmented full label={t.dims} value={mode} onChange={(dimensions) => { stopDims(); onChange({ dimensions }); }} options={[{ value: 'none', label: t.none }, { value: 'outer', label: t.outer }, { value: 'all', label: t.all }]} />
       {mode !== 'none' && children}
-      {mode !== 'none' && (hidden ? <Notice tone="info" title={d.hidden} actions={<Button onClick={onShow}>{d.show}</Button>} /> : host && <Choice host={host} />)}
+      {mode !== 'none' && (hidden ? (
+        <>
+          <Button icon="auge" onClick={onShow}>{d.show}</Button>
+          <p className="ui-hint">{d.hidden}</p>
+        </>
+      ) : host && <Choice host={host} />)}
     </div>
   );
 }

@@ -36,7 +36,7 @@ const layers = [
   { ...base('svg', 'Vektorbild'), type: 'svg', source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1L9 9"/></svg>', width: 40, params: {} },
   { ...base('pfad', 'Skizze mit einem sehr langen Namen, der nie in die Zeile passt'), type: 'path', paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
   { ...base('fest', 'Gesperrt'), type: 'path', locked: true, paths: [{ kind: 'line', points: [[0, 0], [40, 20]], color: null }] },
-  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10', ownDims: OWN, dimPlaces: `${parseOwn(OWN)[0]!.id} 0.6 0.7` }), assetId: 'winkel' },
+  { ...base('blatt', 'Ansichtenblatt'), type: 'generator', generator: 'model', params: startValues(GENERATORS.find((g) => g.id === 'model')!, 'de', { layout: 'technical', scale: '10', ownDims: OWN, dimPlaces: `${parseOwn(OWN)[0]!.id} 0.6 0.7` }), assetId: 'winkel', dimPen: { color: '#1a6d7f', width: 0.5, name: 'Petrol aus dem Künstlerbedarf, sehr fein' } },
   ...GENERATORS.map((g) => ({ ...base(g.id, g.id), type: 'generator', generator: g.id, params: startValues(g, 'de', g.id === 'model' ? { layout: 'grid', shading: 'hatch', views: '30/20;-120/40' } : {}), assetId: null })),
 ] as unknown as Layer[];
 const ANGLE = readFileSync(fileURLToPath(new URL('../fixtures/winkel.3mf', import.meta.url))).toString('base64');
@@ -77,7 +77,8 @@ const walk = async (page: Page): Promise<string[]> => {
   };
   await check('Papier');
   await openFile(page, project(layers), 'Breite');
-  const rows = page.getByRole('treegrid').getByRole('row');
+  // Die Maße des Ansichtenblatts haben eine eigene, eingerückte Zeile.
+  const rows = page.getByRole('treegrid').getByRole('row', { level: 1 });
   await expect(rows).toHaveCount(layers.length);
   const props = page.locator('.ui-props');
   for (const [i, l] of layers.toReversed().entries()) {
@@ -94,6 +95,14 @@ const walk = async (page: Page): Promise<string[]> => {
       await check('Ansichtenblatt, Maß setzen');
       await props.getByRole('button', { name: /^(Weitere Einstellungen|More settings)$/ }).click();
       await check('Ansichtenblatt, alles offen');
+      const part = page.getByRole('treegrid').getByRole('row', { level: 2 });
+      await expect(part).toHaveCount(1);
+      await part.click();
+      await expect(props.getByRole('heading', { name: /^(Maße|Dimensions)$/, level: 2 })).toBeVisible();
+      await check('nur die Maße');
+      await part.getByRole('button').click();
+      await expect(props.getByRole('button', { name: /^(Maße einblenden|Show dimensions)$/ })).toBeVisible();
+      await check('Maße ausgeblendet');
     }
     if (l.id !== 'model') continue;
     await props.getByRole('button', { name: /^(Weitere Einstellungen|More settings)$/ }).click();

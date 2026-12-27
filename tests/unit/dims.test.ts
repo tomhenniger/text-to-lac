@@ -88,7 +88,7 @@ function clashes(r: SheetResult, w: number, h: number): string[] {
     for (const o of lines.slice(i + 1)) if (l.id !== o.id && l.kind !== 'help' && o.kind !== 'help' && cuts(l.seg, o.seg)) out.push(`${l.kind} ${l.id} kreuzt ${o.kind} ${o.id}`);
   });
   views.forEach((v, i) => views.slice(i + 1).forEach((o) => meet(v, o) && out.push(`${v.name} auf ${o.name}`)));
-  const ink = bbox(r.strokes)!;
+  const ink = bbox([...r.strokes, ...r.dimStrokes])!;
   if (ink.minX < -0.01 || ink.minY < -0.01 || ink.maxX > w + 0.01 || ink.maxY > h + 0.01) out.push('über den Rand');
   return out;
 }

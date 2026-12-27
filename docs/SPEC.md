@@ -268,6 +268,10 @@ Vorgabewerten schon gut aus.
   - Maße: keine, Außenmaße oder alle (Vorgabe). Durchmesser, Radien, Lagen, Absätze, Tiefen, Senkungen, Fasen und Winkel
     werden am Modell erkannt, gleiche zusammengefasst. Jedes lässt sich ausschalten und an seiner Linie verschieben.
   - Eigene Maße entstehen durch Klicken auf Kreise, Kanten und Ecken. Der Wert wird immer am Modell gemessen, nie getippt.
+  - Maße können einen eigenen Stift haben (`dimPen`); ohne bleibt es der der Zeichnung. Es ist weiterhin eine Ebene: Der
+    Worker liefert zwei Strichgruppen, Farbe und Sichtbarkeit weist erst `dimInk` zu, darum zeichnet nur eine andere Breite
+    neu. Zu den Maßen gehören Maß-, Hilfs- und Hinweislinien, Pfeile und Zahlen; Mittellinien, Rahmen und Schriftfeld zur
+    Zeichnung. Das Auge der Maße (`dimsHidden`) behält Auswahl, Lage und Maßstab, „Keine“ ordnet das Blatt ohne Maße neu.
   - Was keinen Platz findet, steht in der Liste mit Hinweis statt übereinander auf dem Blatt.
   - Die Drehfolge füllt das Blatt beim Umschalten und lässt sich danach frei bewegen.
 - Beschriftung wahlweise in der eigenen Handschrift

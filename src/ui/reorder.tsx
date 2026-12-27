@@ -310,7 +310,7 @@ export function ReorderList<T extends { id: string }>({ label, items, onReorder,
               aria-level={2}
               aria-selected={below.selected}
               tabIndex={subOf(item.id) === tabStop ? 0 : -1}
-              data-sub={state.selected ? 'on' : ''}
+              data-sub
               data-lifted={state.lifted || undefined}
               onFocus={() => setFocused(subOf(item.id))}
               onClick={(e) => (e.target as HTMLElement).closest('button') === null && below.onSelect(how(e))}

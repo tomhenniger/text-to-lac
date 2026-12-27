@@ -220,7 +220,7 @@
 .ui-reorder { position: relative; }
 .ui-row { position: relative; display: flex; align-items: center; gap: 8px; height: 31px; padding: 0 8px 0 6px; user-select: none; outline-offset: -2px; touch-action: pan-y; }
 .ui-row[data-tall] { height: 46px; }
-.ui-row > * { position: relative; }
+.ui-row > *, .ui-row > .contents > * { position: relative; }
 .ui-row::before { content: ""; position: absolute; inset: 0; background: var(--color-flaeche-hoch); box-shadow: var(--shadow-menue); opacity: 0; transition: opacity var(--dauer-kurz) var(--ease-ruhig); }
 @media (hover: hover) { .ui-row:hover { background: var(--color-schwebe); } }
 .ui-row[data-force~="hover"] { background: var(--color-schwebe); }
