@@ -1,18 +1,8 @@
 import { type Rng, rngAt, spread } from '../../src/engine/rng.ts';
 import { blankRgba, drawLine, field, type Field, fillPolygons, type Rgba } from '../../src/engine/imaging/raster.ts';
+import type { PageArt, Rgb } from '../../src/engine/template/sheet.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import type { LegacyFont, LegacyLayout } from './legacy.ts';
-
-export type Rgb = [number, number, number];
-
-/** Gedrucktes auf der Vorlage, in mm auf dem Blatt. */
-export interface PageArt {
-  w: number;
-  h: number;
-  rects: { x: number; y: number; w: number; h: number; rgb: Rgb }[];
-  lines: { a: Point; b: Point; width: number; rgb: Rgb; dash?: number }[];
-  texts: { x: number; y: number; text: string; size: number; rgb: Rgb }[];
-}
 
 export interface Camera {
   /** Auflösung auf dem Blatt. */

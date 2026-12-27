@@ -1,3 +1,4 @@
+import { bbox } from '../../src/engine/geometry.ts';
 import { rngAt } from '../../src/engine/rng.ts';
 import type { Rgba } from '../../src/engine/imaging/raster.ts';
 import type { Stroke } from '../../src/engine/types.ts';
@@ -49,8 +50,13 @@ export function buildPage(v1: LegacyWindow, sc: Scenario, index: number): { imag
       empty.push(cell);
       return;
     }
-    const x0 = cell.x0 + 1.5 + r() * 2;
-    cells.push({ cell, truth: g.strokes.map((s) => s.map(([x, y]) => [x + x0, y + cell.base_y])) });
+    // Wer schreibt, bleibt im Kästchen: Hohe und breite Zeichen werden wie von Hand etwas kleiner.
+    const b = bbox(g.strokes)!;
+    const m = 0.5 + sc.ink.width / 2;
+    const fit = Math.min(1, (cell.base_y - m) / -b.minY, b.maxY > 0 ? (cell.h - cell.base_y - m) / b.maxY : 1, (cell.w - cell.x0 - 2 * m) / (b.maxX - b.minX));
+    const free = cell.w - cell.x0 - 2 * m - (b.maxX - b.minX) * fit;
+    const x0 = cell.x0 + m - b.minX * fit + Math.min(free, 1 + r() * 2);
+    cells.push({ cell, truth: g.strokes.map((s) => s.map(([x, y]) => [x * fit + x0, y * fit + cell.base_y])) });
   });
   const ink = { ink: sc.ink, strokes: cells.flatMap(({ cell, truth }) => truth.map((s) => s.map(([x, y]): [number, number] => [x + cell.x, y + cell.y]))) };
   return { image: photograph(legacyArt(layout, sc.page), [ink], { ...SCANNER, ...sc.cam }, index, v1.SL_FONTS.HersheySans1), cells, empty };

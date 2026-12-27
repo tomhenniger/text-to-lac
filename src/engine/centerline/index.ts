@@ -158,16 +158,16 @@ export function centerlines(ink: Field, mask: Mask, opt: CenterlineOptions): Tra
   }
 
   // Freie Enden bis zum Stiftmittelpunkt verlängern, angesetzte Enden bis auf den durchlaufenden Strich.
+  const near = pointIndex(lines.map((l) => l.pts), pen * 4);
   lines.forEach((l, i) => {
     if (l.chain.closed || l.pts.length < 2) return;
     const first = l.chain.steps[0]!;
     const last = l.chain.steps[l.chain.steps.length - 1]!;
-    const others = lines.filter((_, k) => k !== i).map((o) => resample(o.pts, 0.5));
     for (const atEnd of [true, false]) {
       const s = atEnd ? last : first;
       const port = portOf.get(id({ edge: s.edge, side: atEnd === s.reverse ? 0 : 1 }));
       const pts = atEnd ? l.pts : [...l.pts].reverse();
-      const done = port ? attach(pts, port, others, pen) : extendTip(ink, pts, edges[s.edge]!.width);
+      const done = port ? attach(pts, port, near(pts[pts.length - 1]!, i), pen) : extendTip(ink, pts, edges[s.edge]!.width);
       l.pts = atEnd ? done : done.reverse();
     }
   });
@@ -188,37 +188,38 @@ export function centerlines(ink: Field, mask: Mask, opt: CenterlineOptions): Tra
  * In spitzen Ecken (V, W, M) läuft das Skelett von der Gabel bis in die Spitze: auch das ist kein Strich,
  * sondern der Umkehrpunkt der beiden Schenkel.
  */
-function pruneSpurs(ink: Field, nodes: GraphNode[], input: Edge[], pen: number): Edge[] {
-  let edges = input;
-  for (;;) {
-    const degree = new Map<number, number>();
-    for (const e of edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
-    let worst = -1;
-    let least = pen * 0.5;
-    edges.forEach((e, i) => {
-      const [tip, root] = nodes[e.a]!.end ? [e.a, e.b] : [e.b, e.a];
-      if (!nodes[tip]!.end || nodes[root]!.end || degree.get(root)! < 3) return;
-      const sticksOut = e.length + nodes[tip]!.r - nodes[root]!.r;
-      if (sticksOut < least) {
-        least = sticksOut;
-        worst = i;
-      }
-    });
-    if (worst < 0) {
-      worst = edges.findIndex((e, i) => {
-        const [tip, root] = nodes[e.a]!.end ? [e.a, e.b] : [e.b, e.a];
-        if (!nodes[tip]!.end || nodes[root]!.end || degree.get(root) !== 3 || e.length > pen * 1.9) return false;
-        const ports = edges.flatMap((o, k) => ([0, 1] as const).filter((side) => (side ? o.b : o.a) === root).map((side) => ({ k, port: makePort(k, side, o.pts, pen * 1.6) })));
-        const arms = ports.filter((p) => p.k !== i && edges[p.k]!.length > e.length * 1.5);
-        if (arms.length !== 2 || angle(arms[0]!.port.dir, arms[1]!.port.dir) > 75) return false;
-        const outward = e.a === tip ? [...e.pts].reverse() : e.pts;
-        nodes[root]!.tip = extendTip(ink, outward.slice(0, Math.max(2, outward.length - Math.round(e.width * 0.3))), e.width).at(-1)!;
-        return true;
-      });
-      if (worst < 0) return edges;
-    }
-    edges = edges.filter((_, i) => i !== worst);
+function pruneSpurs(ink: Field, nodes: GraphNode[], edges: Edge[], pen: number): Edge[] {
+  const at = incidence(nodes, edges);
+  const dead = new Set<number>();
+  const alive = (n: number): { k: number; side: 0 | 1 }[] => at[n]!.filter((p) => !dead.has(p.k));
+  const spurs = edges.flatMap((e, i): { i: number; tip: number; root: number }[] => {
+    const [tip, root] = nodes[e.a]!.end ? [e.a, e.b] : [e.b, e.a];
+    return nodes[tip]!.end && !nodes[root]!.end ? [{ i, tip, root }] : [];
+  });
+  const sticksOut = (s: (typeof spurs)[number]): number => edges[s.i]!.length + nodes[s.tip]!.r - nodes[s.root]!.r;
+  for (const s of spurs.map((x) => ({ ...x, out: sticksOut(x) })).sort((a, b) => a.out - b.out)) if (s.out < pen * 0.5 && alive(s.root).length >= 3) dead.add(s.i);
+  for (const { i, tip, root } of spurs) {
+    const e = edges[i]!;
+    if (dead.has(i) || e.length > pen * 1.9) continue;
+    const around = alive(root);
+    if (around.length !== 3) continue;
+    const arms = around.filter((p) => p.k !== i && edges[p.k]!.length > e.length * 1.5).map((p) => makePort(p.k, p.side, edges[p.k]!.pts, pen * 1.6));
+    if (arms.length !== 2 || angle(arms[0]!.dir, arms[1]!.dir) > 75) continue;
+    const outward = e.a === tip ? [...e.pts].reverse() : e.pts;
+    nodes[root]!.tip = extendTip(ink, outward.slice(0, Math.max(2, outward.length - Math.round(e.width * 0.3))), e.width).at(-1)!;
+    dead.add(i);
   }
+  return edges.filter((_, i) => !dead.has(i));
+}
+
+/** Je Knoten die Linien, die dort enden, mit der Seite. */
+function incidence(nodes: GraphNode[], edges: Edge[]): { k: number; side: 0 | 1 }[][] {
+  const at: { k: number; side: 0 | 1 }[][] = nodes.map(() => []);
+  edges.forEach((e, k) => {
+    at[e.a]!.push({ k, side: 0 });
+    at[e.b]!.push({ k, side: 1 });
+  });
+  return at;
 }
 
 /**
@@ -232,6 +233,7 @@ function mergeHubs(nodes: GraphNode[], edges: Edge[], pen: number): { of: (n: nu
     return n;
   };
   const bridges = new Set<number>();
+  const at = incidence(nodes, edges);
   const order = edges.map((_, i) => i).sort((a, b) => edges[a]!.length - edges[b]!.length);
   for (const i of order) {
     const e = edges[i]!;
@@ -240,7 +242,7 @@ function mergeHubs(nodes: GraphNode[], edges: Edge[], pen: number): { of: (n: nu
       if (e.length < pen * 1.2) bridges.add(i);
       continue;
     }
-    if (e.length < pen * 1.1 || crossesOver(nodes, edges, i, pen)) {
+    if (e.length < pen * 1.1 || crossesOver(nodes, edges, at, i, pen)) {
       parent[of(e.a)] = of(e.b);
       bridges.add(i);
     }
@@ -248,12 +250,10 @@ function mergeHubs(nodes: GraphNode[], edges: Edge[], pen: number): { of: (n: nu
   return { of, bridges };
 }
 
-function crossesOver(nodes: GraphNode[], edges: Edge[], i: number, pen: number): boolean {
+function crossesOver(nodes: GraphNode[], edges: Edge[], at: { k: number; side: 0 | 1 }[][], i: number, pen: number): boolean {
   const e = edges[i]!;
   const portsAt = (n: number): Port[] =>
-    edges.flatMap((o, k) =>
-      k === i ? [] : ([0, 1] as const).filter((side) => (side ? o.b : o.a) === n).map((side) => makePort(k, side, trimEnds(nodes, o, pen, () => 0), Math.max(o.width, pen * 0.6))),
-    );
+    at[n]!.filter((p) => p.k !== i).map(({ k, side }) => makePort(k, side, trimEnds(nodes, edges[k]!, pen, () => 0), Math.max(edges[k]!.width, pen * 0.6)));
   const A = portsAt(e.a);
   const B = portsAt(e.b);
   if (A.length !== 2 || B.length !== 2) return false;
@@ -488,22 +488,37 @@ function extendTip(ink: Field, pts: Stroke, width: number): Stroke {
   return out;
 }
 
+/** Punkte aller Linien in einem Raster; liefert die in der Umgebung außer denen der eigenen Linie. */
+function pointIndex(lines: Stroke[], cell: number): (p: Point, own: number) => Point[] {
+  const grid = new Map<string, { p: Point; line: number }[]>();
+  const key = (x: number, y: number): string => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+  lines.forEach((l, line) => {
+    for (const p of resample(l, 0.5)) {
+      const k = key(p[0], p[1]);
+      const list = grid.get(k);
+      if (list) list.push({ p, line });
+      else grid.set(k, [{ p, line }]);
+    }
+  });
+  return ([x, y], own) =>
+    [-1, 0, 1].flatMap((dy) => [-1, 0, 1].flatMap((dx) => grid.get(key(x + dx * cell, y + dy * cell)) ?? [])).flatMap((q) => (q.line === own ? [] : [q.p]));
+}
+
 /** Zieht ein angesetztes Ende bis auf den Strich, an dem es ansetzt, möglichst ohne Knick. */
-function attach(pts: Stroke, port: Port, others: Stroke[], pen: number): Stroke {
+function attach(pts: Stroke, port: Port, others: Point[], pen: number): Stroke {
   const last = pts[pts.length - 1]!;
   const dir: Point = [-port.dir[0], -port.dir[1]];
   let best = pen * 4;
   let target: Point | null = null;
-  for (const o of others)
-    for (const q of o) {
-      const d = dist(last, q);
-      if (d >= best) continue;
-      const cost = d < 0.3 ? d : d * (1 + (angle(dir, sub(q, last)) / 25) ** 2);
-      if (cost < best) {
-        best = cost;
-        target = q;
-      }
+  for (const q of others) {
+    const d = dist(last, q);
+    if (d >= best) continue;
+    const cost = d < 0.3 ? d : d * (1 + (angle(dir, sub(q, last)) / 25) ** 2);
+    if (cost < best) {
+      best = cost;
+      target = q;
     }
+  }
   return target && dist(last, target) > 0.3 ? [...pts, target] : pts;
 }
 
