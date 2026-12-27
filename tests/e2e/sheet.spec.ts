@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { newPaper } from '../../src/engine/papers.ts';
 import { writableArea } from '../../src/engine/place.ts';
+import { paperRoom } from '../../src/engine/plot/fill.ts';
 import type { Paper } from '../../src/engine/types.ts';
 import { expect, test } from './fixtures.ts';
 import { accessible, open, openFile, settled, type Settings } from './helpers.ts';
@@ -40,7 +41,7 @@ const saved = async (page: Page): Promise<number[]> => {
   return [x, y].flatMap((v) => [v.reduce((a, b) => Math.min(a, b)), v.reduce((a, b) => Math.max(a, b))]);
 };
 const fills = async (page: Page, paper: Paper): Promise<void> => {
-  const a = writableArea(paper);
+  const a = paperRoom({}, paper);
   const box = await saved(page);
   for (const [i, v] of [a.minX, a.maxX, a.minY, a.maxY].entries()) expect(box[i], `${paper.w} × ${paper.h}: ${box.join(' ')}`).toBeCloseTo(v, 1);
 };

@@ -12,6 +12,7 @@ import { scaleLabel } from '../../src/engine/model3d/sheet.ts';
 import { findViolations } from '../../src/engine/output/guard.ts';
 import { newDoc, newPaper, PAPERS } from '../../src/engine/papers.ts';
 import { writableArea } from '../../src/engine/place.ts';
+import { paperRoom } from '../../src/engine/plot/fill.ts';
 import { drawLayer, placeLayers } from '../../src/engine/plot/document.ts';
 import { layerSignature } from '../../src/engine/plot/signature.ts';
 import type { Layer, Paper, Transform } from '../../src/engine/types.ts';
@@ -39,7 +40,7 @@ describe('Ansichtenblatt auf dem Papier', () => {
   it('füllt auf jedem Papier genau den beschreibbaren Bereich, egal wo die Ebene lag', () => {
     for (const mesh of Object.values(bodies()))
       for (const paper of PAPER) {
-        const area = writableArea(paper);
+        const area = paperRoom({}, paper);
         const l = layer({ transform: ASTRAY, mirrored: true });
         const d = draw(mesh, paper, l);
         const groups = placeLayers({ ...newDoc('d', '', paper), layers: [l] }, new Map([['m', d]]));
@@ -88,7 +89,7 @@ describe('Ansichtenblatt auf dem Papier', () => {
   it('kommt mit winzigem Papier und Papier neben der Matte zurecht', () => {
     expect(draw(winkel, newPaper('eigen', 70, 60)).groups.length).toBe(1);
     const beside = { ...newPaper('A4P'), matX: 900, matY: 900 };
-    expect(draw(winkel, beside).place).toMatchObject({ x: 25, y: 20 });
+    expect(draw(winkel, beside).place).toMatchObject({ x: 10, y: 10 });
   });
 });
 
