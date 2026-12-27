@@ -175,7 +175,8 @@ export async function moveOnto(i: number): Promise<void> {
   oneStep();
 }
 
-let making: { key: string; text: string } | null = null;
+/** Texte, deren Ebene noch auf die Schrift wartet, je Stelle: Wer schnell weiterschreibt, ist schon im nächsten Feld. */
+const making = new Map<string, string>();
 /** Schreibt auf ein Blatt oder in einen Platz. Die Ebene entsteht mit dem ersten Zeichen. */
 export async function writeOn(key: string, title: string, text: string): Promise<void> {
   const layer = layerFor(current(), key, useEditor.getState().doc.layers);
@@ -183,23 +184,21 @@ export async function writeOn(key: string, title: string, text: string): Promise
     editLayer(layer.id, { de: 'Text geändert', en: 'Edited text' }, (l) => ({ ...l, text }) as Layer, 'text');
     return;
   }
-  if (making?.key === key) {
-    making.text = text;
-    return;
-  }
-  making = { key, text };
+  const waits = making.has(key);
+  making.set(key, text);
+  if (waits) return;
   try {
     const last = useEditor.getState().doc.layers.findLast((l) => l.type === 'text');
     const face = (await loadFont(last?.type === 'text' ? last.fontId : DEFAULT_FONT_ID)) ?? (await loadFont(DEFAULT_FONT_ID))!;
     const plate = current();
     const [i, place] = key.split(':');
     const sheet = plate.reading.sheets[Number(i)]!;
-    const { content, transform } = textOn(sheet, place === undefined ? null : sheet.places[Number(place)]!, making.text, face, useEditor.getState().doc.paper, printerOffset());
+    const { content, transform } = textOn(sheet, place === undefined ? null : sheet.places[Number(place)]!, making.get(key)!, face, useEditor.getState().doc.paper, printerOffset());
     const added = newLayer(content, title, transform, last?.pen);
     edit({ de: 'Text geschrieben', en: 'Wrote text' }, (d) => ({ ...d, layers: [...d.layers, added] }), 'text');
     await keep(currentId(), { ...plate, texts: { ...plate.texts, [key]: added.id } });
   } finally {
-    making = null;
+    making.delete(key);
   }
 }
 export const layerFor = (plate: Plate, key: string, layers: readonly Layer[]): (Layer & { type: 'text' }) | null => (layers.find((l) => l.id === plate.texts[key] && l.type === 'text') as (Layer & { type: 'text' }) | undefined) ?? null;

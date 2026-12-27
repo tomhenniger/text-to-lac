@@ -164,6 +164,28 @@ test('Im Foto schreiben: Felder und zweites Papier, neu laden, ausgeben', async 
   await expect(page).toHaveURL(/ansicht=export/);
 });
 
+test('Schnell weiter ins nächste Feld, während die Schrift noch lädt: Jeder Text bleibt an seiner Stelle', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, 'platte');
+  await give(page, TWO);
+  await expect(heading(page, 'Zwei Papiere erkannt')).toBeVisible(FIRST);
+  await page.route(/\/EMS[^/]+\.js$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1200));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Direkt im Foto schreiben' }).click();
+  await page.getByRole('textbox', { name: 'Text auf diesem Blatt' }).pressSequentially('Für Mia');
+  await page.getByRole('button', { name: 'Feld 1, leer' }).click();
+  await page.keyboard.type('Lena');
+  await page.getByRole('button', { name: 'Feld 2, leer' }).click();
+  await page.keyboard.type('Ahornweg 3');
+  await expect(page.getByText('Drei Texte')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Feld 1: Lena' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Feld 2: Ahornweg 3' })).toBeVisible();
+  await page.getByRole('button', { name: /Liniertes Blatt/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Text auf diesem Blatt' })).toHaveValue('Für Mia');
+});
+
 test('Formular: „Felder ausfüllen“ aus der Meldung, danach im Editor weiter', async ({ page }) => {
   await openAt(page, { mode: 'pro', theme: 'dunkel', lang: 'de' });
   await page.getByRole('button', { name: 'Foto der Platte' }).click();
