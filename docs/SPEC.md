@@ -90,6 +90,19 @@ häufige Kleinbuchstaben zwei. Auf Papier genau eine A4-Seite.
 - drei natürliche Sätze. Daraus misst die Engine das Stilprofil: Neigung, Buchstaben- und Wortabstand,
   Größenschwankung, Grundlinie. Diese Werte sind danach die Vorgaben beim Schreiben.
 
+**Textprobe (Zusatzstufe, rund 10 Minuten, Idee von Tom, 27.12.).** Man schreibt einen vorgegebenen Text so, wie
+man eben schreibt. Weil der Text bekannt ist, muss nichts erkannt werden, nur zugeordnet: welcher Strich
+gehört zu welchem Buchstaben. Daraus kommen Formen, wie sie im Schreibfluss entstehen, nicht im Kästchen.
+- Setzt auf Einfach oder Detailliert auf und ersetzt beides nicht. Die dort erfassten Formen sind die
+  Startvorlagen der Zuordnung; ohne sie dienen die eingebauten Schriften als Start.
+- Ergebnis: weitere Varianten mit echter Position (Anfang, Mitte, Ende), echte Verbindungen und Wörter als eigene
+  Glyphen, Abstände je Buchstabenpaar, Stilprofil. Ersetzt die drei Sätze aus Detailliert, wenn beides gemacht wird.
+- Text je Sprache fest eingebaut, etwa eine A4-Seite, natürlich lesbar, so gebaut, dass jeder Buchstabe mehrfach
+  und häufige in allen Positionen vorkommen. Eigener Text ist möglich.
+- Bildschirm (Striche mit Zeit) und Papier (linierte Vorlage mit Eckmarken, Mittellinien aus dem Scan).
+- **Genau vor vollständig**: Jeder Buchstabe kommt oft vor, also nur sichere Treffer übernehmen, Unsicheres zur
+  Prüfung anbieten, wo sich Grenzen verschieben lassen. Ausgelassene, doppelte und durchgestrichene Wörter stören nicht.
+
 **Weg Bildschirm (iPad mit Stift, Tablet, Maus).** Mit Stift ein Übungsblatt mit ganzen Reihen von
 Kästchen: einfach durchschreiben, nichts bestätigen, jedes Kästchen speichert nach kurzer Pause selbst.
 Mit Maus ein großes Kästchen mit automatischem Weitersprung. `getCoalescedEvents`, Handballen ignorieren,
@@ -194,6 +207,8 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 - Scan-Prüfstand: synthetische Seiten aus bekannten Strichen (Stiftbreite, Rauschen, Perspektive,
   Lichtverlauf, blaue und schwarze Tinte). v2 liegt bei mittlerem Abstand zur Wahrheit und bei der
   Strichzahl besser als `app/scan.js` auf denselben Seiten; die Zahlen stehen in `docs/PRUEFSTAND.md`.
+- Textprobe-Prüfstand (`docs/PRUEFSTAND-TEXTPROBE.md`): Von den automatisch übernommenen Buchstaben sind mindestens
+  98 % richtig zugeordnet, bei Druckschrift und bei verbundener Schrift; dazu der Anteil, der übernommen wird.
 - `.lac` aus v2 enthält dieselben Dateien und Felder wie die aus v1.
 - Ende-zu-Ende: erfassen (Bildschirm, Papier), Text schreiben, Zeichnung nachzeichnen, exportieren, neu
   laden, v1-Daten übernehmen; in Chromium und WebKit.
