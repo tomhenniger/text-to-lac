@@ -34,6 +34,46 @@ export function turning(set: Stroke[], step = 0.25): number {
   return len ? (sum * 180) / Math.PI / len : 0;
 }
 
+/**
+ * Zahl der Striche ohne doppelt gefahrene Stücke. Manche Vorlagen fahren Serifen ohne Absetzen zurück;
+ * auf dem Papier liegt dort nur eine Linie, der Rückweg ist aus keinem Bild zu erkennen.
+ */
+export function visibleStrokes(set: Stroke[], step = 0.05): number {
+  const near = 0.12;
+  const seen: Point[] = [];
+  let count = 0;
+  for (const s of set) {
+    const p = resample(s, step);
+    const own = Math.round(0.4 / step);
+    const covered = p.map(([x, y], i) => {
+      const hit = (q: Point): boolean => Math.hypot(q[0] - x, q[1] - y) < near;
+      if (seen.some(hit)) return true;
+      for (let k = 0; k < i - own; k++) if (hit(p[k]!)) return true;
+      return false;
+    });
+    // Kreuzungen und Berührungen decken nur kurz ab und trennen nicht.
+    let i = 0;
+    while (i < covered.length) {
+      let j = i;
+      while (j < covered.length && covered[j] === covered[i]) j++;
+      if (covered[i] && (j - i) * step < 0.5) covered.fill(false, i, j);
+      i = j;
+    }
+    i = 0;
+    let pieces = 0;
+    while (i < covered.length) {
+      let j = i;
+      while (j < covered.length && covered[j] === covered[i]) j++;
+      if (!covered[i] && (j - i) * step >= 0.45) pieces++;
+      i = j;
+    }
+    // Punkte sind kürzer als jedes Stück und zählen trotzdem.
+    count += strokeLength(s) < 0.45 ? 1 : pieces;
+    seen.push(...p);
+  }
+  return count;
+}
+
 export interface Comparison {
   /** Mittlerer Abstand in beide Richtungen: Wahrheit → Ergebnis bestraft Fehlendes, Ergebnis → Wahrheit Erfundenes. */
   mean: number;

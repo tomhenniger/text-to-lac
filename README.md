@@ -2,6 +2,16 @@
 
 🇩🇪 **[Deutsche Version](README.de.md)** · Live: **https://handschrift.art**
 
+> **Version 2 is being built on this branch.** The app described below is v1 and lives in `legacy/` for
+> comparison. The contract for v2 is [`docs/SPEC.md`](docs/SPEC.md), its interfaces are in
+> [`docs/ENGINE.md`](docs/ENGINE.md), measurements in [`docs/PRUEFSTAND.md`](docs/PRUEFSTAND.md) (all German).
+>
+> ```bash
+> pnpm install && pnpm dev      # development
+> pnpm build && pnpm test       # types, build, unit tests
+> pnpm e2e                      # Chromium and WebKit against the build
+> ```
+
 **Handschrift** (German for "handwriting") is a web app suite that turns text
 and images into `.lac` project files for Bambu Suite — for writing with the
 pen holder of the A2L. Its main surface is the **Layer Studio**

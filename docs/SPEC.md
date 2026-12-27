@@ -36,6 +36,8 @@ Fällt weg: iframes als Ebenen, globale Skripte ohne Module, CDN-Nachladen, Öff
 
 ## 3. Datenmodell
 
+Verbindlich ist `src/engine/types.ts`; hier steht das Gerüst.
+
 ```ts
 type Point = [x: number, y: number];
 type Stroke = Point[];                    // offene oder geschlossene Polylinie, mind. 2 Punkte
@@ -55,21 +57,45 @@ interface HandFont {
   style: StyleProfile;
 }
 interface StyleProfile {                  // aus echten Sätzen gemessen, sonst Vorgabewerte
-  measured: boolean;
+  measured: boolean;                      // Längen in Font-Einheiten, sizeJitter relativ
   slantDeg: number; sizeJitter: number; baselineJitter: number; baselineDrift: number;
   letterSpacing: number; spacingJitter: number; wordSpacing: number; connect: number; // 0..1
 }
 interface Doc {
   format: 'handschrift-doc'; version: 2; id: string; name: string;
-  paper: { preset: string; w: number; h: number; ruling: 'none' | 'lined' | 'grid' | 'dots' };
+  paper: { preset: string; w: number; h: number; ruling: 'none' | 'lined' | 'grid' | 'dots';
+    rulingSpacing: number; rulingTop: number;   // Linienabstand, erste Linie ab Blattkante
+    matX: number; matY: number };               // Lage des Blatts auf der 300 × 300-mm-Matte
   machine: 'A2L'; resolution: 1 | 2 | 3 | 4 | 5;
   layers: Layer[];                        // unten nach oben
+  underlay: Underlay | null;              // blasses Bild zum Nachziehen, wird nie ausgegeben
 }
 type Layer = LayerBase & (TextLayer | TraceLayer | ImageStyleLayer | PathLayer | SvgLayer | GeneratorLayer);
 interface LayerBase { id: string; name: string; visible: boolean; locked: boolean;
   transform: { x: number; y: number; scale: number; rotation: number };
   pen: { color: string; width: number }; process: 'draw' | 'fill' | 'cut'; }
 ```
+
+| Ebene | Inhalt neben `LayerBase` |
+|---|---|
+| `text` | Text, Schrift, Versalhöhe in mm, Umbruch, Abstände, `variation`, `seed`, Kreistext, Verschiebungen je Zeile und Zeichen |
+| `trace` | Bild, Breite in mm, vier Ecken (0..1), `params` |
+| `image` | Bild, Breite, Foto-Stil, `params`, Farbpalette, Schrift für ASCII |
+| `path` | Polylinien und Bézierwege, je mit eigener Farbe oder der des Stifts |
+| `svg` | Quelltext, Breite, `params` |
+| `generator` | Kennung, `params`, bei Bedarf eine Datei |
+
+- `transform`: Lage des Ebenen-Ursprungs auf dem Blatt in mm, Drehung in Grad im Uhrzeigersinn um diesen
+  Ursprung. Bei Text ist das der linke Rand auf Versalhöhe der ersten Zeile. (v1 drehte um die Mitte; die
+  Übernahme rechnet um.)
+- `params` sind einfache Werte. Ihre Beschreibung (`Param[]`: Art, Grenzen, Vorgabe, Bezeichnung) liefert die
+  Engine, die Oberfläche baut daraus die Regler.
+- Bilder, Schriftdateien, Modelle und Töne heißen nach dem SHA-256 ihres Inhalts und liegen getrennt vom
+  Dokument. Eine TTF-Schrift hat die Kennung `ttf:<Datei>`.
+
+**Dateien.** `.handschrift.json` ist eine Schrift (`handschrift-font`). `.handschrift` ist ein Projekt
+(`handschrift-project`: Dokument, benutzte eigene Schriften, Dateien) oder die Gesamtsicherung
+(`handschrift-backup`). Beim Import entstehen neue Kennungen, nichts Vorhandenes wird überschrieben.
 
 Jede Ebene ist rein: Parameter hinein, Striche heraus, Zufall nur über einen Startwert. Gleiche Eingabe
 ergibt gleiche Ausgabe. Glyphen-Schlüssel nie als Eigenschaft eines normalen Objekts (`__proto__`).
@@ -200,8 +226,9 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 
 1. **CSP** als Meta-Tag (GitHub Pages kann keine Header): `default-src 'none'`, Skripte nur `'self'`, kein
    `unsafe-inline`/`unsafe-eval` für Skripte, `object-src`/`base-uri`/`form-action 'none'`, `connect-src` nur
-   die wirklich genutzten Ziele. Trusted Types, wenn React und Radix es mitmachen. Einrahmen durch fremde
-   Seiten per Skript abwehren.
+   die wirklich genutzten Ziele. Trusted Types sind an, erlaubt ist nur die Policy `handschrift` für die
+   Adresse des Workers. Für Stile bleibt `'unsafe-inline'`, weil React und Radix Maße über `style` setzen.
+   Einrahmen durch fremde Seiten per Skript abwehren.
 2. **Kein Drittskript.** GoatCounter nur als eigener kleiner Zählaufruf ohne Datei- oder Schriftnamen, aus bei
    DNT/GPC. opentype.js gebündelt. Spotify-Abruf nur auf Klick mit Hinweis.
 3. **Eingaben prüfen**: jede importierte Datei gegen ein Schema, mit Grenzen für Größe, Tiefe, Anzahl und
@@ -219,6 +246,8 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 - Scan-Prüfstand: synthetische Seiten aus bekannten Strichen (Stiftbreite, Rauschen, Perspektive,
   Lichtverlauf, blaue und schwarze Tinte). v2 liegt bei mittlerem Abstand zur Wahrheit und bei der
   Strichzahl besser als `app/scan.js` auf denselben Seiten; die Zahlen stehen in `docs/PRUEFSTAND.md`.
+  Verglichen werden die auf dem Papier unterscheidbaren Striche: Wo die Vorlage eine Linie ohne Absetzen
+  zurückfährt, ist der Rückweg aus keinem Bild zu erkennen. Die ungefilterten Zahlen stehen daneben.
 - `.lac` aus v2 enthält dieselben Dateien und Felder wie die aus v1.
 - Ende-zu-Ende: erfassen (Bildschirm, Papier), Text schreiben, Zeichnung nachzeichnen, exportieren, neu
   laden, v1-Daten übernehmen; in Chromium und WebKit.

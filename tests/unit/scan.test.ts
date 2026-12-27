@@ -1,46 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { blankRgba, type Rgba } from '../../src/engine/imaging/raster.ts';
 import { scanPage } from '../../src/engine/scan/index.ts';
 import { legacySheet } from '../../src/engine/template/legacy.ts';
-import { ID_BITS } from '../../src/engine/template/page-id.ts';
-import { createSheets, type Sheet, sheetArt, sheetFromBits, type SheetRequest } from '../../src/engine/template/sheet.ts';
-import { encodePageId } from '../../src/engine/template/page-id.ts';
-import type { Stroke } from '../../src/engine/types.ts';
-import { rngAt } from '../../src/engine/rng.ts';
-import { bbox } from '../../src/engine/geometry.ts';
-import { loadLegacy } from '../support/legacy.ts';
-import { compare } from '../support/metric.ts';
-import { type Camera, handwrite, legacyArt, photograph, SCANNER } from '../support/synth.ts';
-
-const v1 = loadLegacy('fonts.js', 'vorlage_layout.js');
-const FONT = v1.SL_FONTS.EMSFelix!;
-const request: SheetRequest = { extent: 'basic', lang: 'de', format: 'A4', positions: false };
-const PHONE: Camera = { ...SCANNER, pxPerMm: 9, rotation: 2, tiltX: 0.05, tiltY: 0.08, blurPx: 0.8, noise: 3, light: [1, 0.85, 0.7, 0.85], paper: [236, 232, 222] };
-
-/** Schreibt Zeichen für Zeichen in ein Kästchen, auf dessen Breite gequetscht. */
-function write(text: string, cap: number, room: number, seed: number): Stroke[] {
-  let x = 0;
-  const out: Stroke[] = [];
-  [...text].forEach((ch, i) => {
-    const g = handwrite(FONT, ch, cap, rngAt(seed, i));
-    if (g) out.push(...g.strokes.map((s) => s.map(([a, b]): [number, number] => [a + x, b])));
-    x += g?.advance ?? cap * 0.5;
-  });
-  const b = bbox(out);
-  if (!b) return out;
-  const k = Math.min(1, room / (b.maxX - b.minX));
-  return out.map((s) => s.map(([a, y]) => [(a - b.minX) * k, y * k]));
-}
-
-function filled(sheet: Sheet, cam: Partial<Camera>, skip: (i: number) => boolean = () => false): { image: Rgba; truth: (Stroke[] | null)[] } {
-  const truth = sheet.cells.map((c, i) => {
-    if (skip(i)) return null;
-    const strokes = write(c.key, 5, c.w - c.inkX - 2.5, i);
-    return strokes.length ? strokes.map((s) => s.map(([x, y]): [number, number] => [x + c.inkX + 1.2, y + c.baseY])) : null;
-  });
-  const strokes = truth.flatMap((t, i) => (t ?? []).map((s) => s.map(([x, y]): [number, number] => [x + sheet.cells[i]!.x, y + sheet.cells[i]!.y])));
-  return { truth, image: photograph(sheetArt(sheet, 1), [{ strokes, ink: { rgb: [40, 45, 90], width: 0.45 } }], { ...PHONE, ...cam }, 5, v1.SL_FONTS.HersheySans1) };
-}
+import { encodePageId, ID_BITS } from '../../src/engine/template/page-id.ts';
+import { createTemplatePdf } from '../../src/engine/template/pdf.ts';
+import { createSheets, type Sheet, sheetFromBits } from '../../src/engine/template/sheet.ts';
+import { filled, PHONE, request, v1 } from '../support/page.ts';
+import { legacyArt, photograph } from '../support/synth.ts';
 
 describe('Seitenkennung', () => {
   it('beschreibt jede Seite vollständig', () => {
@@ -77,31 +44,9 @@ describe('v1-Vorlage', () => {
   });
 });
 
-describe('Einlesen der eigenen Vorlage', () => {
-  it.each([0, 90, 180, 270])('findet alle Zeichen bei %i° Drehung', (rotation) => {
-    const sheet = createSheets(request)[0]!;
-    const { image, truth } = filled(sheet, { rotation: rotation + 1.5 }, (i) => i % 9 === 8);
-    const r = scanPage(image);
-    expect(r.sheet).toEqual(sheet);
-    const errors = r.cells.flatMap((c, i) => {
-      expect(c.glyph === null, c.cell.key).toBe(truth[i] === null);
-      return truth[i] ? [compare(truth[i]!, c.strokes, false).mean] : [];
-    });
-    expect(errors.reduce((a, b) => a + b, 0) / errors.length).toBeLessThan(0.05);
-  });
-
-  it('liest Sätze, Verbindungen und Wörter der detaillierten Vorlage (Letter)', () => {
-    const sheets = createSheets({ ...request, extent: 'detailed', format: 'Letter' });
-    const sheet = sheets.find((s) => s.cells.some((c) => c.kind === 'sentence'))!;
-    const { image, truth } = filled(sheet, {});
-    const r = scanPage(image);
-    expect(r.sheet).toEqual(sheet);
-    const sentences = r.cells.filter((c) => c.cell.kind === 'sentence');
-    expect(sentences).toHaveLength(3);
-    for (const s of sentences) {
-      expect(s.glyph).toBeNull();
-      expect(compare(truth[r.cells.indexOf(s)]!, s.strokes, false).mean).toBeLessThan(0.05);
-    }
+describe('Eigene Vorlage', () => {
+  it('liegt aktuell unter /vorlage.pdf (sonst: pnpm vorlage)', () => {
+    expect(Buffer.from(createTemplatePdf(request)).equals(readFileSync(new URL('../../public/vorlage.pdf', import.meta.url)))).toBe(true);
   });
 
   it('sagt, was nicht stimmt', () => {
