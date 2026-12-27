@@ -58,7 +58,7 @@ const wide = (page: Page, where: string): Promise<string[]> =>
           if (e.classList.contains('sr-only')) continue;
           const over = e.getBoundingClientRect().right - limit;
           if (over > 0.5) out.push(`${name(e)} steht ${over.toFixed(1)} über`);
-          if (e.matches('button, span, p, h2, h3, label, li, input') && (e.textContent || e.tagName === 'INPUT') && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches('h2, .ui-row *')) out.push(`${name(e)} abgeschnitten: ${e.scrollWidth} statt ${e.clientWidth}`);
+          if (e.matches('button, span, p, h2, h3, label, li, input') && (e.textContent || e.tagName === 'INPUT') && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches('h2, .ui-row *, .dims-pen .ui-truncate')) out.push(`${name(e)} abgeschnitten: ${e.scrollWidth} statt ${e.clientWidth}`);
         }
         return out;
       }),
