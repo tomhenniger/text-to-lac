@@ -50,12 +50,17 @@ export async function textContent(text: string, fontId = DEFAULT_FONT_ID, over: 
 }
 export async function insertText(text: string, at: Point | null = null, fontId?: string, name?: string): Promise<void> {
   const words = text.replace(/\r\n?/g, '\n').slice(0, 200_000);
-  const content = await textContent(words, fontId, { width: room() });
+  let content = await textContent(words, fontId, { width: room() });
   const called = name ?? words.trim().split('\n')[0]!.slice(0, 40);
   let [x, y] = at ?? [0, 0];
   if (!at) {
-    // Schwünge ragen über die erste Zeile und den linken Rand hinaus; auch sie sollen erreichbar sein.
-    const ink = await inkOf(content, called);
+    // Schwünge ragen über die erste Zeile und beide Ränder hinaus; auch sie sollen erreichbar sein.
+    let ink = await inkOf(content, called);
+    const more = Math.ceil(Math.max(0, -(ink?.minX ?? 0)) + Math.max(0, (ink?.maxX ?? 0) - room()));
+    if (more && more < room() / 2) {
+      content = { ...content, width: room() - more };
+      ink = await inkOf(content, called);
+    }
     [x, y] = [area().minX - Math.min(0, ink?.minX ?? 0), area().minY - Math.min(0, ink?.minY ?? 0)];
   }
   addLayers([newLayer(content, called, { x, y })]);

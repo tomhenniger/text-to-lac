@@ -210,11 +210,13 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
   const options = papers(label, (w, h) => t.size(f.number(w, 0), f.number(h, 0)));
   const [size, setSize] = useState(options.some((o) => o.value === paper.preset) ? paper.preset : 'A4P');
   const [quad, setQuad] = useState<Quad>(ask.kind === 'corners' || ask.kind === 'turn' ? ((ask.reading.corners as Quad | null) ?? EDGE) : ask.corners);
-  // Vermutung, bis jemand es sagt; das Raster zeigt sofort, ob sie stimmt.
-  const [back, setBack] = useState<{ turn: Turn; told: boolean }>({ turn: 'reading' in ask ? ask.reading.turn : 0, told: false });
+  // Hinten steht erst fest, wenn das Foto es zeigt oder jemand es sagt; bis dahin fehlen Stiftlinie und Schild.
+  const seen = ask.kind === 'corners' && ask.reading.lens && !ask.reading.ask.includes('turn') ? ask.reading.turn : null;
+  const [told, setTold] = useState<Turn | null>(null);
+  const rear = told ?? seen;
   const [busy, setBusy] = useState(false);
   const finish = async (): Promise<void> => {
-    if (ask.kind === 'corners') return onRead({ corners: quad, ...(back.told && { turn: back.turn }) });
+    if (ask.kind === 'corners') return onRead({ corners: quad, ...(told !== null && { turn: told }) });
     setBusy(true);
     try {
       if (ask.kind === 'sheet') await dragSheet(ask.i, quad);
@@ -234,7 +236,7 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
   const turn = ask.kind === 'turn';
   const title = { corners: t.corners, turn: t.turn, sheet: t.sheetCorners, loose: t.onlySheet }[ask.kind];
   const text = { corners: t.cornersText, turn: t.turnText, sheet: t.sheetCornersText, loose: t.onlySheetText }[ask.kind];
-  const at = ask.kind === 'corners' ? onPhoto(quad, back.turn, ask.reading.lens) : null;
+  const at = ask.kind === 'corners' ? onPhoto(quad, rear ?? 0, ask.reading.lens) : null;
   const mid = (i: number): Point => [(quad[i]![0] + quad[(i + 1) % 4]![0]) / 2, (quad[i]![1] + quad[(i + 1) % 4]![1]) / 2];
   const side = (i: number): Turn => {
     // Die Kante im Bild, der diese Seite der Platte am nächsten liegt.
@@ -252,14 +254,14 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
             <h1>{title}</h1>
           </div>
           {ask.kind === 'corners' && ask.reading.ask.includes('corners') && <p>{t.cornersLost}</p>}
-          {(turn || ask.kind === 'corners') && <PlateSketch marks={turn ? 'back' : 'corners'} />}
           <p>{text}</p>
+          {(turn || ask.kind === 'corners') && <PlateSketch marks={turn ? 'back' : 'corners'} />}
           {ask.kind === 'corners' && (
             <>
               <p>{t.guide}</p>
               <div>
                 <span className="ui-label">{t.backIs}</span>
-                <Segmented full size="md" label={t.backIs} value={`${back.turn}`} onChange={(v) => setBack({ turn: Number(v) as Turn, told: true })} options={t.sides.split('|').map((side, i) => ({ value: `${i}`, label: side }))} />
+                <Segmented full size="md" label={t.backIs} value={rear === null ? '' : `${rear}`} onChange={(v) => setTold(Number(v) as Turn)} options={t.sides.split('|').map((side, i) => ({ value: `${i}`, label: side }))} />
               </div>
             </>
           )}
@@ -305,8 +307,8 @@ function Clarify({ work, ask, onBack, onLoose, onRead, onDone }: { work: Work; a
               </>
             ) : (
               <>
-                <Corners src={url} ratio={ratio} value={quad} onChange={setQuad} label={t.photo} className="h-full" over={at && <PlateGuide at={at} />} />
-                {at && [{ word: t.behind, p: at([150, PLATE.minY]) }, { word: t.penLine, p: at([150, AREA.draw.minY]) }].map(({ word, p: [x, y] }) => (
+                <Corners src={url} ratio={ratio} value={quad} onChange={setQuad} label={t.photo} className="h-full" over={at && <PlateGuide at={at} pen={rear !== null} />} />
+                {at && rear !== null && [{ word: t.behind, p: at([150, PLATE.minY]) }, { word: t.penLine, p: at([150, AREA.draw.minY]) }].map(({ word, p: [x, y] }) => (
                   <span key={word} className="plate-guide-word" style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true">
                     {word}
                   </span>

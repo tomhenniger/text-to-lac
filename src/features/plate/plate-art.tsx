@@ -63,15 +63,15 @@ export function PlateSketch({ marks, className, children }: { /** Was gemeint is
 }
 
 /** Raster, Rand der Klebefläche und Stiftlinie, wie sie bei diesen Ecken im Foto liegen müssten (0..100 je Seite). */
-export function PlateGuide({ at }: { at: (p: Point) => Point }) {
+export function PlateGuide({ at, pen: known }: { at: (p: Point) => Point; /** Die Stiftlinie liegt hinten und zeigt sich erst, wenn das feststeht. */ pen: boolean }) {
   const field = path(FIELD, at);
-  const line = path(PEN, at);
+  const line = known ? path(PEN, at) : '';
   return (
     <g className="plate-guide">
       <path d={path(small, at)} data-kind="grid" />
       <path d={field + line} data-kind="halo" />
       <path d={field} data-kind="field" />
-      <path d={line} data-kind="pen" />
+      {line && <path d={line} data-kind="pen" />}
     </g>
   );
 }

@@ -7,7 +7,3 @@
 .ui-dead path[data-kante][data-saum] { stroke-width: 4; stroke-opacity: 0.8; }
 .ui-dead-sign { position: absolute; display: flex; gap: 6px; padding: 1px 8px; border-radius: var(--radius-md); background: var(--color-papier); color: var(--color-tinte-schwarz); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-tinte-schwarz) 35%, transparent); font-size: 12px; line-height: 18px; white-space: nowrap; }
 .ui-dead-sign strong { font-weight: 600; }
-
-.ui-dead-hint { position: absolute; z-index: 3; bottom: calc(var(--unten, 0px) + 12px); left: calc(var(--links, 0px) + (100% - var(--links, 0px) - var(--rechts, 0px)) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - var(--links, 0px) - var(--rechts, 0px) - 24px); padding: 6px 6px 6px 14px; border-radius: var(--radius-lg); background: var(--color-flaeche-hoch); color: var(--color-schrift); box-shadow: var(--shadow-menue); font-size: var(--text-small); animation: ui-in var(--dauer-mittel) var(--ease-ruhig); }
-.ui-dead-hint > span { min-width: 0; }
-.ui-dead-hint > button { flex: none; }

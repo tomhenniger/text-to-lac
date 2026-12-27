@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { encodePng } from '../../src/engine/imaging/png.ts';
+import { DRAWINGS, renderDrawing } from '../support/drawings.ts';
 import { photographPlate, type PlateShot, rect, ruled } from '../support/plate.ts';
 import { SCENES } from '../support/plate-scenes.ts';
 import { APP, expect, test } from './fixtures.ts';
@@ -71,6 +72,7 @@ for (const { mode, theme, lang, finger } of [
       expect(box.x + box.width).toBeLessThanOrEqual(view.width);
       expect(box.y + box.height).toBeLessThanOrEqual(view.height);
       expect(box.width / box.height).toBeCloseTo(210 / 297, 1);
+      // Im Pro-Modus zählt `tabThrough` den Rahmen der Menüleiste mit, der selbst nie den Fokus hält; mit und ohne Foto.
       await axe(page, mode === 'simple');
       // Ansehen und wieder zurück
       await press(de ? 'Foto ansehen' : 'View photo');
@@ -102,7 +104,7 @@ test('Widerrufen nimmt das Papier mit einem Schritt zurück, samt Meldung; Ebene
   await expect(page.locator('.ui-under img')).toHaveCount(1);
 });
 
-test('Anderes Format: Das Papier wird trotzdem übernommen, die Meldung nennt, was übersteht', async ({ page }) => {
+test('Anderes Format: Das Papier wird trotzdem übernommen, die Meldung nennt, was übersteht', async ({ page }, info) => {
   await openAt(page, { mode: 'pro', lang: 'de' });
   await openFile(page, recipeFile('Dieser lange Satz läuft auf A4 ohne Umbruch fast über die ganze Breite des Blatts hinaus'), 'Rezept');
   await page.getByRole('menuitem', { name: 'Datei' }).click();
@@ -112,6 +114,7 @@ test('Anderes Format: Das Papier wird trotzdem übernommen, die Meldung nennt, w
   await expect(toast).toContainText('A5 erkannt', FIRST);
   await expect(toast).toContainText('„Rezept“ ragt über das Papier hinaus.');
   await expect(page.getByText(/A5 hoch, 148 × 210/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('format.png') });
 });
 
 test('Mehrere Papiere: eines antippen führt in den Editor, ein Schritt widerruft alles', async ({ page }) => {
@@ -174,14 +177,65 @@ test('Formular: „Felder ausfüllen“ aus der Meldung, danach im Editor weiter
   await expect(page.getByRole('list').getByText(/Ahornweg|Formular/).first()).toBeVisible();
 });
 
-test('Aus einem Generator: Das Papier kommt, die Aufgabe bleibt', async ({ page }) => {
-  await openAt(page, { mode: 'simple', lang: 'de' }, '?ansicht=werkzeuge&art=muster');
-  const url = page.url();
-  await expect(page.locator('.ui-side h1, .ui-side .ui-label').first()).toBeVisible();
+test('Aus einem Generator: Die Aufgabe bleibt, gelegt wird auf das fotografierte Papier', async ({ page }, info) => {
+  await openAt(page, { mode: 'simple', lang: 'de' }, '?ansicht=werkzeuge&art=mandala');
+  await expect(page.getByRole('heading', { name: 'Mandala' })).toBeVisible();
   await page.getByRole('button', { name: 'Foto der Platte' }).click();
   await give(page, scene('gedreht'));
   await expect(page.locator('.ui-toast')).toContainText('A4 erkannt', FIRST);
-  expect(page.url()).toContain(url.slice(url.indexOf('?')));
+  await expect(page).toHaveURL(/ansicht=werkzeuge&art=mandala&dazu=1/);
+  await expect(page.getByRole('heading', { name: 'Mandala' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('generator.png') });
+  await page.getByRole('button', { name: 'Auf das Blatt legen' }).click();
+  await expect(page.locator('.ui-under img')).toHaveCount(1);
+  await expect(page.getByText('Ein Teil liegt außerhalb des Zeichenbereichs')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('gelegt.png') });
+});
+
+test('Aus dem 3D-Modell: Das Modell bleibt offen, mit Schraffur und Papier vom Foto', async ({ page }, info) => {
+  await openAt(page, { mode: 'simple', lang: 'de' }, '?ansicht=werkzeuge&art=model');
+  await page.getByRole('button', { name: 'Mit einer Spielfigur ausprobieren' }).click();
+  await expect(page.getByRole('button', { name: 'Auf das Blatt legen' })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Foto der Platte' }).click();
+  await give(page, scene('gedreht'));
+  await expect(page.locator('.ui-toast')).toContainText('A4 erkannt', FIRST);
+  await expect(page).toHaveURL(/art=model/);
+  await expect(page.locator('.gen-stage')).toBeVisible();
+  await expect(page.locator('.gen-stage').locator(DEAD)).toContainText('bis 53');
+  await page.screenshot({ path: info.outputPath('modell.png') });
+  await page.getByRole('button', { name: 'Auf das Blatt legen' }).click();
+  await expect(page.locator('.ui-under img')).toHaveCount(1);
+});
+
+test('Aus einem Brief: Felder und Text bleiben, auch wenn das Papier kleiner ist', async ({ page }, info) => {
+  await openAt(page, { mode: 'simple', lang: 'de' });
+  await page.getByRole('button', { name: 'Brief, Karte, Etiketten' }).click();
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Vielen Dank für die schönen Tage.');
+  await settled(page);
+  await page.getByRole('button', { name: 'Foto der Platte' }).click();
+  await give(page, scene('rot'));
+  await expect(page.locator('.ui-toast')).toContainText('A5 erkannt', FIRST);
+  await expect(page).toHaveURL(/ansicht=anlass/);
+  await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('Vielen Dank für die schönen Tage.');
+  await still(page);
+  await page.screenshot({ path: info.outputPath('brief.png') });
+});
+
+test('Aus dem Nachzeichnen: zurück zur Zeichnung auf dem neuen Papier', async ({ page }, info) => {
+  await openAt(page, { mode: 'simple', lang: 'de' });
+  await page.getByRole('button', { name: /Zeichnung nachzeichnen/ }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Bild wählen' }).click();
+  await (await chooser).setFiles({ name: 'blatt.png', mimeType: 'image/png', buffer: Buffer.from(await encodePng(renderDrawing(DRAWINGS[0]!).image)) });
+  await page.getByRole('button', { name: 'Linien erkennen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Linien übernehmen' })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Foto der Platte' }).click();
+  await give(page, scene('gedreht'));
+  await expect(page.locator('.ui-toast')).toContainText('A4 erkannt', FIRST);
+  await expect(page).toHaveURL(/ansicht=nachzeichnen&schritt=linien/);
+  await expect(page.getByRole('button', { name: 'Linien übernehmen' })).toBeEnabled({ timeout: 30_000 });
+  await still(page);
+  await page.screenshot({ path: info.outputPath('zeichnung.png') });
 });
 
 test('Überlappende Blätter: nachfragen, Größe vorgeben, dann in den Editor', async ({ page }) => {
@@ -206,13 +260,13 @@ test('Ohne sichere Platte: Skizze, Ecken ziehen mit Raster, oder nur das Papier 
   await expect(page.getByText(/nicht der Klebefläche/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ecken übernehmen' })).toBeEnabled();
   await axe(page);
-  const pen = page.locator('.plate-raw .plate-guide [data-kind="pen"]').first();
+  const edge = page.locator('.plate-raw .plate-guide [data-kind="field"]').first();
   const corner = page.getByRole('button', { name: /oben links/i });
-  const [before, line] = [await corner.evaluate((e) => e.style.left), await pen.getAttribute('d')];
+  const [before, line] = [await corner.evaluate((e) => e.style.left), await edge.getAttribute('d')];
   await corner.focus();
   await page.keyboard.press('Shift+ArrowRight');
   expect(await corner.evaluate((e) => e.style.left)).not.toBe(before);
-  expect(await pen.getAttribute('d')).not.toBe(line);
+  expect(await edge.getAttribute('d')).not.toBe(line);
   // Beim Ziehen zeigt auch die Lupe das Raster.
   const at = (await corner.boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -220,6 +274,8 @@ test('Ohne sichere Platte: Skizze, Ecken ziehen mit Raster, oder nur das Papier 
   await page.mouse.move(at.x + 40, at.y + 30, { steps: 3 });
   await expect(page.locator('.ui-loupe .plate-guide')).toHaveCount(1);
   await page.mouse.up();
+  // Wo hinten ist, weiß hier niemand: Stiftlinie und Schild kommen erst mit der Antwort.
+  await expect(page.getByText('Stiftlinie')).toHaveCount(0);
   await page.getByRole('radio', { name: 'unten' }).click();
   expect((await page.getByText('Stiftlinie').boundingBox())!.y).toBeGreaterThan((await page.locator('.plate-raw').boundingBox())!.y + 300);
   await page.getByRole('button', { name: 'Die Platte ist nicht im Bild' }).click();

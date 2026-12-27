@@ -1,0 +1,5 @@
+.ui-dead-hint { position: absolute; z-index: 3; bottom: calc(var(--unten, 0px) + 12px); left: calc(var(--links, 0px) + (100% - var(--links, 0px) - var(--rechts, 0px)) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - var(--links, 0px) - var(--rechts, 0px) - 24px); padding: 6px 6px 6px 14px; border-radius: var(--radius-lg); background: var(--color-flaeche-hoch); color: var(--color-schrift); box-shadow: var(--shadow-menue); font-size: var(--text-small); animation: ui-in var(--dauer-mittel) var(--ease-ruhig); }
+.ui-dead-hint > span { min-width: 0; }
+.ui-dead-hint > button { flex: none; }
+/* Beide stehen unten in der Mitte: Die Meldung geht vor, der Hinweis wartet. */
+body:has(.ui-toast) .ui-dead-hint { visibility: hidden; }

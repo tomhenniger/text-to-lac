@@ -87,6 +87,7 @@
   .plate-art { width: 170px; }
   .plate-photo { padding: 12px 20px; }
   .plate-photo > .ui-hint { display: none; }
+  .ui-side .plate-sketch { width: 180px; }
   .plate-raw .plate-guide [data-kind="grid"] { stroke-width: 0.6; }
   .plate-raw { width: min(100%, 300px * var(--ratio)); }
   .plate-field { min-width: 18px; min-height: 18px; }

@@ -9,6 +9,7 @@ import { edit, useEditor } from '../store/editor.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { onPlate } from './plate.ts';
 import { go } from './route.ts';
+import './dead-hint.css';
 
 const texts = defineTexts({
   moveBack: { de: (mm: string) => `${mm} nach hinten`, en: (mm: string) => `${mm} back` },
