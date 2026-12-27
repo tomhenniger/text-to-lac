@@ -76,6 +76,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 ## Bugfixes
 
+- Ein präparierter Text aus der Zwischenablage kann den Tab nicht mehr einfrieren.
 - Punkt, Komma, Doppelpunkt und Semikolon saßen in Hershey Sans, Hershey Serif und der Beschriftung zu hoch.
 - Seitenkennung wird auch auf gewölbtem Papier gelesen (bis 4 mm statt 1,2 mm).
 - Gespiegelte Nachzeichnung: Das Foto liegt im Vergleich und unter dem Blatt jetzt genauso herum wie die Linien, in beiden Modi.

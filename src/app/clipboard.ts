@@ -43,9 +43,11 @@ function put(layers: readonly Layer[]): void {
   const next = copies(layers, times * 5);
   addLayers(next, namedLabel(next, 'eingesetzt', 'Pasted'));
 }
+/** Beginnt der Text mit einem SVG? Jeder Kommentar endet beim ersten `-->`; sonst probiert der Browser bei vielen davon ewig. */
+export const isSvg = (text: string): boolean => /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<svg[\s>]/i.test(text);
 async function putText(text: string): Promise<void> {
   if (!text.trim()) return;
-  if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)) await openFiles([new File([text], 'SVG.svg', { type: 'image/svg+xml' })]);
+  if (isSvg(text)) await openFiles([new File([text], 'SVG.svg', { type: 'image/svg+xml' })]);
   else await (await import('./insert.ts')).insertText(text);
 }
 

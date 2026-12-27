@@ -1,6 +1,6 @@
 import './dom.ts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readLayers } from '../../src/app/clipboard.ts';
+import { isSvg, readLayers } from '../../src/app/clipboard.ts';
 import { commandForKey, commandsFor, context, menuEntries } from '../../src/app/commands.ts';
 import type { Command, View } from '../../src/app/feature.ts';
 import { find, marked } from '../../src/app/find.ts';
@@ -116,6 +116,13 @@ describe('Ebenen', () => {
     expect((['left', 'centerX', 'right', 'top', 'centerY', 'bottom'] as const).map((e) => alignShift(box, to, e))).toEqual([
       { dx: -10, dy: 0 }, { dx: 30, dy: 0 }, { dx: 70, dy: 0 }, { dx: 0, dy: -20 }, { dx: 0, dy: 70 }, { dx: 0, dy: 160 },
     ]);
+  });
+  it('erkennen ein SVG in der Zwischenablage, auch bei bösartig vielen Kommentaren sofort', () => {
+    expect(isSvg('<?xml version="1.0"?>\n<!-- a - b --> <!-- c -->\n<svg xmlns="x">')).toBe(true);
+    expect(isSvg('Ein <svg> im Satz')).toBe(false);
+    const start = performance.now();
+    expect(isSvg(`${'<!---->'.repeat(20_000)}x`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
   });
   it('kommen aus der Zwischenablage nur geprüft an', async () => {
     expect((await readLayers(JSON.stringify([path('Haus')]))).map((l) => l.name)).toEqual(['Haus']);
