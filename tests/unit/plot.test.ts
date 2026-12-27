@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { erase, hitStroke, joinStrokes, smoothStroke, strokesIn, toBezier, itemStroke } from '../../src/engine/edit.ts';
-import { dist, strokeLength } from '../../src/engine/geometry.ts';
+import { dist, strokeLength, simplify } from '../../src/engine/geometry.ts';
 import type { PlotGroup } from '../../src/engine/output/guard.ts';
 import { drawLayer, layerSignature, placeLayers, planRoute, type Sources } from '../../src/engine/plot/document.ts';
 import { chain, orderStrokes } from '../../src/engine/plot/order.ts';
@@ -157,4 +157,9 @@ describe('Bearbeiten', () => {
     expect(b.kind === 'bezier' && b.closed && b.anchors.length).toBeLessThan(14);
     for (const p of itemStroke(b)) expect(Math.abs(Math.hypot(...p) - 20)).toBeLessThan(0.15);
   });
+});
+
+it('Vereinfachen behält die Spitze eines Strichs, der auf sich selbst umkehrt', () => {
+  expect(simplify([[0, 0], [0, 10], [0, 5]], 0.01)).toEqual([[0, 0], [0, 10], [0, 5]]);
+  expect(simplify([[0, 0], [0, 4], [0, 10]], 0.01)).toEqual([[0, 0], [0, 10]]);
 });

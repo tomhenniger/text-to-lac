@@ -9,6 +9,7 @@ import { cellGuides, ID_BOX, idOrigin, markerPositions, pageSize, type PaperForm
 import { LSB, RSB } from '../font/face.ts';
 import type { Glyph, Point, Stroke } from '../types.ts';
 import { absorb, type Channels, gauss, inkMask, keepOwn, quantile, rectify, removeGuides } from './cell.ts';
+import { foldStubs } from './fold.ts';
 import { type Alignment, findPlacements, fitSurface, refine, sampleLuma } from './markers.ts';
 
 export type ScanIssue = 'empty' | 'faint' | 'spills' | 'size' | 'position' | 'messy';
@@ -272,11 +273,13 @@ function readCell({ cell, snippet }: Extracted, ink: Field, noise: number, pageI
   const { spills } = keepOwn(mask, { x0: Math.round((PAD + cell.inkX) * SCALE), y0, x1: (PAD + cell.w) * SCALE, y1: (PAD + cell.h) * SCALE });
   for (let y = 0; y < mask.h; y++) mask.data.fill(0, y * mask.w, y * mask.w + (cell.inkY && y < y0 ? mask.w : x0));
   const traced = centerlines(ink, mask, { tolerance: 0.45, minLength: 0.3 * SCALE, keepDots: true });
-  const strokes = traced.map((t) => t.points.map(([x, y]): Point => [x / SCALE - PAD, y / SCALE - PAD]));
+  const lines = traced.map((t) => t.points.map(([x, y]): Point => [x / SCALE - PAD, y / SCALE - PAD]));
+  const cap = cell.baseY - cell.capY;
+  const strokes = cell.kind === 'sentence' ? lines : foldStubs(lines, 0.04 * cap, 0.4 * cap, 0.2 * cap);
   const base = { cell, snippet, strokes };
   if (!strokes.length) return { ...base, glyph: null, penWidth: 0, confidence: 1, issues: ['empty'] };
   const penWidth = penOf(traced) / SCALE;
-  const { issues, confidence } = judge(cell, strokes, { spills, strength, noise, pageInk });
+  const { issues, confidence } = judge(cell, lines, { spills, strength, noise, pageInk });
   return { ...base, penWidth, confidence, issues, glyph: cell.kind === 'sentence' ? null : toGlyph(cell, strokes, confidence) };
 }
 

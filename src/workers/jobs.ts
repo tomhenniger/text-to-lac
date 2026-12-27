@@ -4,6 +4,7 @@ import type { Rgba } from '../engine/imaging/raster.ts';
 import type { PlotGroup } from '../engine/output/guard.ts';
 import type { Frame } from '../engine/output/picture.ts';
 import type { LayerDrawing } from '../engine/plot/document.ts';
+import type { MeshReport } from '../engine/model3d/mesh.ts';
 import type { ScannedPage } from '../engine/scan/index.ts';
 import type { SamplePage } from '../engine/scan/sample.ts';
 import type { SampleRequest } from '../engine/template/pdf.ts';
@@ -13,7 +14,8 @@ import type { Layer, Paper } from '../engine/types.ts';
 
 /** Aufträge an den Worker: Eingabe, Ergebnis. Bilder und Schriften holt er sich selbst aus der Datenbank. */
 export interface Jobs {
-  draw: [{ layer: Layer; paper: Paper }, LayerDrawing];
+  /** `preview` zeichnet große Modelle grob, solange gedreht wird. */
+  draw: [{ layer: Layer; paper: Paper; preview?: boolean }, LayerDrawing];
   /** Ausgefüllte Vorlage lesen. */
   scan: [{ file: Blob }, ScannedPage];
   detectSheet: [{ imageId: string }, Quad | null];
@@ -31,8 +33,8 @@ export interface Jobs {
   align: [Omit<AlignInput, 'start'> & { fonts: readonly string[]; edits?: readonly Edit[] }, AlignResult];
   /** Eingriff aus der Prüfansicht; `refine` lernt aus Bestätigtem und ordnet alle Wörter neu. */
   alignEdit: [Edit | { type: 'refine' }, AlignResult];
-  /** Prüft eine STL vor dem Ablegen und nennt die Zahl der Dreiecke. */
-  checkMesh: [{ data: ArrayBuffer }, number];
+  /** Prüft ein Modell (STL, OBJ, 3MF) vor dem Ablegen und nennt Dreiecke und Schäden. */
+  checkMesh: [{ data: ArrayBuffer; name: string }, MeshReport];
 }
 export type JobKind = keyof Jobs;
 

@@ -6,6 +6,7 @@ import { createSheets, sheetArt } from '../../src/engine/template/sheet.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { DRAWINGS, renderDrawing } from '../support/drawings.ts';
 import { loadLegacy } from '../support/legacy.ts';
+import { binaryStl, cubeTriangles } from '../support/stl.ts';
 import { handwrite, photograph, SCANNER } from '../support/synth.ts';
 import { v1Font, v1Layout } from '../support/v1-data.ts';
 import { expect, openHarness, test } from './fixtures.ts';
@@ -55,6 +56,68 @@ test('v1-Daten übernehmen', async ({ page }) => {
     [v1Font, v1Layout] as const,
   );
   expect(out).toEqual({ taken: { fonts: ['Meine Schrift'], layout: true, failed: [] }, name: 'Karte', types: ['text', 'generator', 'path', 'path', 'path'], fonts: ['Meine Schrift'], kept: true });
+});
+
+test('Am Bildschirm erfassen, damit schreiben, als Projekt hinaus und wieder herein', async ({ page }) => {
+  await openHarness(page);
+  const out = await page.evaluate(async () => {
+    const { hs } = window;
+    await hs.start.start();
+    const at = new Date().toISOString();
+    let font = hs.build.newFont('eigene', 'Am <b>iPad</b>', 'basic', at);
+    const tasks = hs.build.openTasks(font, 'basic', 'de', false);
+    // Ein Bogen in Pixeln, wie ihn Zeigerereignisse liefern.
+    const strokes = [Array.from({ length: 40 }, (_, i): [number, number] => [100 + 60 * Math.cos(i / 8), 150 + 60 * Math.sin(i / 8)])];
+    for (const t of tasks.slice(0, 6)) font = hs.build.putGlyph(font, t.key, hs.build.captureGlyph({ strokes, baseline: 220, cap: 140, smoothing: 0.3 }, crypto.randomUUID(), t.position)!, at);
+    await hs.library.addFont(font);
+    const keys = font.glyphs.map((g) => g.key);
+    const face = (await hs.fonts.loadFont('eigene'))!;
+    const layer = { id: 'l', name: 'Text', visible: true, locked: false, transform: { x: 20, y: 60, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const, ...hs.defaults.newTextLayer(`${keys.join('')}Ω`, face) };
+    const drawn = await hs.client.drawing.run('draw', { layer, paper: hs.papers.newPaper() });
+    hs.editor.edit('Text', (d) => ({ ...d, name: 'Eigene', layers: [layer] }));
+    await hs.editor.flush();
+    const file = await hs.library.exportProject(hs.editor.useEditor.getState().doc);
+    const back = await hs.library.importFile(file);
+    const text = back.docs[0]!.layers[0]!;
+    return { keys: keys.length, strokes: drawn.groups[0]!.strokes.length, missing: drawn.missing, fonts: hs.library.useLibrary.getState().fonts.map((f) => f.name), docs: hs.library.useLibrary.getState().docs.length, font: text.type === 'text' && text.fontId };
+  });
+  expect(out.strokes).toBe(out.keys);
+  expect(out).toMatchObject({ missing: ['Ω'], fonts: ['Am <b>iPad</b>'], docs: 2, font: 'eigene' });
+});
+
+test('Vorlage, 3D-Modell, Foto-Stil, SVG und Vorschau im Worker', async ({ page }) => {
+  const { image } = renderDrawing(DRAWINGS[0]!, 1, [95, 70, 50]);
+  const png = await encodePng(shrink(image, 800));
+  await openHarness(page);
+  const out = await page.evaluate(
+    async ([picture, cube]) => {
+      const { hs } = window;
+      const { drawing, tasks } = hs.client;
+      const bytes = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+      const base = { id: 'x', name: '', visible: true, locked: false, transform: { x: 0, y: 0, scale: 1, rotation: 0 }, pen: { color: '#000000', width: 0.5 }, process: 'draw' as const };
+      const paper = hs.papers.newPaper();
+      const strokes = (d: { groups: { strokes: unknown[] }[] }): number => d.groups.reduce((n, g) => n + g.strokes.length, 0);
+      const pdf = await tasks.run('template', { extent: 'detailed', lang: 'en', format: 'Letter', positions: true });
+      const mesh = await hs.imports.addMesh(new File([bytes(cube)], 'w.stl'));
+      const lying = bytes(cube);
+      new DataView(lying.buffer).setUint32(80, 4e9, true);
+      const imageId = await hs.imports.addImage(new File([bytes(picture)], 'z.png'));
+      const small = await tasks.run('preview', { imageId, longest: 200 });
+      const source = await hs.imports.readSvgFile(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script><path d="M1 1H9V9" onclick="alert(1)"/></svg>'], 'x.svg'));
+      return {
+        pdf: String.fromCharCode(...pdf.slice(0, 5)),
+        model: strokes(await drawing.run('draw', { paper, layer: { ...base, type: 'generator', generator: 'model', params: {}, assetId: mesh } })),
+        lying: await hs.imports.addMesh(new File([lying], 'l.stl')).then(() => 'ok', (e: { name: string }) => e.name),
+        photo: strokes(await drawing.run('draw', { paper, layer: { ...base, type: 'image', imageId, width: 80, style: 'hatch', params: {}, palette: [], fontId: null } })),
+        ascii: strokes(await drawing.run('draw', { paper, layer: { ...base, type: 'image', imageId, width: 80, style: 'ascii', params: {}, palette: [], fontId: 'HersheySans1' } })),
+        svg: strokes(await drawing.run('draw', { paper, layer: { ...base, type: 'svg', source, width: 50, params: {} } })),
+        preview: Math.max(small.w, small.h),
+      };
+    },
+    [base64(png), base64(binaryStl(cubeTriangles(20)))] as const,
+  );
+  expect(out).toMatchObject({ pdf: '%PDF-', lying: 'EngineError', svg: 1, preview: 200 });
+  expect(Math.min(out.model, out.photo, out.ascii)).toBeGreaterThan(0);
 });
 
 test('Papier-Foto einlesen und damit schreiben', async ({ page }) => {

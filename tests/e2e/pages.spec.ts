@@ -18,6 +18,13 @@ for (const old of ['studio', 'handschrift', 'bild', 'misc'])
     expect(new URL(page.url()).pathname).toBe('/app/');
   });
 
+test('die Weiterleitung behält Parameter und Anker', async ({ page }) => {
+  await page.goto(`${APP}/app/handschrift.html?font=hw_x%20y#oben`);
+  await page.waitForURL(`${APP}/app/?**`);
+  const url = new URL(page.url());
+  expect([url.pathname, Object.fromEntries(url.searchParams), url.hash]).toEqual(['/app/', { font: 'hw_x y', ansicht: 'erfassen' }, '#oben']);
+});
+
 test('fremder Code läuft nicht', async ({ browser }) => {
   // Eigene Seite ohne die Fehlerwache: Hier sind die Verstöße das erwartete Ergebnis.
   const page = await browser.newPage();

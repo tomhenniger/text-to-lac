@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Neue Fassungen erst nach einer Woche: Übernommene Pakete fallen meist in den ersten Tagen auf.
+    cooldown:
+      default-days: 7
+    groups:
+      werkzeuge:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

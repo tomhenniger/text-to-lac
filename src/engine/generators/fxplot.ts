@@ -1,5 +1,8 @@
 import { EngineError } from '../errors.ts';
-import { clipStroke } from '../geometry.ts';
+import { type Box, clipStroke, mapStrokes, resample } from '../geometry.ts';
+import type { Lettering } from '../lettering.ts';
+import { thicken } from '../linking.ts';
+import { layOver, type Shape } from '../overlap.ts';
 import { bool, flag, label as L, num, number, str, text } from '../params.ts';
 import type { Point, Stroke } from '../types.ts';
 import { drawing, sizeParam } from './common.ts';
@@ -125,14 +128,24 @@ function breaks(f: Fn, a: number, b: number): boolean {
 export const fxplot: Generator = {
   id: 'fxplot',
   label: L('Funktionsgraph', 'Function graph'),
+  hint: L('Rechnet mit + − · / ^, sin, cos, tan, sqrt, exp, ln, abs und mehr.', 'Understands + − · / ^, sin, cos, tan, sqrt, exp, ln, abs and more.'),
+  category: 'paper',
   params: [
     text('formula', L('y = f(x)', 'y = f(x)'), 'sin(x)', { v1: 'inpFxExpr', maxLength: 200 }),
     number('from', L('x von', 'x from'), -10000, 10000, 0.5, -6.28, '', { v1: 'inpFxXmin' }),
     number('to', L('x bis', 'x to'), -10000, 10000, 0.5, 6.28, '', { v1: 'inpFxXmax' }),
     sizeParam(),
     bool('axes', L('Achsen, Gitter und Teilstriche', 'Axes, grid and ticks'), true, { v1: 'inpFxAxes' }),
+    bool('numbers', L('Achsen beschriften', 'Label the axes'), true, { visibleIf: { key: 'axes', in: [true] } }),
+    number('weight', L('Strichstärke des Graphen', 'Graph weight'), 1, 3, 1, 3, '×'),
   ],
-  run(p) {
+  presets: [
+    { id: 'sine', label: L('Sinus', 'Sine'), values: { formula: 'sin(x)', from: -6.5, to: 6.5, size: 180 } },
+    { id: 'parabola', label: L('Parabel', 'Parabola'), values: { formula: '0.5x^2-2', from: -4, to: 4, size: 130 } },
+    { id: 'beat', label: L('Gedämpfte Schwingung', 'Damped oscillation'), values: { formula: 'exp(-x/5)*cos(4x)', from: 0, to: 14, size: 190 } },
+    { id: 'tangent', label: L('Tangens', 'Tangent'), values: { formula: 'tan(x)', from: -4.5, to: 4.5, size: 130 } },
+  ],
+  run(p, { penWidth, lettering }) {
     const [x0, x1] = [num(p, 'from'), num(p, 'to')];
     if (!(x1 - x0 > 1e-6)) fail('„x bis“ muss größer sein als „x von“.', '“x to” must be greater than “x from”.');
     const f = parseFormula(str(p, 'formula'));
@@ -155,12 +168,20 @@ export const fxplot: Generator = {
     const X = (x: number): number => ((x - x0) / (x1 - x0)) * w;
     const Y = (y: number): number => ((hi - y) / (hi - lo)) * h;
     const out: Stroke[] = [];
+    const labels: { x: number; y: number; text: string; below: boolean }[] = [];
     if (flag(p, 'axes')) {
-      const [gx, gy] = [gridStep(x1 - x0, 10), gridStep(hi - lo, 8)];
+      const [gx, gy] = [gridStep(x1 - x0, Math.max(3, Math.min(10, w / 13))), gridStep(hi - lo, Math.max(2, Math.min(8, h / 11)))];
       const ticks = (a: number, b: number, g: number): number[] => Array.from({ length: Math.max(0, Math.floor(b / g + 1e-9) - Math.ceil(a / g - 1e-9) + 1) }, (_, k) => (Math.ceil(a / g - 1e-9) + k) * g);
       const tick = Math.min(w, h) * 0.012;
       const vertical = ticks(x0, x1, gx);
       const horizontal = ticks(lo, hi, gy);
+      if (flag(p, 'numbers')) {
+        const name = (v: number, step: number): string => v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))).replace('.', ',');
+        const foot = Math.max(0, Math.min(h, Y(0)));
+        const side = Math.max(0, Math.min(w, X(0)));
+        for (const v of vertical) if (Math.abs(v) > gx / 2) labels.push({ x: X(v), y: foot, text: name(v, gx), below: true });
+        for (const v of horizontal) if (Math.abs(v) > gy / 2) labels.push({ x: side, y: Y(v), text: name(v, gy), below: false });
+      }
       for (const g of vertical) out.push([[X(g), 0], [X(g), h]]);
       for (const g of horizontal) out.push([[0, Y(g)], [w, Y(g)]]);
       if (x0 <= 0 && x1 >= 0) {
@@ -173,9 +194,10 @@ export const fxplot: Generator = {
       }
     }
     const far = (hi - lo) * 50;
+    const curve: Stroke[] = [];
     let cur: Stroke = [];
     const flush = (): void => {
-      if (cur.length > 1) out.push(...clipStroke(cur, { minX: 0, minY: 0, maxX: w, maxY: h }));
+      if (cur.length > 1) curve.push(...clipStroke(cur, { minX: 0, minY: 0, maxX: w, maxY: h }));
       cur = [];
     };
     for (let k = 0; k <= N; k++) {
@@ -189,6 +211,31 @@ export const fxplot: Generator = {
       cur.push(pt);
     }
     flush();
-    return drawing(out, w, h);
+    const graph = thicken(curve, Math.round(num(p, 'weight')), penWidth);
+    return drawing([...graph, ...annotate(labels, out, curve, w, h, penWidth, lettering)], w, h);
   },
 };
+
+/** Setzt Zahlen an die Achsen. Gitterlinien weichen ihnen aus; wo der Graph verläuft oder kein Platz ist, entfällt die Zahl. */
+function annotate(labels: readonly { x: number; y: number; text: string; below: boolean }[], grid: readonly Stroke[], curve: readonly Stroke[], w: number, h: number, pen: number, lettering: Lettering): Stroke[] {
+  const cap = Math.max(2, Math.min(3.2, w / 45));
+  const air = pen + 0.5;
+  const shapes: Shape[] = [];
+  const line = resampled(curve);
+  const taken: Box[] = [];
+  for (const q of labels) {
+    const set = lettering(q.text, cap);
+    const [x, y] = q.below ? [q.x - set.width / 2, q.y + 1.6] : [q.x - set.width - 1.6, q.y - cap / 2];
+    // Am Rand steht die Zahl auf der anderen Seite der Achse.
+    const px = q.below ? x : x < 0 ? q.x + 1.6 : x;
+    const py = q.below && y + cap > h ? q.y - 1.6 - cap : y;
+    const box: Box = { minX: px - air, minY: py - air, maxX: px + set.width + air, maxY: py + cap + air };
+    const hits = (b: Box): boolean => b.minX < box.maxX && b.maxX > box.minX && b.minY < box.maxY && b.maxY > box.minY;
+    if (box.minX < -air || box.minY < -air || box.maxX > w + air || box.maxY > h + air || taken.some(hits)) continue;
+    if (line.some(([a, b]) => a > box.minX && a < box.maxX && b > box.minY && b < box.maxY)) continue;
+    taken.push(box);
+    shapes.push({ lines: mapStrokes(set.strokes, ([a, b]) => [a + px, b + py]), cover: [[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY], [box.minX, box.minY]] });
+  }
+  return layOver([...shapes, { lines: grid }], 0.5, pen * 2);
+}
+const resampled = (lines: readonly Stroke[]): Point[] => lines.flatMap((s) => resample(s, 0.4));
