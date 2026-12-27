@@ -291,7 +291,10 @@ function blur3(f: Field): Field {
     for (let x = 0; x < f.w; x++) {
       let s = 0;
       let n = 0;
-      for (let v = Math.max(0, y - 1); v <= Math.min(f.h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(f.w - 1, x + 1); u++) (s += f.data[v * f.w + u]!), n++;
+      for (let v = Math.max(0, y - 1); v <= Math.min(f.h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(f.w - 1, x + 1); u++) {
+        s += f.data[v * f.w + u]!;
+        n++;
+      }
       out.data[y * f.w + x] = s / n;
     }
   return out;

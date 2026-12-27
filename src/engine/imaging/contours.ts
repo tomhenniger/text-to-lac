@@ -44,8 +44,13 @@ export function contours(f: Field, level: number, outside = 0): Stroke[] {
       if (code === 5 || code === 10) {
         // Sattel: Die Mitte entscheidet, welche Ecken verbunden sind.
         const middle = at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1) > 0;
-        if ((code === 5) === middle) (link(top(), left()), link(bottom(), right()));
-        else (link(top(), right()), link(bottom(), left()));
+        if ((code === 5) === middle) {
+          link(top(), left());
+          link(bottom(), right());
+        } else {
+          link(top(), right());
+          link(bottom(), left());
+        }
       } else if (tl !== tr && bl !== br) link(top(), bottom());
       else if (tl !== bl && tr !== br) link(left(), right());
       else if (tl !== tr) link(top(), tl !== bl ? left() : right());

@@ -1,6 +1,5 @@
-import { EngineError } from '../errors.ts';
 import type { Point, Stroke } from '../types.ts';
-import { apply, arc, IDENTITY, type Matrix, multiply, numbers, parsePath, parseTransform } from './path.ts';
+import { apply, arc, type Budget, IDENTITY, type Matrix, multiply, numbers, parsePath, parseTransform, tooComplex } from './path.ts';
 import { parseXml, type XmlNode } from './xml.ts';
 
 export interface SvgShape {
@@ -25,19 +24,21 @@ const GROUPS = new Set(['svg', 'g', 'a', 'switch']);
 const PROPS = ['fill', 'stroke', 'fill-rule', 'display', 'visibility', 'opacity', 'fill-opacity', 'stroke-opacity', 'stroke-width', 'color'] as const;
 type Style = ReadonlyMap<string, string>;
 
-interface Rule {
-  selector: string;
-  props: Style;
+const MAX_RULES = 5000;
+/** Regeln je Selektor, mit ihrer Stelle im Stylesheet. */
+interface Rules {
+  count: number;
+  by: Map<string, { order: number; props: Style }[]>;
 }
 
 export function readSvg(source: string): SvgContent {
   const svg = parseXml(source);
   const byId = new Map<string, XmlNode>();
-  const rules: Rule[] = [];
+  const rules: Rules = { count: 0, by: new Map() };
   const index = (n: XmlNode): void => {
     const id = n.attrs.get('id');
     if (id && !byId.has(id)) byId.set(id, n);
-    if (n.name === 'style') rules.push(...parseCss(n.text));
+    if (n.name === 'style') addCss(n.text, rules);
     n.children.forEach(index);
   };
   index(svg);
@@ -46,12 +47,12 @@ export function readSvg(source: string): SvgContent {
   const extent = Math.max(box[2] ?? 0, box[3] ?? 0) || parseFloat(svg.attrs.get('width') ?? '') || 300;
   const tol = extent / 6000;
   const out: SvgContent = { shapes: [], hasText: false };
-  let points = 0;
+  const budget: Budget = { points: MAX_POINTS };
   let visits = 0;
 
   const visit = (n: XmlNode, m: Matrix, inherited: Style, viaUse: number): void => {
     // Verschachtelte <use> können sich vervielfachen („billion laughs“).
-    if (++visits > MAX_SHAPES * 2) throw new EngineError('svg-too-complex', { de: 'Die SVG-Datei ist zu umfangreich.', en: 'The SVG file is too complex.' });
+    if (++visits > MAX_SHAPES * 2) throw tooComplex();
     const style = computeStyle(n, inherited, rules);
     if (style.get('display') === 'none' || Number(style.get('opacity') ?? 1) === 0) return;
     const own = multiply(m, parseTransform(n.attrs.get('transform')));
@@ -66,15 +67,14 @@ export function readSvg(source: string): SvgContent {
       return;
     }
     const scale = Math.sqrt(Math.abs(own[0] * own[3] - own[1] * own[2])) || 1;
-    const lines = geometry(n, tol / scale);
+    const lines = geometry(n, tol / scale, budget);
     if (!lines?.length || style.get('visibility') === 'hidden') return;
     const fill = n.name === 'line' ? null : color(style.get('fill') ?? '#000', style, 'fill-opacity');
     const width = parseFloat(style.get('stroke-width') ?? '1');
     const stroke = width === 0 ? null : color(style.get('stroke') ?? 'none', style, 'stroke-opacity');
     if (!fill && !stroke) return;
     const placed = lines.map((l) => l.map((p) => apply(own, p))).filter((l) => l.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])));
-    points += placed.reduce((s, l) => s + l.length, 0);
-    if (out.shapes.length >= MAX_SHAPES || points > MAX_POINTS) throw new EngineError('svg-too-complex', { de: 'Die SVG-Datei ist zu umfangreich.', en: 'The SVG file is too complex.' });
+    if (out.shapes.length >= MAX_SHAPES) throw tooComplex();
     out.shapes.push({ lines: placed, fill, stroke, rule: style.get('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero' });
   };
   visit(svg, IDENTITY, new Map(), 0);
@@ -86,15 +86,17 @@ const num = (n: XmlNode, key: string): number => {
   return Number.isFinite(v) ? v : 0;
 };
 
-function geometry(n: XmlNode, tol: number): Stroke[] | null {
+function geometry(n: XmlNode, tol: number, budget: Budget): Stroke[] | null {
   switch (n.name) {
     case 'path':
-      return parsePath(n.attrs.get('d') ?? '', tol);
+      return parsePath(n.attrs.get('d') ?? '', tol, budget);
     case 'line':
       return [[[num(n, 'x1'), num(n, 'y1')], [num(n, 'x2'), num(n, 'y2')]]];
     case 'polyline':
     case 'polygon': {
       const v = numbers(n.attrs.get('points') ?? '');
+      budget.points -= v.length >> 1;
+      if (budget.points < 0) throw tooComplex();
       const pts = Array.from({ length: v.length >> 1 }, (_, i): Point => [v[i * 2]!, v[i * 2 + 1]!]);
       if (pts.length < 2) return null;
       return [n.name === 'polygon' ? [...pts, pts[0]!] : pts];
@@ -132,15 +134,30 @@ const declarations = (css: string): Map<string, string> =>
   );
 
 /** Nur einfache Selektoren (Element, .klasse, #id); mehr schreiben Zeichenprogramme nicht. */
-function parseCss(css: string): Rule[] {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  return [...clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)].slice(0, 5000).flatMap(([, selectors, body]) => {
-    const props = declarations(body!);
-    return selectors!.split(',').map((s) => ({ selector: s.trim(), props }));
-  });
+function addCss(css: string, rules: Rules): void {
+  let i = 0;
+  while (i < css.length) {
+    const open = css.indexOf('{', i);
+    const close = css.indexOf('}', open);
+    if (open < 0 || close < 0) return;
+    let selectors = css.slice(i, open);
+    for (let c = selectors.indexOf('/*'); c >= 0; c = selectors.indexOf('/*')) {
+      const end = selectors.indexOf('*/', c + 2);
+      selectors = selectors.slice(0, c) + (end < 0 ? '' : selectors.slice(end + 2));
+      if (++rules.count > MAX_RULES) throw tooComplex();
+    }
+    const props = declarations(css.slice(open + 1, close));
+    for (const s of selectors.split(',', MAX_RULES + 1)) {
+      if (++rules.count > MAX_RULES) throw tooComplex();
+      const list = rules.by.get(s.trim()) ?? [];
+      list.push({ order: rules.count, props });
+      rules.by.set(s.trim(), list);
+    }
+    i = close + 1;
+  }
 }
 
-function computeStyle(n: XmlNode, inherited: Style, rules: readonly Rule[]): Style {
+function computeStyle(n: XmlNode, inherited: Style, rules: Rules): Style {
   const out = new Map(inherited);
   out.delete('opacity');
   for (const p of PROPS) {
@@ -149,13 +166,15 @@ function computeStyle(n: XmlNode, inherited: Style, rules: readonly Rule[]): Sty
   }
   const classes = (n.attrs.get('class') ?? '').split(/\s+/);
   const id = n.attrs.get('id');
-  for (const kind of [0, 1, 2])
-    for (const r of rules) {
-      const hit = kind === 0 ? r.selector === n.name || r.selector === '*' : kind === 1 ? r.selector.startsWith('.') && classes.includes(r.selector.slice(1)) : id !== undefined && r.selector === `#${id}`;
-      if (hit) r.props.forEach((v, k) => out.set(k, v));
-    }
+  // Vom schwachen zum starken Selektor, innerhalb einer Stufe gilt die spätere Regel.
+  for (const level of [['*'], [n.name], classes.map((c) => `.${c}`), id ? [`#${id}`] : []])
+    for (const r of level.flatMap((s) => rules.by.get(s) ?? []).sort((a, b) => a.order - b.order)) r.props.forEach((v, k) => out.set(k, v));
   declarations(n.attrs.get('style') ?? '').forEach((v, k) => out.set(k, v));
-  for (const [k, v] of out) if (v === 'inherit') inherited.has(k) ? out.set(k, inherited.get(k)!) : out.delete(k);
+  for (const [k, v] of out) {
+    if (v !== 'inherit') continue;
+    if (inherited.has(k)) out.set(k, inherited.get(k)!);
+    else out.delete(k);
+  }
   return out;
 }
 

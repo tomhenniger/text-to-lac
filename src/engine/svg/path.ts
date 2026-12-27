@@ -1,4 +1,5 @@
 import { flattenCubic } from '../centerline/bezier.ts';
+import { EngineError } from '../errors.ts';
 import type { Point, Stroke } from '../types.ts';
 
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
@@ -9,9 +10,15 @@ export const apply = (m: Matrix, [x, y]: Point): Point => [m[0] * x + m[2] * y +
 const NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
 export const numbers = (s: string): number[] => (s.match(NUMBER) ?? []).map(Number);
 
+/** Punkte, die eine Datei insgesamt noch erzeugen darf; wird beim Lesen heruntergezählt. */
+export interface Budget {
+  points: number;
+}
+export const tooComplex = (): EngineError => new EngineError('svg-too-complex', { de: 'Die SVG-Datei ist zu umfangreich.', en: 'The SVG file is too complex.' });
+
 export function parseTransform(s: string | undefined): Matrix {
   let m = IDENTITY;
-  for (const [, name, args] of (s ?? '').matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+  for (const [, name, args] of (s ?? '').slice(0, 5000).matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
     const v = numbers(args!);
     const r = ((v[0] ?? 0) * Math.PI) / 180;
     let t: Matrix = IDENTITY;
@@ -31,7 +38,7 @@ export function parseTransform(s: string | undefined): Matrix {
 const ARGS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
 /** Pfaddaten → Polylinien. Wie im Browser gilt bei einem Fehler alles, was davor steht. */
-export function parsePath(d: string, tol: number): Stroke[] {
+export function parsePath(d: string, tol: number, budget: Budget): Stroke[] {
   const out: Stroke[] = [];
   let cur: Stroke = [];
   let p: Point = [0, 0];
@@ -46,6 +53,7 @@ export function parsePath(d: string, tol: number): Stroke[] {
     if (!cur.length) cur = [p];
   };
   for (const { cmd, args } of commands(d)) {
+    const before = cur.length;
     const low = cmd.toLowerCase();
     const rel = cmd === low;
     const at = (i: number): Point => (rel ? [args[i]! + p[0], args[i + 1]! + p[1]] : [args[i]!, args[i + 1]!]);
@@ -103,6 +111,8 @@ export function parsePath(d: string, tol: number): Stroke[] {
         break;
       }
     }
+    budget.points -= Math.max(1, cur.length - before);
+    if (budget.points < 0) throw tooComplex();
     handle = next;
     handleOf = low;
   }

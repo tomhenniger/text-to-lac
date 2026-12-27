@@ -149,7 +149,11 @@ function flatten(img: Rgba, sheet: Sheet, align: Alignment): (p: Point) => Point
     if (x !== null) dx.push({ x: c.x, y: c.y + c.h / 2, v: x });
   }
   // Die Eckmarken sind durch die Entzerrung schon genau und halten die Fläche am Rand fest.
-  for (const [x, y] of sheet.marker.positions) for (let i = 0; i < 3; i++) (dy.push({ x: x + 3, y: y + 3, v: 0 }), dx.push({ x: x + 3, y: y + 3, v: 0 }));
+  for (const [x, y] of sheet.marker.positions)
+    for (let i = 0; i < 3; i++) {
+      dy.push({ x: x + 3, y: y + 3, v: 0 });
+      dx.push({ x: x + 3, y: y + 3, v: 0 });
+    }
   const fx = fitSurface(dx, sheet.w, sheet.h);
   const fy = fitSurface(dy, sheet.w, sheet.h);
   return ([x, y]) => [x + fx(x, y), y + fy(x, y)];

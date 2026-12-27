@@ -18,6 +18,8 @@ export const SVG_PARAMS: readonly Param[] = [
   bool('outline', L('Ränder nachfahren', 'Trace the outline'), true, { v1: 'inpSvgFillOutline', visibleIf: { key: 'mode', in: ['fill'] } }),
 ];
 
+const MAX_HEIGHT = 1000;
+
 export interface SvgDrawing extends Drawing {
   hasText: boolean;
 }
@@ -37,7 +39,9 @@ export function svgStrokes(source: string, width: number, params: ParamValues): 
       : { de: 'Die SVG-Datei enthält nichts, was sich zeichnen lässt.', en: 'The SVG file contains nothing that can be drawn.' });
   }
   const extent = b.maxX - b.minX || b.maxY - b.minY;
-  const k = width / extent;
+  // Eine sehr schmale, hohe Datei würde auf volle Breite gezogen meterhoch.
+  const k = Math.min(width / extent, MAX_HEIGHT / Math.max(b.maxY - b.minY, 1e-9));
+  const w = (b.maxX - b.minX) * k;
   const h = (b.maxY - b.minY) * k;
   const shapes = raw.map((s) => ({ ...s, lines: s.lines.map((l) => l.map(([x, y]): Point => [(x - b.minX) * k, (y - b.minY) * k])) }));
   const pens = new Map<string, Stroke[]>();
@@ -63,10 +67,10 @@ export function svgStrokes(source: string, width: number, params: ParamValues): 
     const filled = shapes.filter((s) => s.fill);
     // Linien ohne Füllung sind schon ihre eigene Mittellinie.
     for (const s of shapes) if (s.stroke && !isPaper(s.stroke) && !(mode === 'fill' && s.fill && flag(p, 'outline'))) add(s.stroke, s.lines.flatMap(tidy));
-    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, width, h, num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
-    else for (const [color, strokes] of midlines(filled, width, h, num(p, 'minLength'), flag(p, 'split'))) add(color, strokes);
+    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, w, h, num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
+    else for (const [color, strokes] of midlines(filled, w, h, num(p, 'minLength'), flag(p, 'split'))) add(color, strokes);
   }
-  return { groups: [...pens].filter(([, s]) => s.length).map(([color, strokes], i) => ({ name: `${i + 1}`, color: color || null, strokes })), w: width, h, hasText };
+  return { groups: [...pens].filter(([, s]) => s.length).map(([color, strokes], i) => ({ name: `${i + 1}`, color: color || null, strokes })), w, h, hasText };
 }
 
 /** Weiß ist das Papier: Es deckt ab, wird aber nicht gezeichnet. */

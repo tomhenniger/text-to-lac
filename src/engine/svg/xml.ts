@@ -23,7 +23,24 @@ const decode = (s: string): string =>
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
   });
 
-const ATTR = /([^\s=/>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+/** Liest von links nach rechts, jedes Zeichen einmal: Ein regulärer Ausdruck würde bei böswilligen Namen quadratisch suchen. */
+function attributes(body: string, from: number): Map<string, string> {
+  const out = new Map<string, string>();
+  let i = from;
+  while (i < body.length) {
+    const eq = body.indexOf('=', i);
+    if (eq < 0) break;
+    const name = body.slice(i, eq).trim();
+    let q = eq + 1;
+    while (q < body.length && /\s/.test(body[q]!)) q++;
+    const quote = body[q]!;
+    const end = quote === '"' || quote === "'" ? body.indexOf(quote, q + 1) : -1;
+    if (end < 0) break;
+    out.set(local(name), decode(body.slice(q + 1, end)));
+    i = end + 1;
+  }
+  return out;
+}
 
 /** Kleiner XML-Leser. Er baut nur Daten, nie Elemente der Seite; Skripte und Verweise bleiben damit wirkungslos. */
 export function parseXml(source: string): XmlNode {
@@ -63,9 +80,7 @@ export function parseXml(source: string): XmlNode {
       const name = local(/^[^\s/>]+/.exec(body)?.[0] ?? '');
       if (!name) throw bad('Die SVG-Datei ist beschädigt.', 'The SVG file is damaged.');
       if (++count > MAX_NODES || stack.length > MAX_DEPTH) throw bad('Die SVG-Datei ist zu umfangreich.', 'The SVG file is too complex.');
-      const attrs = new Map<string, string>();
-      for (const m of body.matchAll(ATTR)) attrs.set(local(m[1]!), decode(m[2] ?? m[3] ?? ''));
-      const node: XmlNode = { name, attrs, children: [], text: '' };
+      const node: XmlNode = { name, attrs: attributes(body, /^[^\s/>]+/.exec(body)![0].length), children: [], text: '' };
       top.children.push(node);
       if (!selfClosing) stack.push(node);
       i = end + 1;
