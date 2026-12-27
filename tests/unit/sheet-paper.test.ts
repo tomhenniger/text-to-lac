@@ -72,16 +72,16 @@ describe('Ansichtenblatt auf dem Papier', () => {
   });
 
   it('nutzt den Platz: der Winkel passt auf A4 in beiden Richtungen in 1:1', () => {
-    expect(draw(winkel, newPaper('A4P')).sheet).toEqual({ scale: 1, tooLarge: false });
-    expect(draw(winkel, newPaper('A4L')).sheet).toEqual({ scale: 1, tooLarge: false });
+    expect(draw(winkel, newPaper('A4P')).sheet).toMatchObject({ scale: 1, tooLarge: false });
+    expect(draw(winkel, newPaper('A4L')).sheet).toMatchObject({ scale: 1, tooLarge: false });
   });
 
   it('passt der gewählte Maßstab nicht, gilt der größte passende', () => {
     for (const paper of PAPER) {
       const auto = draw(winkel, paper).sheet!;
       const wild = draw(winkel, paper, layer({}, { scale: '10' })).sheet!;
-      expect(wild).toEqual({ scale: auto.scale, tooLarge: true });
-      if (auto.scale >= 0.1) expect(draw(winkel, paper, layer({}, { scale: '0.05' })).sheet).toEqual({ scale: 0.05, tooLarge: false });
+      expect(wild).toMatchObject({ scale: auto.scale, tooLarge: true });
+      if (auto.scale >= 0.1) expect(draw(winkel, paper, layer({}, { scale: '0.05' })).sheet).toMatchObject({ scale: 0.05, tooLarge: false });
     }
     expect(scaleLabel(0.5)).toBe('1:2');
   });

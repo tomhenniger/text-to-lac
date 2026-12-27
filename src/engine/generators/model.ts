@@ -21,6 +21,7 @@ const single = { visibleIf: { key: 'layout', in: ['single'] } };
 const sheet = { visibleIf: { key: 'layout', in: ['technical'] } };
 const grid = { visibleIf: { key: 'layout', in: ['grid'] } };
 const turning = { visibleIf: { key: 'layout', in: ['single', 'grid'] } };
+const NEVER = { key: 'layout', in: [] };
 const shaded = { visibleIf: { key: 'shading', in: ['hatch', 'cross', 'surface', 'stipple'] } };
 
 /** Eigene Ansichten: je Zeile „Drehung Neigung [Stil] [Beschriftung]“, etwa „45 30 cross von vorn“. */
@@ -36,6 +37,14 @@ export function parseViews(source: string): { yaw: number; pitch: number; shadin
 /** Für eine Oberfläche, die Ansichten einzeln sammelt. */
 export const formatViews = (views: readonly { yaw: number; pitch: number; shading: Shading | null; caption: string }[]): string =>
   views.map((v) => [v.yaw, v.pitch, v.shading ?? '', v.caption].filter((x) => x !== '').join(' ')).join('\n');
+
+/** Lage einzelner Maße: je Maß „Kennung u v“, durch Strichpunkt getrennt. */
+export function parsePlaces(source: string): Map<string, readonly [number, number]> {
+  const out = new Map<string, readonly [number, number]>();
+  for (const m of source.matchAll(/(\w{4,12}) (-?\d{1,2}(?:\.\d{1,4})?) (-?\d{1,2}(?:\.\d{1,4})?)(?:;|$)/g)) if (out.size < 200) out.set(m[1]!, [Number(m[2]), Number(m[3])]);
+  return out;
+}
+export const formatPlaces = (places: ReadonlyMap<string, readonly [number, number]>): string => [...places].map(([id, [u, v]]) => `${id} ${+u.toFixed(3)} ${+v.toFixed(3)}`).join(';');
 
 function styleOf(v: ParamValues): ViewStyle {
   return {
@@ -55,7 +64,9 @@ function styleOf(v: ParamValues): ViewStyle {
 }
 
 /** v1 speicherte die Drehung als Winkel um drei Achsen und zeichnete ohne Schattierung und mit einfachem Umriss. */
-function upgrade(raw: ParamValues): ParamValues {
+function upgrade(old: ParamValues): ParamValues {
+  // Früher gab es nur Hauptmaße, an oder aus.
+  const raw = typeof old.dimensions === 'boolean' ? { ...old, dimensions: old.dimensions ? 'all' : 'none' } : old;
   const angle = (key: string): number => (Number.isFinite(Number(raw[key])) ? Number(raw[key] ?? 0) : 0);
   if (!('rotX' in raw || 'rotY' in raw || 'rotZ' in raw) || 'yaw' in raw) return raw;
   return { shading: 'none', shadow: false, outlineWeight: 1, crease: 30, ...(raw.silhouette !== undefined && { outline: raw.silhouette }), ...raw, ...viewFromEuler(angle('rotX'), angle('rotY'), angle('rotZ')) };
@@ -184,7 +195,21 @@ export const model: Generator = {
       'first',
       sheet,
     ),
-    bool('dimensions', label('Hauptmaße', 'Overall dimensions'), true, sheet),
+    select(
+      'dimensions',
+      label('Maße', 'Dimensions'),
+      [
+        ['none', 'Keine', 'None'],
+        ['outer', 'Außenmaße', 'Overall'],
+        ['all', 'Alle', 'All'],
+      ],
+      'all',
+      sheet,
+    ),
+    // Drei Listen, die nur die Oberfläche schreibt: ausgeschaltete Maße, eigene Maße und von Hand gesetzte Lagen.
+    text('offDims', label('Ausgeschaltete Maße', 'Hidden dimensions'), '', { maxLength: 4900, visibleIf: NEVER }),
+    text('ownDims', label('Eigene Maße', 'Custom dimensions'), '', { maxLength: 4900, visibleIf: NEVER }),
+    text('dimPlaces', label('Lage der Maße', 'Positions of dimensions'), '', { maxLength: 4900, visibleIf: NEVER }),
     bool('frame', label('Rahmen', 'Frame'), true, sheet),
     bool('titleBlock', label('Schriftfeld', 'Title block'), true, sheet),
     text('title', label('Benennung', 'Title'), '', { maxLength: 60, visibleIf: { key: 'titleBlock', in: [true] } }),
@@ -232,6 +257,7 @@ export const model: Generator = {
     if (c.input?.kind !== 'mesh') return drawing([], 0, 0);
     const preview = c.quality === 'preview';
     const mesh = yield* part(prepare(c.input.mesh, flag(v, 'zUp'), preview), 0, 0.05);
+    const exact = flag(v, 'zUp') ? c.input.mesh : turned.get(c.input.mesh)!;
     let style = styleOf(v);
     // Beim Drehen zählt die Form: Punkte kommen erst mit dem fertigen Bild. Der Schlagschatten bestimmt die Lage auf dem Blatt mit.
     if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shading: style.shading === 'stipple' ? 'hatch' : style.shading };
@@ -249,7 +275,11 @@ export const model: Generator = {
             h: c.room?.h ?? h,
             scale: str(v, 'scale') === 'auto' ? null : Number(str(v, 'scale')),
             method: str(v, 'method') as 'first' | 'third',
-            dimensions: flag(v, 'dimensions'),
+            dimensions: str(v, 'dimensions') as 'none' | 'outer' | 'all',
+            off: new Set(str(v, 'offDims').split(' ')),
+            own: str(v, 'ownDims'),
+            put: parsePlaces(str(v, 'dimPlaces')),
+            exact,
             frame: flag(v, 'frame'),
             titleBlock: flag(v, 'titleBlock'),
             section: flag(v, 'sheetSection') ? num(v, 'sectionAt') / 100 : null,
@@ -264,7 +294,7 @@ export const model: Generator = {
         0.05,
         1,
       );
-      return { ...drawing(r.strokes, c.room?.w ?? w, c.room?.h ?? h), sheet: { scale: r.scale, tooLarge: r.tooLarge } };
+      return { ...drawing(r.strokes, c.room?.w ?? w, c.room?.h ?? h), sheet: { scale: r.scale, tooLarge: r.tooLarge, dims: r.dims, views: r.views.flatMap(({ name, x, y, half }) => (name === 'iso' ? [] : [{ name, x, y, half }])) } };
     }
     if (layout === 'grid') {
       const custom = parseViews(str(v, 'views'));

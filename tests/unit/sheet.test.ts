@@ -12,7 +12,7 @@ import { loadModel } from '../../src/engine/model3d/load.ts';
 import { buildMesh, type Mesh } from '../../src/engine/model3d/mesh.ts';
 import { renderView, type ViewStyle } from '../../src/engine/model3d/render.ts';
 import { cut } from '../../src/engine/model3d/section.ts';
-import { dimension, type SheetResult, type TechnicalSheet, technicalSheet } from '../../src/engine/model3d/sheet.ts';
+import { type SheetResult, type TechnicalSheet, technicalSheet } from '../../src/engine/model3d/sheet.ts';
 import type { Stroke } from '../../src/engine/types.ts';
 import { box, torus, vase } from '../support/models.ts';
 
@@ -36,7 +36,7 @@ const base: TechnicalSheet = {
   h: 190,
   scale: null,
   method: 'first',
-  dimensions: false,
+  dimensions: 'none',
   frame: false,
   titleBlock: false,
   section: null,
@@ -68,7 +68,7 @@ const inkOf = (r: SheetResult, name: string, w: number, h: number): Stroke[] => 
 describe('Ansichtenblatt', () => {
   for (const method of ['first', 'third'] as const)
     it(`${method}: Maßstab stimmt und die Ansichten fluchten`, () => {
-      const r = sheet({ method, dimensions: true, frame: true, titleBlock: true });
+      const r = sheet({ method, dimensions: 'all', frame: true, titleBlock: true });
       expect(r.scale).toBe(1);
       const front = bbox(inkOf(r, 'front', 80, 52))!;
       const side = bbox(inkOf(r, 'side', 50, 52))!;
@@ -113,23 +113,14 @@ describe('Ansichtenblatt', () => {
   });
 
   it('beschriftet mit echten Maßen und genormtem Maßstab', () => {
-    sheet({ dimensions: true, titleBlock: true });
+    sheet({ dimensions: 'all', titleBlock: true });
     expect(texts).toEqual(expect.arrayContaining(['80', '52', '50', '1:1', 'Winkel', 'T', '27.12.2026']));
     const small = runSync(buildMesh(box(12.5, 7.25, 3)));
-    expect(sheet({ dimensions: true, titleBlock: true }, small).scale).toBe(10);
+    expect(sheet({ dimensions: 'all', titleBlock: true }, small).scale).toBe(10);
     expect(texts).toEqual(expect.arrayContaining(['12,5', '7,25', '3', '10:1']));
     const large = runSync(buildMesh(box(900, 300, 400)));
-    expect(sheet({ dimensions: true, titleBlock: true }, large).scale).toBe(0.2);
+    expect(sheet({ dimensions: 'all', titleBlock: true }, large).scale).toBe(0.2);
     expect(texts).toEqual(expect.arrayContaining(['900', '1:5']));
-  });
-
-  it('Maßlinien sind so lang wie das Maß', () => {
-    const s = dimension([10, 50], [90, 50], 8, '80', PEN, plainLettering);
-    expect(s[2]).toEqual([
-      [10, 58],
-      [90, 58],
-    ]);
-    expect(bbox([s[0]!, s[1]!])).toEqual({ minX: 10, maxX: 90, minY: 51, maxY: 59.5 });
   });
 
   it('schneidet durch die Bohrung: Loch bleibt frei, Material ist schraffiert', () => {

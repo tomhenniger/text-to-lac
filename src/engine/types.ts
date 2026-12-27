@@ -332,4 +332,25 @@ export interface SheetInfo {
   scale: number;
   /** Der gewählte Maßstab passt nicht auf das Papier; gezeichnet ist der größte passende. */
   tooLarge: boolean;
+  dims: SheetDim[];
+  /** Mitte, halbe Größe und Name der Ansichten mit Maßen, wie `dims` vom Rand der Zeichnung aus. */
+  views: { name: 'front' | 'side' | 'top'; x: number; y: number; half: readonly [number, number] }[];
+}
+/** Ein Maß für die Liste in der Oberfläche. */
+export interface SheetDim {
+  id: string;
+  kind: 'outer' | 'diameter' | 'radius' | 'distance' | 'depth' | 'angle';
+  /** Wofür es steht, siehe `What` in `measures.ts`. */
+  what: string;
+  /** Mit Punkt als Komma. */
+  text: string;
+  count: number;
+  view: 'front' | 'side' | 'top';
+  /** Auf dem Blatt, abgeschaltet, ohne Platz, oder am Modell nicht mehr zu finden. */
+  state: 'shown' | 'off' | 'crowded' | 'lost';
+  /** Zum Greifen und Hervorheben. */
+  strokes: Stroke[];
+  /** Stelle, die beim Verschieben zählt, und das Maß, dessen Lage gilt: An einer Hinweislinie hängen manchmal mehrere. */
+  at: Point;
+  leads: string;
 }

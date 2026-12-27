@@ -1,9 +1,10 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { GENERATORS_VIEW, go, useRoute } from '../../app/route.ts';
 import { SheetScale } from '../../app/sheet-scale.tsx';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { orbit } from '../../engine/model3d/camera.ts';
-import type { ParamValues } from '../../engine/params.ts';
+import { type ParamValues, resolveParams } from '../../engine/params.ts';
+import type { Host } from '../../app/dims/controller.ts';
 import { model } from '../../engine/generators/model.ts';
 import type { Paper, SheetInfo } from '../../engine/types.ts';
 import { useFormat } from '../../i18n/format.ts';
@@ -23,6 +24,9 @@ import { texts } from './generator-texts.ts';
 import { Controls, FileRow, Foot, More, Trouble } from './generators.tsx';
 import { TileArt } from '../../app/tile-art.tsx';
 
+const DimsList = lazy(() => import('../../app/dims/list.tsx'));
+const DimsOverlay = lazy(() => import('../../app/dims/overlay.tsx'));
+
 const TILE = tileOf('model')!;
 type Set = (values: ParamValues) => void;
 
@@ -41,6 +45,11 @@ export default function ModelView({ form }: { form: Form }) {
     go(GENERATORS_VIEW, { ...rest, art: 'model', ...(next && { form: next }) }, true);
   };
   const v = draft.content.params;
+  const { drawing } = shown;
+  const host = useMemo((): Host | null => {
+    if (form !== 'blatt' || !drawing?.sheet || !drawing.place || draft.content.type !== 'generator' || !draft.content.assetId) return null;
+    return { key: 'entwurf', assetId: draft.content.assetId, params: resolveParams(model.params, model.upgrade!(draft.content.params)), sheet: drawing.sheet, place: drawing.place, set: (values) => changeParams('model', form, draft, values) };
+  }, [form, drawing, draft]);
   const forms = <Segmented label={t.form} full={narrow} value={form} onChange={change} options={[{ value: '', label: t.single }, { value: 'blatt', label: t.sheet }, { value: 'folge', label: t.turns }]} />;
   return (
     <SimpleFrame
@@ -55,10 +64,10 @@ export default function ModelView({ form }: { form: Form }) {
           {form === '' && <Shades v={v} set={set} />}
         </div>
       }
-      side={<div className="gen-part">{form === 'blatt' ? <SheetSide v={v} set={set} sheet={shown.drawing?.sheet} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
+      side={<div className="gen-part">{form === 'blatt' ? <SheetSide v={v} set={set} sheet={shown.drawing?.sheet} host={host} /> : form === 'folge' ? <TurnSide v={v} set={set} /> : <SingleSide v={v} set={set} />}</div>}
       foot={<Foot tile={TILE} form={form} target={target} draft={draft} shown={shown} />}
     >
-      <Sheet key={`${form}${draft.content.type === 'generator' ? draft.content.assetId : ''}`} form={form} draft={draft} paper={target.paper} shown={shown} set={set} />
+      <Sheet key={`${form}${draft.content.type === 'generator' ? draft.content.assetId : ''}`} form={form} draft={draft} paper={target.paper} shown={shown} set={set} host={host} />
     </SimpleFrame>
   );
 }
@@ -68,7 +77,7 @@ export default function ModelView({ form }: { form: Form }) {
 const VIEWS = { schraeg: [35, 25], vorn: [0, 0], seite: [90, 0], oben: [0, 90] } as const;
 const ZOOM = 1.25;
 const PX_PER_MM = 96 / 25.4;
-function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; paper: Paper; shown: Shown & { cancel: () => void }; set: Set }) {
+function Sheet({ form, draft, paper, shown, set, host }: { form: Form; draft: Draft; paper: Paper; shown: Shown & { cancel: () => void }; set: Set; host: Host | null }) {
   const t = useTexts(texts);
   const reading = useReading((s) => s.tile === 'model');
   const [zoom, setZoom] = useState(1);
@@ -131,6 +140,7 @@ function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; p
             {...(single && ready && { role: 'group', tabIndex: 0, 'aria-label': t.turnLabel(draft.file), onPointerDown: drag, onKeyDown: keys, onKeyUp: (e: KeyboardEvent) => e.key.startsWith('Arrow') && gesture(false) })}
           >
             {ready && box && <InkReveal groups={groups} box={box} still={built} onDone={() => setBuilt(true)} label={draft.file || t.preview} />}
+            {host && <Suspense fallback={null}><DimsOverlay host={host} paper={paper} /></Suspense>}
           </div>
         )}
       </div>
@@ -267,7 +277,7 @@ function Light({ yaw, pitch, onChange }: { yaw: number; pitch: number; onChange:
 /* --- Ansichtenblatt --- */
 
 const SHEET_MORE = ['method', 'zUp', 'crease'];
-function SheetSide({ v, set, sheet }: { v: ParamValues; set: Set; sheet: SheetInfo | undefined }) {
+function SheetSide({ v, set, sheet, host }: { v: ParamValues; set: Set; sheet: SheetInfo | undefined; host: Host | null }) {
   const t = useTexts(texts);
   const toggle = (key: string, name: string) => (
     <Switch checked={v[key] === true} onChange={(on) => set({ [key]: on })}>
@@ -280,8 +290,13 @@ function SheetSide({ v, set, sheet }: { v: ParamValues; set: Set; sheet: SheetIn
         <span className="ui-label">{t.scale}</span>
         <SheetScale value={String(v.scale ?? 'auto')} sheet={sheet} onChange={(scale) => set({ scale })} />
       </div>
+      <div>
+        <span className="ui-label">{t.dimensions}</span>
+        <Suspense fallback={null}>
+          <DimsList host={host} raw={v} onChange={set} />
+        </Suspense>
+      </div>
       <div className="grid gap-3">
-        {toggle('dimensions', t.dimensions)}
         <Switch checked={v.hidden === 'dashed'} onChange={(on) => set({ hidden: on ? 'dashed' : 'visible' })}>
           {t.hidden}
         </Switch>

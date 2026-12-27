@@ -2,11 +2,14 @@ import { EngineError } from '../errors.ts';
 import { bbox, mapStrokes } from '../geometry.ts';
 import { type Job, part } from '../job.ts';
 import type { Lettering } from '../lettering.ts';
-import type { Lang, Point, Stroke } from '../types.ts';
-import { type Camera, cameraAt, VIEWS } from './camera.ts';
+import type { Lang, Point, SheetDim, Stroke } from '../types.ts';
+import { annotate, type Annotation, inkOf, TEXT } from './annotate.ts';
+import { type Camera, cameraAt, center, VIEWS, type Vec3 } from './camera.ts';
 import { dashStroke } from './dash.ts';
-import { type Extent, type Ortho, pack, type Spots } from './layout.ts';
+import { type Extent, type Ortho, pack, type Rect, type Spots } from './layout.ts';
+import { type Measure, type Measures, measures } from './measures.ts';
 import type { Mesh } from './mesh.ts';
+import { camsOf, ORTHO, ownMeasures } from './own.ts';
 import { bboxOf, renderView, type SectionPlane, type ViewStyle } from './render.ts';
 
 const move = (s: readonly Stroke[], dx: number, dy: number): Stroke[] => mapStrokes(s, ([x, y]) => [x + dx, y + dy]);
@@ -16,11 +19,6 @@ const rect = (x: number, y: number, w: number, h: number): Stroke => line(x, y, 
 /** Maßstäbe nach ISO 5455. */
 export const SCALES = [100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002, 0.0001];
 export const scaleLabel = (s: number): string => (s >= 1 ? `${+s.toFixed(2)}:1` : `1:${+(1 / s).toFixed(2)}`);
-
-export const formatLength = (mm: number, lang: Lang): string => {
-  const t = String(+mm.toFixed(2));
-  return lang === 'de' ? t.replace('.', ',') : t;
-};
 
 export interface SheetText {
   title: string;
@@ -35,7 +33,15 @@ export interface TechnicalSheet {
   scale: number | null;
   /** first = Europa (Draufsicht unten, Ansicht von links rechts), third = USA. */
   method: 'first' | 'third';
-  dimensions: boolean;
+  dimensions: 'none' | 'outer' | 'all';
+  /** Kennungen ausgeschalteter Maße. */
+  off?: ReadonlySet<string>;
+  /** Eigene Maße, eins je Zeile, siehe `own.ts`. */
+  own?: string;
+  /** Von Hand gesetzte Lage je Kennung, siehe `fromPut`. */
+  put?: ReadonlyMap<string, readonly [number, number]>;
+  /** Hieran wird gemessen, wenn das gezeichnete Netz vergröbert ist. */
+  exact?: Mesh;
   frame: boolean;
   titleBlock: boolean;
   /** Seitenansicht als Schnitt an dieser Stelle der Breite (0..1), null = Ansicht. */
@@ -51,9 +57,15 @@ export interface PlacedView {
   x: number;
   y: number;
   box: { minX: number; minY: number; maxX: number; maxY: number };
+  half: readonly [number, number];
 }
 
 export interface SheetResult {
+  dims: SheetDim[];
+  /** Lage der Zahlen und Linien je Ansicht, von deren Mitte aus. */
+  annotations: Record<Ortho, Annotation>;
+  /** Schriftfeld. */
+  title: Rect | null;
   strokes: Stroke[];
   scale: number;
   /** Maßstab der Raumansicht; sie darf kleiner sein, damit die übrigen Ansichten groß bleiben. */
@@ -63,23 +75,44 @@ export interface SheetResult {
   views: PlacedView[];
 }
 
-const DIM = 8.25;
-const TEXT = 3.2;
 const LABEL = TEXT * 1.3;
 /** Kleiner ist auf der Raumansicht nichts mehr zu erkennen. */
-const ISO_LEAST = 24;
+const ISO_LEAST = 20;
+/** Für mehr Maße schrumpft die Vorderansicht nicht unter diese Länge. */
+const LEGIBLE = 24;
 
 type Boxes = { x0: number; x1: number; y0: number; y1: number };
 const NAMES = ['front', 'side', 'top', 'iso'] as const;
 
+/** Misst ein eigenes Maß dasselbe wie ein erkanntes, bleibt nur das eigene. */
+function sameDim(a: Measure, b: Measure): boolean {
+  if (a.view !== b.view || a.text !== b.text || b.count > 1) return false;
+  const close = (p: Vec3, q: Vec3): boolean => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.02;
+  if (a.shape.type === 'linear' && b.shape.type === 'linear') {
+    const { axis } = a.shape;
+    const range = (s: typeof a.shape): number[] => [s.a[0]![axis], s.b[0]![axis]].sort((x, y) => x - y);
+    const [p, q] = [range(a.shape), range(b.shape)];
+    return axis === b.shape.axis && Math.abs(p[0]! - q[0]!) < 0.02 && Math.abs(p[1]! - q[1]!) < 0.02;
+  }
+  if (a.shape.type === 'note' && b.shape.type === 'note') return b.shape.spots.length === 1 && b.shape.spots.some((s) => close(s.c, (a.shape as typeof b.shape).spots[0]!.c));
+  return a.shape.type === 'angle' && b.shape.type === 'angle' && close(a.shape.at, b.shape.at);
+}
+
+/** Ragt etwas von Hand Gesetztes über das Blatt, sucht es sich seinen Platz wieder selbst. */
 export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, lettering: Lettering): Job<SheetResult> {
+  const r = yield* compose(mesh, o, pen, lang, lettering);
+  if (!o.put?.size) return r;
+  const astray = r.dims.filter((d) => o.put!.has(d.id) && d.strokes.some((s) => s.some(([x, y]) => x < pen || y < pen || x > o.w - pen || y > o.h - pen)));
+  if (!astray.length) return r;
+  return yield* compose(mesh, { ...o, put: new Map([...o.put].filter(([id]) => !astray.some((d) => d.id === id))) }, pen, lang, lettering);
+}
+
+function* compose(mesh: Mesh, o: TechnicalSheet, pen: number, lang: Lang, lettering: Lettering): Job<SheetResult> {
   const [w, d, h] = [0, 1, 2].map((k) => mesh.max[k]! - mesh.min[k]!) as [number, number, number];
   const first = o.method === 'first';
-  const [sideYaw, sidePitch] = first ? VIEWS.left : VIEWS.right;
+  const views = camsOf(o.method);
   const cams: Record<PlacedView['name'], Camera> = {
-    front: cameraAt(...VIEWS.front),
-    side: cameraAt(sideYaw, sidePitch),
-    top: cameraAt(...VIEWS.top),
+    ...views,
     iso: cameraAt(first ? -45 : 45, VIEWS.iso[1]),
   };
   const isoBox = bboxOf(mesh, cams.iso, 1);
@@ -89,31 +122,54 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
   const sizes: Record<Ortho, readonly [number, number]> = { front: [w, h], side: [d, h], top: [w, d] };
   const flat = (name: Ortho, s: number): Boxes => ({ x0: (-sizes[name][0] * s) / 2, x1: (sizes[name][0] * s) / 2, y0: (-sizes[name][1] * s) / 2, y1: (sizes[name][1] * s) / 2 });
 
+  const exact = o.exact ?? mesh;
+  const off = o.dimensions === 'none';
+  const all: Measures = off ? { list: [], axes: [] } : yield* part(measures(exact, views), 0, 0.12);
+  const own = off ? { found: [], lost: [] } : yield* part(ownMeasures(exact, o.own ?? '', views), 0.12, 0.15);
+  const list = [...own.found, ...all.list.filter((m) => (o.dimensions === 'all' || m.rank === 0) && !own.found.some((x) => sameDim(x, m)))].map((m) => {
+    const put = o.put?.get(m.id);
+    return put ? { ...m, put } : m;
+  });
+  const wantedDims = list.filter((m) => !o.off?.has(m.id));
+  const cut = o.section !== null;
+
   /** Was um eine Ansicht herum steht, von ihrer Mitte aus. Steht die Seitenansicht frei, sagen Pfeil und Buchstabe, woher man schaut. */
-  const marks = (name: Ortho, s: number, loose: boolean, dimensions: boolean): Stroke[] => {
+  const marks = (name: Ortho, s: number, loose: boolean, chosen: readonly Measure[]): Marks => {
     const v = flat(name, s);
-    const out: Stroke[] = [];
-    const label = (mm: number): string => formatLength(mm, lang);
-    // Die Marken der Schnittlinie brauchen Platz zwischen Ansicht und Maßlinie.
-    const under = o.section === null ? DIM : DIM + 7;
-    if (dimensions && name === 'front') {
-      out.push(...dimension([v.x0, v.y1], [v.x1, v.y1], under, label(w), pen, lettering));
-      out.push(...dimension([v.x0, v.y1], [v.x0, v.y0], -DIM, label(h), pen, lettering));
-    }
-    if (dimensions && name === 'side') out.push(...dimension([v.x0, v.y1], [v.x1, v.y1], DIM, label(d), pen, lettering));
-    if (name === 'front' && o.section !== null) out.push(...sectionMarks(v.x0 + w * s * o.section, v.y0, v.y1, first ? 1 : -1, pen, lettering));
-    const cut = o.section !== null;
-    if (name === 'front' && loose && !cut) {
-      const left = bbox(out)?.minX ?? v.x0;
-      out.push(...viewArrow(first ? Math.min(left, v.x0) - 2 : v.x1 + 3, 0, first ? 1 : -1, lettering));
+    const fixed: Stroke[] = [];
+    const blocks: Rect[] = [];
+    const block = (strokes: readonly Stroke[]): void => {
+      const b = bbox(strokes);
+      if (b) blocks.push({ x: b.minX, y: b.minY, w: b.maxX - b.minX, h: b.maxY - b.minY });
+    };
+    if (name === 'front' && cut) {
+      fixed.push(...sectionMarks(v.x0 + w * s * o.section!, v.y0, v.y1, first ? 1 : -1, pen, lettering));
+      block(fixed.filter((q) => q.every((p) => p[1] <= v.y0)));
+      block(fixed.filter((q) => q.every((p) => p[1] >= v.y1)));
     }
     if (name === 'side' && (cut || loose)) {
       const t = lettering(cut ? 'A–A' : 'A', LABEL);
-      out.push(...move(t.strokes, -t.width / 2, v.y0 - LABEL - 4));
+      fixed.push(...move(t.strokes, -t.width / 2, v.y0 - LABEL - 4));
+      block(fixed);
     }
-    return out;
+    const here = chosen.filter((m) => m.view === name);
+    const key = `${name} ${s} ${name === 'side' && loose && !cut} ${here.map((m) => m.id).join(' ')}`;
+    let notes = annotated.get(key);
+    if (!notes) {
+      notes = annotate(here, o.dimensions === 'all' ? all.axes : [], { camera: cams[name], center: middle, scale: s, half: [v.x1, v.y1], blocks, pen, lang, lettering });
+      annotated.set(key, notes);
+    }
+    // Was jemand von Hand gesetzt hat, darf den Maßstab nicht ändern.
+    const strokes = [...fixed, ...inkOf(notes, (id) => !o.put?.has(id))];
+    if (name === 'front' && loose && !cut) {
+      const b = bbox(strokes);
+      strokes.push(...viewArrow(first ? Math.min(b?.minX ?? v.x0, v.x0) - 2 : Math.max(b?.maxX ?? v.x1, v.x1) + 2, 0, first ? 1 : -1, lettering));
+    }
+    return { strokes, notes };
   };
-  const extent = (name: Ortho, s: number, strokes: readonly Stroke[]): Extent => {
+  const middle: Vec3 = center(exact);
+  const annotated = new Map<string, Annotation>();
+  const extent = (name: Ortho, s: number, { strokes }: Marks): Extent => {
     const v = flat(name, s);
     const b = bbox(strokes);
     return { l: Math.max(-v.x0, -(b?.minX ?? 0)) + pen, r: Math.max(v.x1, b?.maxX ?? 0) + pen, t: Math.max(-v.y0, -(b?.minY ?? 0)) + pen, b: Math.max(v.y1, b?.maxY ?? 0) + pen };
@@ -122,10 +178,10 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
     const all = SCALES.filter((k) => k < s - 1e-12 && k >= s / 5 && Math.max(iw, ih) * k >= ISO_LEAST);
     return [s, ...all];
   };
-  const attempt = (s: number, dimensions: boolean, titled: boolean): Plan | null => {
+  const attempt = (s: number, chosen: readonly Measure[], titled: boolean): Plan | null => {
     const kept = isoScales(s);
-    const drawn = (loose: boolean): Record<Ortho, Stroke[]> => ({ front: marks('front', s, loose, dimensions), side: marks('side', s, loose, dimensions), top: marks('top', s, loose, dimensions) });
-    const spaces = (m: Record<Ortho, Stroke[]>): Record<Ortho, Extent> => ({ front: extent('front', s, m.front), side: extent('side', s, m.side), top: extent('top', s, m.top) });
+    const drawn = (loose: boolean): Record<Ortho, Marks> => ({ front: marks('front', s, loose, chosen), side: marks('side', s, loose, chosen), top: marks('top', s, loose, chosen) });
+    const spaces = (m: Record<Ortho, Marks>): Record<Ortho, Extent> => ({ front: extent('front', s, m.front), side: extent('side', s, m.side), top: extent('top', s, m.top) });
     const [row, free] = [drawn(false), drawn(true)];
     const spots = pack({
       w: o.w,
@@ -136,28 +192,68 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
       free: spaces(free),
       iso: kept.map((k) => ({ w: iw * k + 2 * pen, h: ih * k + 2 * pen + (k === s ? 0 : SCALE_NOTE) })),
     });
-    return spots && { s, isoScale: kept[spots.isoSize]!, spots, marks: spots.loose ? free : row, titled };
+    const m = spots?.loose ? free : row;
+    const missing = wantedDims.length - chosen.length + ORTHO.reduce((n, v) => n + m[v].notes.crowded.length, 0);
+    return spots && { s, isoScale: kept[spots.isoSize]!, spots, marks: m, titled, missing };
   };
-  const wanted = o.scale === null ? null : attempt(o.scale, o.dimensions, o.titleBlock);
-  let plan = wanted;
-  // Auf winzigem Papier fehlt der Platz für Maße und Schriftfeld; dann bleiben wenigstens die Ansichten.
-  for (const [dimensions, titled] of [[o.dimensions, o.titleBlock], [false, o.titleBlock], [false, false]] as const) {
+  /** Der größte Maßstab, bei dem wenigstens die Außenmaße passen. */
+  const largest = (from: number | null, chosen: readonly Measure[], titled: boolean): Plan | null => {
     for (const s of SCALES) {
-      if (plan) break;
-      if (o.scale === null || s < o.scale) plan = attempt(s, dimensions, titled);
+      const p = from !== null && s >= from ? null : attempt(s, chosen, titled);
+      if (p) return p;
+    }
+    return null;
+  };
+  // Wichtige zuerst; was an einer Hinweislinie hängt, bleibt beisammen.
+  const units: Measure[][] = [];
+  for (const m of [...wantedDims].sort((a, b) => a.rank - b.rank)) {
+    const mate = m.group && units.find((u) => u[0]!.group === m.group && u[0]!.view === m.view);
+    if (mate) mate.push(m);
+    else units.push([m]);
+  }
+  const basic = wantedDims.filter((m) => m.rank <= 0);
+  const wanted = o.scale === null ? null : attempt(o.scale, basic, o.titleBlock);
+  // Auf winzigem Papier fehlt der Platz für Maße und Schriftfeld; dann bleiben wenigstens die Ansichten.
+  let plan = wanted ?? largest(o.scale, basic, o.titleBlock) ?? largest(o.scale, [], o.titleBlock) ?? largest(o.scale, [], false);
+  if (plan && plan.missing) {
+    // Ein bis zwei Stufen kleiner, wenn dadurch mehr Maße Platz finden; sonst fallen die unwichtigsten weg.
+    const { s, titled } = plan;
+    const at = SCALES.indexOf(s);
+    const steps = wanted ? [s] : SCALES.slice(at, at + 3).filter((k) => k === s || Math.max(w, d, h) * k >= LEGIBLE);
+    const cost = (p: Plan): number => p.missing + (SCALES.indexOf(p.s) - at) * 1.5;
+    for (const k of steps) {
+      const consider = (chosen: Measure[]): Plan | null => {
+        const p = attempt(k, chosen, titled);
+        if (p && cost(p) < cost(plan!)) plan = p;
+        return p;
+      };
+      if (consider(wantedDims)) continue;
+      // Nicht alle auf einmal: so viele der wichtigsten, wie passen, danach einzeln, was noch in eine Lücke geht.
+      let [lo, hi] = [0, units.length];
+      while (hi - lo > 1) {
+        const n = (lo + hi) >> 1;
+        if (consider(units.slice(0, n).flat())) lo = n;
+        else hi = n;
+        yield 0.15;
+      }
+      let kept = units.slice(0, lo);
+      for (const unit of units.slice(hi, hi + 16)) {
+        if (consider([...kept, unit].flat())) kept = [...kept, unit];
+        yield 0.15;
+      }
     }
   }
   if (!plan) throw new EngineError('sheet-too-small', { de: 'Auf dieses Blatt passt keine Zeichnung mit vier Ansichten. Nimm ein größeres Papier.', en: 'A drawing with four views does not fit on this sheet. Choose larger paper.' });
   const { s: scale, isoScale, spots } = plan;
 
   const strokes: Stroke[] = [];
-  const views: PlacedView[] = [];
+  const placed: PlacedView[] = [];
   for (let i = 0; i < NAMES.length; i++) {
     const name = NAMES[i]!;
     const plane: SectionPlane | null = name === 'side' && o.section !== null ? { axis: 0, at: o.section } : null;
     const style = name === 'iso' ? o.iso : plane ? { ...o.ortho, hidden: 'visible' as const } : o.ortho;
     const k = name === 'iso' ? isoScale : scale;
-    const r = yield* part(renderView(mesh, cams[name], k, style, pen, plane), i / NAMES.length, (i + 1) / NAMES.length);
+    const r = yield* part(renderView(mesh, cams[name], k, style, pen, plane), 0.2 + (0.8 * i) / NAMES.length, 0.2 + (0.8 * (i + 1)) / NAMES.length);
     let [x, y] = spots[name];
     if (name === 'iso') {
       if (k !== scale) {
@@ -168,13 +264,28 @@ export function* technicalSheet(mesh: Mesh, o: TechnicalSheet, pen: number, lang
       // Schräg gesehen liegt die Mitte des Modells nicht in der Mitte des Bildes.
       x -= ((isoBox.minX + isoBox.maxX) / 2) * k;
       y -= ((isoBox.minY + isoBox.maxY) / 2) * k;
-    } else strokes.push(...move(plan.marks[name], x, y));
+    } else strokes.push(...move([...plan.marks[name].strokes, ...inkOf(plan.marks[name].notes, (id) => o.put?.has(id) === true, false)], x, y));
     strokes.push(...move(r.strokes, x, y));
-    views.push({ name, x, y, box: r.box });
+    placed.push({ name, x, y, box: r.box, half: name === 'iso' ? [(iw * k) / 2, (ih * k) / 2] : [(sizes[name][0] * k) / 2, (sizes[name][1] * k) / 2] });
   }
   if (o.frame) strokes.push(rect(0, 0, o.w, o.h));
   if (plan.titled) strokes.push(...titleBlock(o.w - title.w, o.h - title.h, title.w, title.h, o.text, scale, o.method, lang, lettering));
-  return { strokes, scale, isoScale, tooLarge: o.scale !== null && !wanted, views };
+  const shown = plan.marks;
+  const dims = list.map((m): SheetDim => {
+    const { notes } = shown[m.view];
+    const [x, y] = spots[m.view];
+    const ink = notes.dims.get(m.id);
+    const leader = notes.leaders.find((l) => l.ids.includes(m.id));
+    const strokes = ink ? [...ink, ...(leader?.strokes ?? [])] : [];
+    const leads = leader?.ids[0] ?? m.id;
+    const text = notes.texts.find((t) => t.id === leads)?.rect;
+    const main = ink?.[0] ?? [];
+    const [a, b] = m.shape.type === 'angle' ? [main[main.length >> 1], main[main.length >> 1]] : [main[0], main.at(-1)];
+    const at: Point = m.shape.type === 'note' && text ? [x + text.x + text.w / 2, y + text.y + text.h / 2] : a && b ? [x + (a[0] + b[0]) / 2, y + (a[1] + b[1]) / 2] : [x, y];
+    return { id: m.id, kind: m.kind, what: m.what, text: m.text, count: m.count, view: m.view, state: ink ? 'shown' : o.off?.has(m.id) ? 'off' : 'crowded', strokes: move(strokes, x, y), at, leads };
+  });
+  for (const id of own.lost) dims.push({ id, kind: 'distance', what: 'own', text: '', count: 1, view: 'front', state: 'lost', strokes: [], at: [0, 0], leads: id });
+  return { strokes, scale, isoScale, tooLarge: o.scale !== null && !wanted, views: placed, dims, annotations: { front: shown.front.notes, side: shown.side.notes, top: shown.top.notes }, title: plan.titled ? { x: o.w - title.w, y: o.h - title.h, w: title.w, h: title.h } : null };
 }
 
 /** Platz für den eigenen Maßstab unter der Raumansicht. */
@@ -183,8 +294,14 @@ interface Plan {
   s: number;
   isoScale: number;
   spots: Spots;
-  marks: Record<Ortho, Stroke[]>;
+  marks: Record<Ortho, Marks>;
   titled: boolean;
+  /** So viele Maße fehlen. */
+  missing: number;
+}
+interface Marks {
+  strokes: Stroke[];
+  notes: Annotation;
 }
 
 /** Pfeil auf die Vorderansicht zu, mit dem Buchstaben der frei stehenden Ansicht. */
@@ -192,40 +309,6 @@ function viewArrow(tip: number, y: number, dir: 1 | -1, lettering: Lettering): S
   const t = lettering('A', LABEL);
   const tail = tip - dir * 9;
   return [line(tail, y, tip, y), line(tip - dir * 3, y - 0.9, tip, y, tip - dir * 3, y + 0.9), ...move(t.strokes, (tail + tip) / 2 - t.width / 2, y - LABEL - 1.6)];
-}
-
-/** Maßlinie parallel zu a–b im Abstand `off` (positiv = rechts der Laufrichtung, y nach unten gerechnet). */
-export function dimension(a: Point, b: Point, off: number, label: string, pen: number, lettering: Lettering): Stroke[] {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const u: Point = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-  const n: Point = [-u[1] * Math.sign(off), u[0] * Math.sign(off)];
-  const reach = Math.abs(off);
-  const put = (along: number, away: number): Point => [a[0] + u[0] * along + n[0] * away, a[1] + u[1] * along + n[1] * away];
-  const out: Stroke[] = [
-    [put(0, 1), put(0, reach + 1.5)],
-    [put(l, 1), put(l, reach + 1.5)],
-  ];
-  const text = lettering(label, TEXT);
-  const arrow = Math.max(2.4, pen * 5);
-  // Passen Pfeile und Zahl nicht dazwischen, zeigen die Pfeile von außen und die Zahl steht daneben.
-  const inside = l > arrow * 2 + 1.5;
-  const roomy = l > text.width + 1.5;
-  const head = (at: number, dir: number): Stroke => [put(at + dir * arrow, reach + arrow * 0.17), put(at, reach), put(at + dir * arrow, reach - arrow * 0.17)];
-  const from = inside ? 0 : -arrow * 1.8;
-  const to = inside ? l : l + arrow * 1.8 + (roomy ? 0 : text.width + 1);
-  out.push([put(from, reach), put(to, reach)], head(0, inside ? 1 : -1), head(l, inside ? -1 : 1));
-  // Lesbar von unten oder von rechts; die Zahl steht über der Linie.
-  const upright = Math.abs(u[0]) > Math.abs(u[1]);
-  const mid = put(roomy ? l / 2 : l + arrow * 1.8 + text.width / 2 + 0.5, reach);
-  const turned = text.strokes.map((s) =>
-    s.map(([x, y]): Point => {
-      const lx = x - text.width / 2;
-      const ly = y - TEXT - 1.1;
-      return upright ? [mid[0] + lx, mid[1] + ly] : [mid[0] + ly, mid[1] - lx];
-    }),
-  );
-  out.push(...turned);
-  return out;
 }
 
 function sectionMarks(x: number, y0: number, y1: number, dir: 1 | -1, pen: number, lettering: Lettering): Stroke[] {
@@ -267,7 +350,7 @@ function titleBlock(
   const cell = (i: number, name: string, value: string): void => {
     const room = (cols[i + 1] ?? w) - cols[i]! - 3;
     fit(name, x + cols[i]! + 1.5, y + split + 1.5, 1.8, room);
-    fit(value, x + cols[i]! + 1.5, y + split + 5.2, 3, room);
+    fit(value, x + cols[i]! + 1.5, y + split + (h - split) * 0.49, 3, room);
   };
   cell(0, de ? 'Gezeichnet' : 'Drawn by', text.author);
   cell(1, de ? 'Datum' : 'Date', text.date);
