@@ -7,6 +7,7 @@ import { outlineOf, outsideOf, thickenStrokes } from '../bold.ts';
 import { penTitle } from '../pens.ts';
 import { itemStroke } from '../edit.ts';
 import { svgStrokes } from '../svg/index.ts';
+import { faceLettering } from '../text/lettering.ts';
 import { layoutText, type TextLayout } from '../text/layout.ts';
 import { traceImage } from '../trace/auto.ts';
 import { photoStrokes } from '../trace/styles.ts';
@@ -49,7 +50,9 @@ export function inkWidth(l: LayerBase & TextLayer): number {
 export const layoutLayer = (l: LayerBase & TextLayer, face: FontFace, paper: Paper): TextLayout => layoutText(l, face, rulingFor(l, paper), l.frame ? inkWidth(l) : 0);
 
 /** Zeichnet eine Ebene in ihren eigenen Koordinaten (mm, ohne Lage, Drehung und Größe). */
-export const drawLayer = (layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing => withInk(drawContent(layer, paper, src, onProgress), layer);
+export const drawLayer = (layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing => withInk(mirror(drawContent(layer, paper, src, onProgress), layer), layer);
+
+const mirror = (d: LayerDrawing, layer: Layer): LayerDrawing => (layer.mirrored ? { ...d, groups: d.groups.map((g) => ({ ...g, strokes: mapStrokes(g.strokes, ([x, y]) => [d.w - x, y]) })) } : d);
 
 function drawContent(layer: Layer, paper: Paper, src: Sources, onProgress?: (done: number) => void): LayerDrawing {
   const penWidth = layer.pen.width / layer.transform.scale;
@@ -77,7 +80,8 @@ function drawContent(layer: Layer, paper: Paper, src: Sources, onProgress?: (don
     case 'generator': {
       const input = layer.assetId ? src.asset(layer.assetId) : undefined;
       if (layer.assetId && !input) return { ...EMPTY, unavailable: 'asset' };
-      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full' }, onProgress) };
+      const face = layer.fontId ? src.font(layer.fontId) : undefined;
+      return { ...EMPTY, ...generate(layer.generator, layer.params, { penWidth: layer.pen.width, input: input ?? null, quality: src.preview ? 'preview' : 'full', ...(layer.lang && { lang: layer.lang }), ...(face && { lettering: faceLettering(face) }) }, onProgress) };
     }
     case 'path': {
       const groups = new Map<string | null, StrokeGroup>();

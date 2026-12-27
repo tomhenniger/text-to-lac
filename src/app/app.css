@@ -74,7 +74,7 @@
 .ui-pro-menu .ui-find > kbd { margin-left: auto; }
 .ui-pro-options { grid-area: o; position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; white-space: nowrap; }
 .ui-pro-options > .ui-tool-sign { display: grid; place-items: center; width: var(--mass-werkzeugleiste); height: 100%; border-right: 1px solid var(--color-linie); flex: none; }
-.ui-pro-options > .ui-opts { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; }
+.ui-pro-options > .ui-opts { display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; }
 .ui-pro-options > .ui-end { margin-left: auto; display: flex; gap: 2px; }
 .ui-group { display: flex; align-items: center; gap: 2px; }
 .ui-sep { width: 1px; height: 20px; background: var(--color-linie); flex: none; }
@@ -97,6 +97,8 @@
 .ui-pro-status > .ui-end { margin-left: auto; border: 0; }
 .ui-pro-status > .ui-ok > svg { color: var(--color-akzent-text); }
 .ui-pro-status > .ui-bad { color: var(--color-fehler); }
+@media (max-width: 999px) { .ui-pro { --breite: var(--mass-werkzeugleiste) !important; } }
+.ui-pro-docks[data-narrow] { align-items: center; padding-top: 6px; gap: 2px; background: var(--color-flaeche) !important; }
 @media (max-width: 1240px) { .ui-pro-menu > .ui-mid, .ui-pro-options .ui-wide { display: none; } }
 @media (max-width: 900px) { .ui-pro-menu .ui-find { width: 44px; } .ui-pro-menu .ui-find > :not(svg) { display: none; } .ui-pro-status > .ui-spare { display: none; } }
 @media (pointer: coarse) {
