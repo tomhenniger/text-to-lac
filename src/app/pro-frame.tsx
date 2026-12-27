@@ -94,19 +94,27 @@ function OptionsRow() {
   const label = useLabel();
   const id = useTool((s) => s.id);
   const tool = TOOLS.find((x) => x.id === id);
-  const Options = tool?.options;
+  // Die alten Optionen blenden aus, während die neuen schon bedienbar sind.
+  const [shown, setShown] = useState([id]);
+  if (shown[0] !== id) setShown([id, shown[0]!]);
   return (
     <div className="ui-pro-options ui-edge" data-side="top" role="toolbar" aria-label={t.options(tool ? label(tool.label) : '')}>
       <span className="ui-tool-sign">{tool && <Icon name={tool.icon} size={18} />}</span>
-      <div key={id} className="ui-opts ui-swap">
-        {Options && (
-          <Boundary small>
-            <Suspense fallback={null}>
-              <Options />
-            </Suspense>
-          </Boundary>
-        )}
-      </div>
+      {shown.map((one, i) => {
+        const Options = TOOLS.find((x) => x.id === one)?.options;
+        const old = i > 0;
+        return (
+          <div key={one} className="ui-opts ui-swap" data-old={old || undefined} inert={old} onAnimationEnd={() => old && setShown((s) => s.slice(0, 1))}>
+            {Options && (
+              <Boundary small>
+                <Suspense fallback={null}>
+                  <Options />
+                </Suspense>
+              </Boundary>
+            )}
+          </div>
+        );
+      })}
       <div className="ui-end">
         <UndoRedo />
       </div>

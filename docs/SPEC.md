@@ -357,6 +357,8 @@ Angreifbar sind hier fremde Dateien (geteilte Schriften, Projekte, SVG, STL, Bil
 5. **Lieferkette**: exakte Versionen, Lockfile, keine Installationsskripte, Actions auf Commit-SHA gepinnt,
    minimale Rechte, Dependabot, CodeQL, `pnpm audit` in der CI, `SECURITY.md`, `THIRD_PARTY.md`.
 6. **Daten**: IndexedDB statt localStorage, `navigator.storage.persist()`, Gesamtsicherung als Datei.
+   Ausnahme: Bedienungseinstellungen (Thema, Sprache, Modus, Lineale, Bereiche) liegen in `localStorage` unter
+   `handschrift-bedienung`, weil sie vor dem ersten Bild gelesen werden müssen. Darin steht nichts vom Inhalt.
    v1-Daten (`hw_fonts`, Studio-Autospeicher) werden beim ersten Start übernommen und nicht gelöscht;
    alte `.handschrift` und `.handschrift.json` bleiben importierbar.
 

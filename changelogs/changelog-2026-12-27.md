@@ -1,6 +1,7 @@
 # Changelog 27.12.2026
 
-Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1 liegt unter `legacy/`.
+Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Oberfläche; einzelne Bildschirme
+(Export, Erfassen, Plattenfoto, Nachzeichnen, Generatoren) folgen. v1 liegt unter `legacy/`.
 
 ## Neue Features
 
@@ -18,6 +19,14 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - **Neue Generatoren:** Höhenlinien, Strömungsfeld, Gebirgslinien, Truchet-Kacheln, Voronoi-Zellen, Mandala, Harmonograph, Pflanzen, Umschläge und Karten.
 - **QR-Codes** in vier Füllarten. Ist der Code für den Stift zu klein, nennt die App die Mindestgröße.
 - **Alle Generatoren** haben zwei bis vier fertige Voreinstellungen.
+- **Neue Oberfläche:** einfacher Modus mit Startbildschirm und Pro-Modus mit Werkzeugen, Ebenen, Stiften und Verlauf. Umschalten behält Blatt und Arbeit.
+- **Zeichenfläche** mit Schwenken und Zoomen per Maus, Trackpad, Fingern und Stift, Linealen, Hilfslinien, Einrasten und Griffen, flüssig auch bei 50.000 Punkten.
+- **Befehlssuche** (⌘K), Menüs und Tastenkürzel, Dateien per Ziehen, Ebenen kopieren und einsetzen.
+- Deutsch und Englisch, helles und dunkles Thema, beides ohne Neuladen.
+
+## UI-Änderungen
+
+- Alle Bausteine nach den neuen Entwürfen, mit Tastatur, Screenreader, Touch-Größen und Rücksicht auf „weniger Bewegung“.
 
 ## Bugfixes
 
@@ -33,3 +42,4 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - Automatische Prüfung und Ausrollen über GitHub Actions, Dependabot, CodeQL, `SECURITY.md`, `THIRD_PARTY.md`.
 - Alte 3D-Projekte behalten ihre Drehung.
 - Schnittstellen und Messwerte: `docs/ENGINE-GENERATOREN.md`.
+- Bausteine und Aufbau der Oberfläche: `docs/UI.md`.
