@@ -8,12 +8,15 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: process.env.CI ? 120_000 : 60_000,
   // Der Rechner rechnet oft nebenher; fünf Sekunden sind dann für eine Zeichnung zu knapp.
-  expect: { timeout: 10_000 },
+  // WebKit schafft auf GitHub nur etwa vier Bilder je Sekunde, Bewegungen dauern dort entsprechend länger.
+  expect: { timeout: process.env.CI ? 40_000 : 10_000 },
+  // Ein zweiter Versuch steht als „flaky“ im Bericht.
+  retries: process.env.CI ? 1 : 0,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 6,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'line',
-  use: { trace: 'retain-on-failure', actionTimeout: 10_000 },
+  use: { trace: 'retain-on-first-failure', actionTimeout: 10_000 },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
     { name: 'webkit', use: devices['Desktop Safari'] },

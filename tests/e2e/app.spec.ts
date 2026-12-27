@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { APP, expect, test } from './fixtures.ts';
+import { still } from './helpers.ts';
 
 const BRIEF = fileURLToPath(new URL('../fixtures/brief.handschrift', import.meta.url));
 const nb = '\u00a0';
@@ -34,7 +35,7 @@ for (const theme of ['hell', 'dunkel'] as const)
       const check = async (): Promise<void> => {
         // Mitten in einer Blende stimmen die Kontraste nicht.
         await settled(page);
-        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+        await still(page);
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
       };

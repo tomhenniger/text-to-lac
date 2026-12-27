@@ -12,6 +12,7 @@ import { createProofSheet } from '../../src/engine/proof/sheet.ts';
 import { complete, handLines, ownFont, proofPhoto } from '../support/proof.ts';
 import { filled, request } from '../support/page.ts';
 import { APP, expect, test } from './fixtures.ts';
+import { still } from './helpers.ts';
 import { tabThrough } from './keyboard.ts';
 import { handOf, writeAt, writeCells } from './pen.ts';
 
@@ -30,7 +31,7 @@ const axe = async (page: Page): Promise<void> => {
   // Beide Themen je Ansicht; das Thema hängt nur an diesem Attribut.
   for (const now of theme === 'dunkel' ? ['hell', 'dunkel'] : ['dunkel', 'hell']) {
     await page.locator('html').evaluate((el, v) => el.setAttribute('data-theme', v), now);
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await still(page);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${now}, ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   }

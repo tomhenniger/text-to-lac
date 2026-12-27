@@ -37,10 +37,15 @@ export function recipeFile(text: string): File {
   return { name: 'rezept.handschrift', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'handschrift-project', version: 2, savedAt: '2026-12-27T00:00:00.000Z', docs: [doc], fonts: [], assets: [] })) };
 }
 
+/** Alle Blenden stehen. Erst zwei Bilder abwarten: Was sich eben geändert hat, beginnt seine Blende mit dem nächsten Bild. */
+export const still = async (page: Page): Promise<void> => {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+};
 /** Keine ernsten Befunde von axe, sobald alle Blenden stehen. */
 export async function accessible(page: Page): Promise<void> {
   await settled(page);
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+  await still(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 }
