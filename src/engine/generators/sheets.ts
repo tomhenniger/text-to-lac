@@ -1,7 +1,7 @@
 import { type Box, clipSegment, mapStrokes } from '../geometry.ts';
 import { bool, flag, label as L, num, number, select, str } from '../params.ts';
 import type { Point, Stroke } from '../types.ts';
-import { drawing, sizeParam } from './common.ts';
+import { decimal, decimalParam, drawing, sizeParam } from './common.ts';
 import type { Generator } from './types.ts';
 
 const DOT = 0.15;
@@ -82,6 +82,7 @@ export const pentest: Generator = {
     number('gap', L('Abstand', 'Gap'), 4, 20, 1, 8, 'mm', { v1: 'ptGap' }),
     bool('marks', L('Passkreuze in den Ecken', 'Registration marks'), true, { v1: 'ptRegistration' }),
     bool('serpentine', L('Füllung in einem Zug', 'Fill in one stroke'), true, { v1: 'ptSerpentine' }),
+    decimalParam(),
   ],
   presets: [
     { id: 'full', label: L('Ausführlich', 'Full'), values: { size: 160, square: 18, rings: 5 } },
@@ -109,7 +110,7 @@ export const pentest: Generator = {
         const run: Stroke = [[cx, y + inset], [cx, y + square - inset]];
         return i % 2 ? run.reverse() : run;
       });
-      out.push(...(flag(p, 'serpentine') ? [lines.flat()] : lines), ...mapStrokes(lettering(s.toFixed(1).replace('.', ','), 2.6).strokes, ([px, py]) => [x + px, y + square + 2 + py]));
+      out.push(...(flag(p, 'serpentine') ? [lines.flat()] : lines), ...mapStrokes(lettering(decimal(s.toFixed(1), p), 2.6).strokes, ([px, py]) => [x + px, y + square + 2 + py]));
       x += square + between;
     }
     y += square + 5 + gap;

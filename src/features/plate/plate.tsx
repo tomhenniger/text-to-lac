@@ -426,19 +426,23 @@ function Ready({ plate, onFresh, onAsk }: { plate: Plate; onFresh: () => void; o
               {loose ? <Fact icon="info" title={t.looseTitle} text={t.looseText} /> : (sheet ?? reading).error !== null && <Fact icon={reading.ask.includes('mat') ? 'warnung' : 'ort'} title={t.accurate(f.unit(f.number(Math.max((sheet ?? reading).error!, 0.1), 1), 'mm'))} text={reading.ask.includes('mat') ? label(PLATE_QUESTIONS.mat) : t.from} />}
               <div className="plate-ways">
                 {!loose && (
-                  <Button size="md" onClick={adjust}>
-                    {t.adjust}
-                  </Button>
+                  <div>
+                    <Button size="md" onClick={adjust}>
+                      {t.adjust}
+                    </Button>
+                    {sheet && !texted.length && <IconButton icon="drehen" size="md" label={t.turnSheet} onClick={() => run(turnSheet(at))} />}
+                  </div>
                 )}
-                {sheet && !loose && !texted.length && <IconButton icon="drehen" size="md" label={t.turnSheet} onClick={() => run(turnSheet(at))} />}
-                {!loose && (
-                  <Button variant="ghost" size="md" onClick={() => onAsk({ kind: 'sheet', i: sheets.length, corners: EDGE })}>
-                    {t.missing}
+                <div>
+                  {!loose && (
+                    <Button variant="ghost" size="md" onClick={() => onAsk({ kind: 'sheet', i: sheets.length, corners: EDGE })}>
+                      {t.missing}
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="md" onClick={onFresh}>
+                    {t.fresh}
                   </Button>
-                )}
-                <Button variant="ghost" size="md" onClick={onFresh}>
-                  {t.fresh}
-                </Button>
+                </div>
               </div>
             </div>
           )}

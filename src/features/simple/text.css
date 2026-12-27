@@ -55,4 +55,4 @@
 
 @media (max-height: 860px) and (min-width: 1001px) { .text-words .ui-area { --rows: 5 !important; } }
 @media (min-width: 641px) and (max-width: 1000px) { .text-words .ui-area { --rows: 14 !important; } }
-@media (max-width: 640px) { .text-place > .ui-truncate { display: none; } .ui-below > .text-place { flex: none; } }
+@media (max-width: 640px) { .ui-below > .text-place { flex: none; } }

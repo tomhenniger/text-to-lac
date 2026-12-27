@@ -30,7 +30,7 @@ export async function openBrief(page: Page, settings: Settings = {}): Promise<vo
 export function recipeFile(text: string): File {
   const layer = {
     id: 'rezept', name: 'Rezept', visible: true, locked: false, transform: { x: 25, y: 12, scale: 1, rotation: 0 }, pen: { color: '#23408f', width: 0.5 }, process: 'draw',
-    type: 'text', text, fontId: 'EMSAllure', size: 5, width: null, align: 'left', lineHeight: 1.8, letterSpacing: 0, wordSpacing: 0, slant: 0, connect: 0, seed: 1, onRuling: false, arrange: 'lines',
+    type: 'text', text, fontId: 'EMSAllure', size: 5, width: null, align: 'left', lineHeight: 1.8, letterSpacing: 0, wordSpacing: 1, slant: 0, connect: 0, seed: 1, onRuling: false, arrange: 'lines',
     variation: { rotation: 0, size: 0, baseline: 0, spacing: 0, drift: 0, wobble: 0, slant: 0 }, circle: { radius: 30, inside: false, repeat: false }, lineOffsets: [], glyphOverrides: [],
   };
   const doc = { format: 'handschrift-doc', version: 2, id: 'rezept', name: 'Rezept', paper: { preset: 'A4', w: 210, h: 297, ruling: 'none', rulingSpacing: 9, rulingTop: 20, matX: 45, matY: 1.5 }, machine: 'A2L', resolution: 4, layers: [layer], underlay: null };

@@ -1,5 +1,5 @@
 import { bbox, mapStrokes } from '../geometry.ts';
-import { label as L, number, type NumberParam, type Param } from '../params.ts';
+import { label as L, number, type NumberParam, type Param, type ParamValues, select, type SelectParam } from '../params.ts';
 import type { Drawing, Point, Stroke } from '../types.ts';
 
 export const sizeParam = (def = 120): NumberParam => number('size', L('Größe', 'Size'), 5, 300, 1, def, 'mm', { v1: 'inpSize' });
@@ -22,6 +22,10 @@ export const sizeParams = (w = 180, h = 180): Param[] => [
 export const seedParam: Param = number('seed', L('Startwert', 'Seed'), 1, 9999, 1, 1, '', {
   hint: L('Anderer Wert, anderes Bild; gleicher Wert, gleiches Bild.', 'Different value, different picture; same value, same picture.'),
 });
+
+/** Neue Zeichnungen folgen der Schreibsprache (`startValues`), gespeicherte behalten das Komma. */
+export const decimalParam = (extra: Pick<Param, 'visibleIf'> = {}): SelectParam => select('lang', L('Dezimalzeichen', 'Decimal mark'), [['de', 'Komma: 0,5', 'Comma: 0,5'], ['en', 'Punkt: 0.5', 'Point: 0.5']], 'de', extra);
+export const decimal = (n: string, p: ParamValues): string => (p.lang === 'en' ? n : n.replace('.', ','));
 
 export const rectangle = (x: number, y: number, w: number, h: number): Stroke => [
   [x, y],

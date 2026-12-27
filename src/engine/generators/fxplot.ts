@@ -5,7 +5,7 @@ import { thicken } from '../linking.ts';
 import { layOver, type Shape } from '../overlap.ts';
 import { bool, flag, label as L, num, number, str, text } from '../params.ts';
 import type { Point, Stroke } from '../types.ts';
-import { drawing, sizeParam } from './common.ts';
+import { decimal, decimalParam, drawing, sizeParam } from './common.ts';
 import type { Generator } from './types.ts';
 
 type Fn = (x: number) => number;
@@ -137,6 +137,7 @@ export const fxplot: Generator = {
     sizeParam(),
     bool('axes', L('Achsen, Gitter und Teilstriche', 'Axes, grid and ticks'), true, { v1: 'inpFxAxes' }),
     bool('numbers', L('Achsen beschriften', 'Label the axes'), true, { visibleIf: { key: 'axes', in: [true] } }),
+    decimalParam({ visibleIf: { key: 'axes', in: [true] } }),
     number('weight', L('Strichstärke des Graphen', 'Graph weight'), 1, 3, 1, 3, '×'),
   ],
   presets: [
@@ -176,7 +177,7 @@ export const fxplot: Generator = {
       const vertical = ticks(x0, x1, gx);
       const horizontal = ticks(lo, hi, gy);
       if (flag(p, 'numbers')) {
-        const name = (v: number, step: number): string => v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))).replace('.', ',');
+        const name = (v: number, step: number): string => decimal(v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))), p);
         const foot = Math.max(0, Math.min(h, Y(0)));
         const side = Math.max(0, Math.min(w, X(0)));
         for (const v of vertical) if (Math.abs(v) > gx / 2) labels.push({ x: X(v), y: foot, text: name(v, gx), below: true });

@@ -35,7 +35,9 @@
 .plate-facts { display: grid; gap: 16px; border-top: 1px solid var(--color-linie); padding-top: 16px; }
 .plate-fact { display: flex; gap: 10px; align-items: flex-start; }
 .plate-fact > .ui-icon { color: var(--color-akzent-text); margin-top: 3px; flex: none; }
-.plate-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.plate-ways { display: grid; gap: 8px; }
+.plate-ways > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.plate-ways > :last-child { margin-left: -14px; }
 .plate-left { align-self: flex-start; margin-left: -12px; }
 
 /* Auf dem Foto gelten feste Farben: Es ist in beiden Themen gleich dunkel. */

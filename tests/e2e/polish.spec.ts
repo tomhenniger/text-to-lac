@@ -1,0 +1,146 @@
+import type { Locator, Page } from '@playwright/test';
+import { encodePng } from '../../src/engine/imaging/png.ts';
+import { ownFont } from '../support/proof.ts';
+import { photographPlate } from '../support/plate.ts';
+import { SCENES } from '../support/plate-scenes.ts';
+import { APP, expect, test } from './fixtures.ts';
+import { open, openBrief, settled } from './helpers.ts';
+
+/** Was man nur sieht: Es passt hinein, steht in einer Zeile und ist nicht gestaucht. */
+
+test.use({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
+
+const box = async (l: Locator) => (await l.boundingBox())!;
+const inside = (page: Page, l: Locator): Promise<void> =>
+  expect(async () => {
+    const [b, v] = [await box(l), page.viewportSize()!];
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(v.width + 0.5);
+  }).toPass({ timeout: 5000 });
+const over = (l: Locator): Promise<number> => l.evaluate((e) => e.scrollHeight - e.clientHeight);
+
+test('Pro: Eigenschaften bekommen den Platz, den wenige Ebenen übrig lassen', async ({ page }, info) => {
+  await open(page, { mode: 'pro' });
+  await page.keyboard.press('u');
+  await page.getByRole('button', { name: 'Höhenlinien' }).click();
+  await page.getByRole('button', { name: 'QR-Code' }).click();
+  await expect(page.getByRole('treegrid').getByRole('row')).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: info.outputPath('pro.png') });
+  const [layers, rows] = [page.locator('[data-dock="middle"] > .ui-panel-body'), page.getByRole('treegrid')];
+  // Nur so hoch wie nötig, solange darüber gescrollt werden muss.
+  if ((await over(page.locator('[data-dock="top"] > .ui-panel-body'))) > 0) expect((await box(layers)).height).toBeLessThan((await box(rows)).height + 8);
+});
+
+test('Pro auf dem iPad quer: Der leere Ebenen-Bereich zeigt seinen Knopf ganz', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale: 'de-DE' });
+  const page = await context.newPage();
+  await open(page, { mode: 'pro' });
+  await expect(page.getByRole('button', { name: 'Datei öffnen' })).toBeVisible();
+  // Nur WebKit und Chromium mit Berührung melden einen groben Zeiger.
+  expect(await over(page.locator('[data-dock="middle"] > .ui-panel-body'))).toBeLessThanOrEqual(0);
+  await context.close();
+});
+
+for (const lang of ['de', 'en'] as const)
+  test(`Pro auf dem iPad hochkant: Das Suchfeld ist lesbar, ${lang}`, async ({ browser }, info) => {
+    const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, locale: 'de-DE' });
+    const page = await context.newPage();
+    await open(page, { mode: 'pro', lang });
+    const find = page.locator('.ui-find');
+    await page.screenshot({ path: info.outputPath('hoch.png') });
+    expect((await box(find)).width).toBeGreaterThan(110);
+    expect(await find.locator('span').evaluate((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).clipPath === 'none')).toBe(true);
+    const menus = await box(page.getByRole('menubar'));
+    expect(menus.x + menus.width).toBeLessThanOrEqual((await box(find)).x);
+    await inside(page, page.getByRole('button', { name: /^(Exportieren|Export)$/ }));
+    await context.close();
+  });
+
+const font = async (minimum: boolean) => {
+  const all = await ownFont('EMSNixish', { minimum });
+  return { ...all, glyphs: all.glyphs.filter((g) => /^[\p{L}\p{N}\p{P}\p{S}]+$/u.test(g.key)) };
+};
+for (const lang of ['de', 'en'] as const)
+  test(`Prüfen passt auf 1440 × 900, die Knöpfe stehen in einer Zeile, ${lang}`, async ({ page }, info) => {
+    await open(page, { lang, writingLang: lang }, '?ansicht=erfassen&schritt=schriften');
+    const loads = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: /Aus Datei laden|Load from file/ }).click();
+    await (await loads).setFiles([{ name: 'hand.handschrift.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(await font(true))) }]);
+    await page.getByRole('button', { name: /Meine Handschrift/ }).first().waitFor();
+    await page.goto(`${APP}/app/?ansicht=erfassen&schritt=pruefen&font=own-EMSNixish`);
+    const detail = page.locator('.cap-detail');
+    if (!(await detail.isVisible().catch(() => false))) {
+      await page.goto(`${APP}/app/?ansicht=erfassen&schritt=schriften`);
+      await page.getByRole('button', { name: /^(Ansehen|Review|Prüfen|Look)/ }).first().click();
+    }
+    await expect(detail.locator('.cap-further')).toBeVisible();
+    await expect(detail.locator('.cap-try path').first()).toBeAttached();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: info.outputPath('pruefen.png') });
+    expect(await over(detail)).toBeLessThanOrEqual(0);
+    const tops = await detail.locator('.cap-pair > button').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(tops.length).toBe(3);
+    expect(new Set(tops).size).toBe(1);
+  });
+
+for (const lang of ['de', 'en'] as const)
+  test(`Platte: Kein Knopf steht allein in einer zweiten Zeile, ${lang}`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await open(page, { lang }, '?ansicht=platte');
+    const buffer = Buffer.from(await encodePng(photographPlate(SCENES.find((s) => s.id === 'gedreht')!.shot).image));
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('.ui-photo-drop button').last().click();
+    await (await chooser).setFiles({ name: 'platte.png', mimeType: 'image/png', buffer });
+    await expect(page.locator('.plate-ways')).toBeVisible({ timeout: 40_000 });
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('platte.png') });
+    const rows = new Map<number, number>();
+    for (const y of await page.locator('.plate-ways button').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().bottom)))) rows.set(y, (rows.get(y) ?? 0) + 1);
+    expect(rows.size === 1 || Math.min(...rows.values()) > 1, JSON.stringify([...rows])).toBe(true);
+  });
+
+for (const lang of ['de', 'en'] as const)
+  test(`Telefon, Text schreiben: Alle drei Knöpfe unter dem Blatt sind ganz zu sehen, ${lang}`, async ({ browser }, info) => {
+    for (const width of [390, 360]) {
+      const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, locale: 'de-DE' });
+      const page = await context.newPage();
+      await open(page, { mode: 'simple', lang });
+      await page.getByRole('button', { name: /Text schreiben|Write text/ }).click();
+      await settled(page);
+      await page.getByLabel(/^(Dein Text|Your text)$/).fill('Hallo');
+      await page.screenshot({ path: info.outputPath(`telefon-${width}.png`) });
+      const knobs = page.locator('.ui-below > .ui-field:visible');
+      await expect(knobs).toHaveCount(3);
+      for (const k of await knobs.all()) {
+        await inside(page, k);
+        // Ein Knopf ohne Wort und ohne Symbol ist nur ein leeres Kästchen.
+        expect(await k.evaluate((e) => Math.max(...[...e.querySelectorAll('span, svg:not(.ui-chevron)')].map((s) => s.getBoundingClientRect().width)))).toBeGreaterThan(14);
+        expect(await k.evaluate((e) => [...e.querySelectorAll('span')].filter((s) => s.offsetWidth > 0 && s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).overflowX !== 'visible').map((s) => s.textContent))).toEqual([]);
+      }
+      await context.close();
+    }
+  });
+
+test('Alte Adresse zum Zeichnen führt zum Stift', async ({ page }) => {
+  await page.goto(`${APP}/app/misc.html?tool=pen`);
+  await expect(page.getByRole('radio', { name: 'Stift', exact: true })).toHaveAttribute('aria-checked', 'true');
+  expect(new URL(page.url()).searchParams.get('tool')).toBeNull();
+});
+test('Alte Adresse für SVG bietet an, eine zu öffnen', async ({ page }) => {
+  await page.goto(`${APP}/app/misc.html?tool=svg`);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'SVG öffnen' }).click();
+  await (await chooser).setFiles({ name: 'kreis.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="#000"/></svg>') });
+  await expect(page.locator('.ui-sheet')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Höhenlinien' })).toHaveCount(0);
+});
+
+test('Ohne Konsolenfehler: der Brief in beiden Modi', async ({ page }, info) => {
+  await openBrief(page, { mode: 'simple' });
+  await page.screenshot({ path: info.outputPath('brief-einfach.png') });
+  await page.getByRole('radio', { name: 'Pro' }).or(page.getByRole('button', { name: 'Pro', exact: true })).first().click();
+  await settled(page);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath('brief-pro.png') });
+});
