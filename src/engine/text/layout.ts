@@ -3,7 +3,10 @@ import { type Box, bbox, dist, strokeLength, subdivide } from '../geometry.ts';
 import { rngAt, spread } from '../rng.ts';
 import { isWordKey } from '../template/charset.ts';
 import type { FontFace } from '../font/face.ts';
-import type { Glyph, GlyphPosition, Point, Stroke, TextLayer } from '../types.ts';
+import { penKey } from '../pens.ts';
+import type { Glyph, GlyphPosition, Pen, Point, Stroke, TextLayer } from '../types.ts';
+import { inFrame, type Room } from './frame.ts';
+import { assignPens, penAt, textChars } from './marks.ts';
 
 /** Ersatz für typografische Zeichen, die eine Schrift oft nicht hat. */
 const SUBSTITUTE: ReadonlyMap<string, string> = new Map([
@@ -21,6 +24,8 @@ export interface PlacedGlyph {
   strokes: Stroke[];
   /** Fläche zum Antippen: Vorschub mal Zeilenhöhe, auch bei schmalen Zeichen greifbar. */
   box: Box;
+  /** Eigener Stift der Stelle oder der Automatik, null = der Stift der Ebene. */
+  pen: Pen | null;
 }
 export interface PlacedLine {
   baseline: number;
@@ -31,9 +36,21 @@ export interface TextLayout {
   glyphs: PlacedGlyph[];
   /** Fertige Stiftwege; verbundene Buchstaben sind hier ein Strich. */
   strokes: Stroke[];
+  /** Dieselben Striche nach Stift getrennt; null = der Stift der Ebene. */
+  groups: { pen: Pen | null; strokes: Stroke[] }[];
   lines: PlacedLine[];
   /** Zeichen ohne Form in der Schrift, in der Reihenfolge ihres Auftretens. */
   missing: string[];
+  /** Gesetzte Versalhöhe, beim Einpassen die gefundene. */
+  size: number;
+  /** Der Text passt nicht in seinen Rahmen. */
+  overflow: boolean;
+  /** Zeichen, die beim Einpassen weggelassen sind, weil sie selbst in lesbarer Mindestgröße nicht hineinpassen. */
+  cut: number;
+  /** Wörter, die mitten im Umbruch zerteilt sind. */
+  broken: number;
+  /** Zeilen, die erst der Umbruch erzeugt hat. */
+  wraps: number;
   w: number;
   h: number;
 }
@@ -59,30 +76,42 @@ interface Item {
 const LETTER = /^[\p{L}\p{M}]$/u;
 const DEG = Math.PI / 180;
 
-/** Setzt Text. Ursprung: linker Rand auf Versalhöhe der ersten Zeile, deren Grundlinie also bei y = size liegt. */
-export function layoutText(t: Omit<TextLayer, 'type'>, face: FontFace, ruling: RulingContext | null = null): TextLayout {
-  const chars = [...t.text.normalize('NFC').replace(/\r\n?/g, '\n')];
+/**
+ * Setzt Text. Ursprung: linker Rand auf Versalhöhe der ersten Zeile, deren Grundlinie also bei y = size liegt; mit
+ * Rahmen dessen linke obere Ecke. `ink` ist die Strichbreite in den Maßen der Ebene, sie zählt nur im Rahmen.
+ */
+export function layoutText(t: Omit<TextLayer, 'type'>, face: FontFace, ruling: RulingContext | null = null, ink = 0): TextLayout {
+  const { frame } = t;
+  return frame && t.width && t.arrange === 'lines' ? inFrame(t, frame, ruling, ink, (x, room) => setText(x, face, ruling, room)) : setText(t, face, ruling, null);
+}
+
+function setText(t: Omit<TextLayer, 'type'>, face: FontFace, ruling: RulingContext | null, room: Room | null): TextLayout {
+  const chars = textChars(t.text);
   const missing = new Set<string>();
   const scale = t.size / face.metrics.cap;
   const paragraphs = shape(chars, t, face, scale, missing);
-  if (t.arrange === 'circle') return onCircle(paragraphs.flat(), t, scale, [...missing]);
+  if (t.arrange === 'circle') return onCircle(paragraphs.flat(), t, scale, [...missing], chars);
 
-  const rows = paragraphs.flatMap((p) => wrap(p, t.width));
+  const side = room?.side ?? 0;
+  const wrapped = paragraphs.map((p) => wrap(p, t.width && Math.max(t.width - 2 * side, 1e-3)));
+  const all = wrapped.flatMap((p) => p.rows);
+  const rows = room ? all.slice(0, room.maxLines) : all;
   const widths = rows.map((r) => r.slice(0, lastInk(r) + 1).reduce((s, i) => s + i.advance, 0));
   const w = t.width ?? Math.max(0, ...widths);
-  const baselineOf = baselines(t, ruling);
+  const baselineOf = baselines(t, ruling, room?.top ?? 0);
   const lines: PlacedLine[] = [];
   const glyphs: PlacedGlyph[] = [];
   const words: PlacedGlyph[][] = [];
   rows.forEach((row, line) => {
     const move = t.lineOffsets.find((o) => o.line === line);
     const width = widths[line]!;
-    const x0 = (t.align === 'center' ? (w - width) / 2 : t.align === 'right' ? w - width : 0) + (move?.dx ?? 0);
+    const x0 = (t.align === 'center' ? (w - width) / 2 : t.align === 'right' ? w - side - width : side) + (move?.dx ?? 0);
     const baseline = baselineOf(line) + (move?.dy ?? 0);
     lines.push({ baseline, x: x0, width });
     const slope = spread(rngAt(t.seed, 7001, line)) * t.variation.drift;
     let x = x0;
     let word: PlacedGlyph[] = [];
+    const from = glyphs.length;
     for (const item of row) {
       if (item.glyph?.strokes.length) {
         const placed = place(item, t, scale, x, baseline + (x - x0 - width / 2) * slope, Math.atan(slope), line);
@@ -96,16 +125,55 @@ export function layoutText(t: Omit<TextLayer, 'type'>, face: FontFace, ruling: R
       x += item.advance;
     }
     if (word.length) words.push(word);
+    if (room && !move) keepInside(glyphs.slice(from), t, room.edge);
   });
-  return { glyphs, strokes: connect(words, t), lines, missing: [...missing], w, h: lines.length ? lines[lines.length - 1]!.baseline + t.size * 0.35 : 0 };
+  assignPens(glyphs, chars, t.pens, t.seed);
+  return {
+    ...grouped(connect(words, t)),
+    glyphs,
+    lines,
+    missing: [...missing],
+    size: t.size,
+    overflow: false,
+    cut: all.slice(rows.length).flat().reduce((n, i) => n + (i.space ? 0 : i.length), 0),
+    broken: wrapped.reduce((n, p) => n + p.broken, 0),
+    wraps: all.length - wrapped.length,
+    w,
+    h: lines.length ? lines[lines.length - 1]!.baseline + t.size * 0.35 : 0,
+  };
+}
+
+type Inked = { pen: Pen | null; stroke: Stroke };
+function grouped(list: readonly Inked[]): Pick<TextLayout, 'groups' | 'strokes'> {
+  const groups = new Map<string, TextLayout['groups'][number]>();
+  for (const { pen, stroke } of list) {
+    const key = pen ? penKey(pen) : '';
+    const g = groups.get(key);
+    if (g) g.strokes.push(stroke);
+    else groups.set(key, { pen, strokes: [stroke] });
+  }
+  return { groups: [...groups.values()], strokes: list.map((x) => x.stroke) };
+}
+
+/** Rückt eine Zeile zurück in den Rahmen, wenn Schwung oder Schräglage sie hinausragen lässt. */
+function keepInside(line: readonly PlacedGlyph[], t: Omit<TextLayer, 'type'>, edge: number): void {
+  const still = line.filter((g) => !t.glyphOverrides.some((o) => o.index === g.index && (o.dx || o.dy)));
+  const b = bbox(still.flatMap((g) => g.strokes));
+  if (!b) return;
+  const dx = b.minX < edge ? edge - b.minX : Math.min(0, Math.max(edge - b.minX, t.width! - edge - b.maxX));
+  if (!dx) return;
+  for (const g of line) {
+    g.strokes = g.strokes.map((s) => s.map(([x, y]): Point => [x + dx, y]));
+    g.box = { ...g.box, minX: g.box.minX + dx, maxX: g.box.maxX + dx };
+  }
 }
 
 const lastInk = (row: readonly Item[]): number => row.reduce((last, i, k) => (i.space ? last : k), -1);
 
-function baselines(t: Omit<TextLayer, 'type'>, ruling: RulingContext | null): (line: number) => number {
-  if (!t.onRuling || !ruling || !(ruling.spacing > 0)) return (line) => t.size + line * t.size * t.lineHeight;
+function baselines(t: Omit<TextLayer, 'type'>, ruling: RulingContext | null, top: number): (line: number) => number {
+  if (!t.onRuling || !ruling || !(ruling.spacing > 0)) return (line) => top + t.size + line * t.size * t.lineHeight;
   const { spacing, offset } = ruling;
-  const first = offset + Math.max(0, Math.ceil((t.size * 0.85 - offset) / spacing)) * spacing;
+  const first = offset + Math.max(0, Math.ceil((top + t.size * 0.85 - offset) / spacing)) * spacing;
   const pitch = Math.max(1, Math.ceil((t.size * 1.05) / spacing)) * spacing;
   return (line) => first + line * pitch;
 }
@@ -115,6 +183,17 @@ function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontF
   const out: Item[][] = [[]];
   const last = new Map<string, number>();
   const letter = (i: number): boolean => LETTER.test(chars[i] ?? '');
+  const pen = penAt(t.pens, chars.length);
+  const known = (key: string): boolean => face.glyphs.has(key) || SUBSTITUTE.has(key);
+  const longest = (i: number, onePen: boolean): number => {
+    let most = Math.min(face.longestKey, chars.length - i);
+    if (onePen) for (let k = 1; k < most; k++) if (pen(i + k) !== pen(i)) most = k;
+    for (let length = most; length > 1; length--) {
+      const candidate = chars.slice(i, i + length).join('');
+      if (face.glyphs.has(candidate) && (!isWordKey(candidate) || (!letter(i - 1) && !letter(i + length)))) return length;
+    }
+    return 1;
+  };
   let row = 0;
   let col = 0;
   for (let i = 0; i < chars.length; ) {
@@ -125,15 +204,11 @@ function shape(chars: readonly string[], t: Omit<TextLayer, 'type'>, face: FontF
       i++;
       continue;
     }
-    let length = Math.min(face.longestKey, chars.length - i);
-    let key = chars[i]!;
-    for (; length > 1; length--) {
-      const candidate = chars.slice(i, i + length).join('');
-      if (face.glyphs.has(candidate) && (!isWordKey(candidate) || (!letter(i - 1) && !letter(i + length)))) {
-        key = candidate;
-        break;
-      }
-    }
+    // An einer Stiftgrenze zerfällt „sch“ in seine Teile, damit genau das Markierte den Stift wechselt. Hat die
+    // Schrift die Teile nicht, bleibt es ganz und nimmt den Stift seines ersten Zeichens.
+    let length = longest(i, true);
+    if (length === 1 && !known(chars[i]!)) length = longest(i, false);
+    const key = chars.slice(i, i + length).join('');
     // Zufall je Absatz und Stelle: Eine Änderung in einer Zeile würfelt die anderen nicht neu.
     const r = rngAt(t.seed, row, col);
     const space = /^\s$/u.test(key);
@@ -166,8 +241,11 @@ function pick(variants: readonly Glyph[], position: GlyphPosition, last: number 
 }
 
 /** Bricht an Leerzeichen und nach Bindestrichen um; zu lange Wörter zwischen zwei Zeichen. */
-function wrap(items: Item[], width: number | null): Item[][] {
-  if (!width || !(width > 0)) return [items];
+function wrap(items: Item[], width: number | null): { rows: Item[][]; broken: number } {
+  if (!width || !(width > 0)) return { rows: [items], broken: 0 };
+  let broken = 0;
+  /** Das laufende Wort ist schon gezählt. */
+  let split = false;
   const rows: Item[][] = [];
   let row: Item[] = [];
   let used = 0;
@@ -176,6 +254,8 @@ function wrap(items: Item[], width: number | null): Item[][] {
     if (!item.space && used + item.advance > width && row.length) {
       // Ohne Umbruchstelle passt das Wort allein nicht in die Zeile.
       const at = cut > 0 ? cut : row.length;
+      if (cut <= 0 && !split) broken++;
+      split = cut <= 0;
       const rest = row.slice(at);
       rows.push(row.slice(0, at));
       row = rest;
@@ -184,10 +264,13 @@ function wrap(items: Item[], width: number | null): Item[][] {
     }
     row.push(item);
     used += item.advance;
-    if (item.space || item.key === '-') cut = row.length;
+    if (item.space || item.key === '-') {
+      cut = row.length;
+      split = false;
+    }
   }
   rows.push(row);
-  return rows;
+  return { rows, broken };
 }
 
 function place(item: Item, t: Omit<TextLayer, 'type'>, scale: number, x: number, baseline: number, tilt: number, line: number): PlacedGlyph {
@@ -223,6 +306,7 @@ function place(item: Item, t: Omit<TextLayer, 'type'>, scale: number, x: number,
     variant: item.variant,
     variantCount: item.variants,
     strokes,
+    pen: null,
     box: { minX: Math.min(b.minX, ox), maxX: Math.max(b.maxX, ox + item.advance), minY: Math.min(b.minY, oy - t.size), maxY: Math.max(b.maxY, oy + t.size * 0.2) },
   };
 }
@@ -258,8 +342,8 @@ function heading(s: Stroke, reach: number): Point {
 }
 
 /** Verbindet benachbarte Buchstaben eines Worts mit einer weichen Kurve; daraus wird ein einziger Strich. */
-function connect(words: readonly PlacedGlyph[][], t: Omit<TextLayer, 'type'>): Stroke[] {
-  const out: Stroke[] = [];
+function connect(words: readonly PlacedGlyph[][], t: Omit<TextLayer, 'type'>): Inked[] {
+  const out: Inked[] = [];
   for (const word of words) {
     let open: Stroke | null = null;
     word.forEach((g, i) => {
@@ -272,9 +356,10 @@ function connect(words: readonly PlacedGlyph[][], t: Omit<TextLayer, 'type'>): S
         open.push(...bridge(open, s, t.size), ...s);
         own[entry.stroke] = open;
       }
-      out.push(...own.filter((s) => s !== open));
+      out.push(...own.filter((s) => s !== open).map((stroke) => ({ pen: g.pen, stroke })));
       open = null;
-      if (!next || !(t.connect > 0) || !LETTER.test([...g.key].at(-1)!) || !LETTER.test([...next.key][0]!)) return;
+      // Zwei Stifte können keinen gemeinsamen Strich ziehen.
+      if (!next || g.pen !== next.pen || !(t.connect > 0) || !LETTER.test([...g.key].at(-1)!) || !LETTER.test([...next.key][0]!)) return;
       if (rngAt(t.seed, 53, g.index)() >= t.connect) return;
       const exit = exitOf(own, g.strokes, t.size);
       const target = entryOf(next, t.size);
@@ -346,7 +431,7 @@ function bridge(from: Stroke, to: Stroke, size: number): Stroke {
 }
 
 /** Text als Ring, für Stempel und Siegel. Ursprung ist der Mittelpunkt des Kreises. */
-function onCircle(items: Item[], t: Omit<TextLayer, 'type'>, scale: number, missing: string[]): TextLayout {
+function onCircle(items: Item[], t: Omit<TextLayer, 'type'>, scale: number, missing: string[], chars: readonly string[]): TextLayout {
   const R = t.circle.radius;
   const length = items.reduce((s, i) => s + i.advance, 0);
   const times = t.circle.repeat && length > 0 ? Math.max(1, Math.min(200, Math.round((2 * Math.PI * R) / length))) : 1;
@@ -370,5 +455,7 @@ function onCircle(items: Item[], t: Omit<TextLayer, 'type'>, scale: number, miss
       at += item.advance;
     }
   const b = bbox(glyphs.flatMap((g) => g.strokes));
-  return { glyphs, strokes: glyphs.flatMap((g) => g.strokes), lines: [{ baseline: 0, x: 0, width: total }], missing, w: b ? b.maxX - b.minX : 0, h: b ? b.maxY - b.minY : 0 };
+  assignPens(glyphs, chars, t.pens, t.seed);
+  const inked = glyphs.flatMap((g) => g.strokes.map((stroke) => ({ pen: g.pen, stroke })));
+  return { ...grouped(inked), glyphs, lines: [{ baseline: 0, x: 0, width: total }], missing, size: t.size, overflow: false, cut: 0, broken: 0, wraps: 0, w: b ? b.maxX - b.minX : 0, h: b ? b.maxY - b.minY : 0 };
 }

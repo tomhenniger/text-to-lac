@@ -13,21 +13,26 @@ export const SVG_PARAMS: readonly Param[] = [
   number('simplify', L('Vereinfachen', 'Simplify'), 0, 0.5, 0.01, 0.05, 'mm', { v1: 'inpSvgSimplify' }),
   bool('close', L('Offene Pfade schließen', 'Close open paths'), false, { v1: 'inpSvgClose', visibleIf: { key: 'mode', in: ['outline'] } }),
   number('minLength', L('Mindestlänge', 'Minimum length'), 0, 10, 0.2, 0.6, 'mm', { v1: 'inpSvgMin', visibleIf: { key: 'mode', in: ['centerline'] } }),
-  number('spacing', L('Linienabstand', 'Line spacing'), 0.3, 3, 0.1, 0.8, 'mm', { v1: 'inpSvgFillSpace', visibleIf: { key: 'mode', in: ['fill'] } }),
+  bool('matchPen', L('Abstand nach Stiftbreite', 'Spacing from pen width'), true, { before: false, visibleIf: { key: 'mode', in: ['fill'] } }),
+  number('spacing', L('Linienabstand', 'Line spacing'), 0.3, 3, 0.1, 0.8, 'mm', { v1: 'inpSvgFillSpace', visibleIf: { key: 'mode', in: ['fill'] }, hiddenIf: { key: 'matchPen', in: [true] } }),
   number('angle', L('Winkel', 'Angle'), 0, 180, 5, 45, '°', { v1: 'inpSvgFillAngle', visibleIf: { key: 'mode', in: ['fill'] } }),
   bool('outline', L('Ränder nachfahren', 'Trace the outline'), true, { v1: 'inpSvgFillOutline', visibleIf: { key: 'mode', in: ['fill'] } }),
 ];
 
 const MAX_HEIGHT = 1000;
+/** Linienabstand in Stiftbreiten, bei dem eine Fläche deckt. */
+export const SOLID = 0.9;
+/** Abstand nach Stiftbreite, höchstens 4000 Linien über das Bild: Der Maßstab kommt auch aus fremden Dateien. */
+export const penSpacing = (penWidth: number, pitch: number, w: number, h: number): number => Math.max(penWidth * pitch, Math.max(w, h) / 4000);
 
 export interface SvgDrawing extends Drawing {
   hasText: boolean;
 }
 
 /** Zeichnet eine SVG-Datei auf die gegebene Breite. Der Inhalt bestimmt den Rahmen, nicht die leere Fläche darum. */
-export const svgStrokes = (source: string, width: number, params: ParamValues): SvgDrawing => drawShapes(readSvg(source), width, params);
+export const svgStrokes = (source: string, width: number, params: ParamValues, penWidth = 0.5): SvgDrawing => drawShapes(readSvg(source), width, params, penWidth);
 
-export function drawShapes(content: SvgContent, width: number, params: ParamValues): SvgDrawing {
+export function drawShapes(content: SvgContent, width: number, params: ParamValues, penWidth = 0.5): SvgDrawing {
   const p = resolveParams(SVG_PARAMS, params);
   const { hasText } = content;
   // Ein rein weißes Logo ist für dunklen Grund gemeint: dann ist Weiß die Tinte.
@@ -68,7 +73,7 @@ export function drawShapes(content: SvgContent, width: number, params: ParamValu
     const filled = shapes.filter((s) => s.fill);
     // Linien ohne Füllung sind schon ihre eigene Mittellinie.
     for (const s of shapes) if (s.stroke && !isPaper(s.stroke) && !(mode === 'fill' && s.fill && flag(p, 'outline'))) add(s.stroke, s.lines.flatMap(tidy));
-    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, w, h, num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
+    if (mode === 'fill') for (const [color, strokes] of fillShapes(filled, w, h, flag(p, 'matchPen') ? penSpacing(penWidth, SOLID, w, h) : num(p, 'spacing'), num(p, 'angle'), flag(p, 'outline'), eps)) add(color, strokes);
     else for (const [color, strokes] of midlines(filled, w, h, num(p, 'minLength'), flag(p, 'split'))) add(color, strokes);
   }
   return { groups: [...pens].filter(([, s]) => s.length).map(([color, strokes], i) => ({ name: `${i + 1}`, color: color || null, strokes })), w, h, hasText };

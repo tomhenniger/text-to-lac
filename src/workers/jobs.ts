@@ -1,7 +1,7 @@
 import type { Edit } from '../engine/align/align.ts';
 import type { AlignInput, AlignResult } from '../engine/align/types.ts';
 import type { Rgba } from '../engine/imaging/raster.ts';
-import type { PlotGroup } from '../engine/output/guard.ts';
+import type { Offset, PlotGroup } from '../engine/output/guard.ts';
 import type { Frame } from '../engine/output/picture.ts';
 import type { LayerDrawing } from '../engine/plot/document.ts';
 import type { MeshReport } from '../engine/model3d/mesh.ts';
@@ -23,7 +23,8 @@ export interface Jobs {
   /** Verkleinertes Bild für Vorschauen, auch wo der Browser das Original nicht zeigt. */
   preview: [{ imageId: string; longest: number }, Rgba];
   route: [{ groups: PlotGroup[] }, PlotGroup[]];
-  lac: [{ groups: PlotGroup[] }, Uint8Array<ArrayBuffer>];
+  /** `offset` ist der Versatz des Druckers (`printerOffset()`), Pflicht, damit ihn niemand vergisst. */
+  lac: [{ groups: PlotGroup[]; offset: Offset }, Uint8Array<ArrayBuffer>];
   png: [{ groups: PlotGroup[]; pxPerMm: number; frame: Frame }, Uint8Array<ArrayBuffer>];
   template: [SheetRequest, Uint8Array<ArrayBuffer>];
   sampleTemplate: [SampleRequest, Uint8Array<ArrayBuffer>];

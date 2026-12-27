@@ -12,6 +12,7 @@ import { stipple } from '../imaging/stipple.ts';
 import { hexToRgb } from '../output/lac.ts';
 import { bool, flag, label as L, num, number, type Param, type ParamValues, resolveParams, str, text } from '../params.ts';
 import { rngAt } from '../rng.ts';
+import { penSpacing, SOLID } from '../svg/index.ts';
 import type { Drawing, Label, Point, Stroke } from '../types.ts';
 
 export type PhotoStyle = 'hatch' | 'cross' | 'squiggle' | 'spiral' | 'ascii' | 'contour' | 'lineart' | 'fill' | 'stipple';
@@ -21,13 +22,18 @@ const TONE: readonly Param[] = [
   number('contrast', L('Kontrast', 'Contrast'), 0.4, 2.5, 0.05, 1, '×', { v1: 'inpContrast' }),
   bool('invert', L('Umkehren (für dunkle Motive)', 'Invert (for dark subjects)'), false, { v1: 'inpInvert' }),
 ];
+const MATCH_PEN = bool('matchPen', L('Abstand nach Stiftbreite', 'Spacing from pen width'), true, { before: false });
+/** Der eigene Abstand zählt nur, wenn er nicht der Stiftbreite folgt. */
+const own = { hiddenIf: { key: 'matchPen', in: [true] } };
 const HATCH: readonly Param[] = [
-  number('spacing', L('Linienabstand', 'Line spacing'), 0.6, 4, 0.1, 1.4, 'mm', { v1: 'inpHSpace' }),
+  MATCH_PEN,
+  number('spacing', L('Linienabstand', 'Line spacing'), 0.6, 4, 0.1, 1.4, 'mm', { v1: 'inpHSpace', ...own }),
   number('angle', L('Winkel', 'Angle'), 0, 180, 5, 45, '°', { v1: 'inpHAngle' }),
   number('levels', L('Helligkeitsstufen', 'Tone levels'), 2, 5, 1, 4, '', { v1: 'inpHLevels' }),
 ];
 const WAVE: readonly Param[] = [
-  number('spacing', L('Abstand', 'Spacing'), 1, 5, 0.1, 2, 'mm', { v1: 'inpSSpace' }),
+  MATCH_PEN,
+  number('spacing', L('Abstand', 'Spacing'), 1, 5, 0.1, 2, 'mm', { v1: 'inpSSpace', ...own }),
   number('amplitude', L('Ausschlag', 'Amplitude'), 0.2, 1.2, 0.05, 0.9, '×', { v1: 'inpSAmp' }),
   number('frequency', L('Frequenz', 'Frequency'), 0.5, 4, 0.1, 1.8, '', { v1: 'inpSFreq' }),
   bool('skipLight', L('Helle Flächen auslassen', 'Skip light areas'), true, { v1: 'inpWhiteSkip' }),
@@ -60,7 +66,7 @@ export const PHOTO_STYLES: readonly { id: PhotoStyle; label: Label; params: read
   {
     id: 'fill',
     label: L('Flächen füllen', 'Fill areas'),
-    params: [number('threshold', L('Schwelle (höher = mehr Fläche)', 'Threshold (higher = more area)'), 20, 95, 1, 70, '%', { v1: 'inpFThresh' }), number('spacing', L('Linienabstand', 'Line spacing'), 0.3, 2, 0.05, 0.45, 'mm', { v1: 'inpFSpace' }), number('angle', L('Winkel', 'Angle'), 0, 180, 5, 45, '°', { v1: 'inpFAngle' }), number('detail', L('Detailgrad der Kontur', 'Outline detail'), 1, 4, 0.5, 2.5, 'px/mm', { v1: 'inpFRes' }), bool('outline', L('Ränder nachfahren', 'Trace the outline'), true, { v1: 'inpFOutline' }), ...TONE],
+    params: [number('threshold', L('Schwelle (höher = mehr Fläche)', 'Threshold (higher = more area)'), 20, 95, 1, 70, '%', { v1: 'inpFThresh' }), MATCH_PEN, number('spacing', L('Linienabstand', 'Line spacing'), 0.3, 2, 0.05, 0.45, 'mm', { v1: 'inpFSpace', ...own }), number('angle', L('Winkel', 'Angle'), 0, 180, 5, 45, '°', { v1: 'inpFAngle' }), number('detail', L('Detailgrad der Kontur', 'Outline detail'), 1, 4, 0.5, 2.5, 'px/mm', { v1: 'inpFRes' }), bool('outline', L('Ränder nachfahren', 'Trace the outline'), true, { v1: 'inpFOutline' }), ...TONE],
   },
 ];
 
@@ -77,7 +83,11 @@ export interface PhotoInput {
   /** Je Farbe entsteht eine eigene Gruppe; leer = ein Stift. */
   palette: readonly string[];
   font: FontFace | null;
+  penWidth?: number;
 }
+
+/** Linienabstand in Stiftbreiten: die Vorgaben der Regler bei 0,5 mm, Flächen deckend. */
+const PITCH: Partial<Record<PhotoStyle, number>> = { hatch: 2.8, cross: 2.8, squiggle: 4, spiral: 4, fill: SOLID };
 
 const MAX_PIXELS_LONGEST = 900;
 
@@ -85,9 +95,10 @@ type Tone = (x: number, y: number) => number;
 
 export function photoStrokes(img: Rgba, input: PhotoInput): Drawing {
   const style = photoStyle(input.style);
-  const p = resolveParams(style.params, input.params);
+  const resolved = resolveParams(style.params, input.params);
   const w = input.width;
   const h = (w * img.h) / img.w;
+  const p = resolved.matchPen ? { ...resolved, spacing: penSpacing(input.penWidth ?? 0.5, PITCH[style.id]!, w, h) } : resolved;
   const small = shrink(img, MAX_PIXELS_LONGEST);
   const gray = toGray(small);
   const colors = input.palette.filter((c) => /^#[0-9a-f]{6}$/i.test(c));

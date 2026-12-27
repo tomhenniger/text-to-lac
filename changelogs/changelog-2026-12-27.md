@@ -22,6 +22,12 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Noch ohne Oberfläche, v1
 - **Neue Generatoren:** Höhenlinien, Strömungsfeld, Gebirgslinien, Truchet-Kacheln, Voronoi-Zellen, Mandala, Harmonograph, Pflanzen, Umschläge und Karten.
 - **QR-Codes** in vier Füllarten. Ist der Code für den Stift zu klein, nennt die App die Mindestgröße.
 - **Alle Generatoren** haben zwei bis vier fertige Voreinstellungen.
+- **Stifte wie in der Bambu Suite**, je Ebene und für einzelne Textstellen, dazu eigene Stifte. Übertragen auf andere Ebenen, Wechsel je Zeile, Wort oder Buchstabe. Ändert man den Text, bleiben die Farben an ihren Wörtern.
+- **Strichstärke** über die Stiftbreite hinaus durch mehrere Züge, dazu Schatten und Kontur mit eigenem Stift.
+- **Text im Rahmen** mit Umbruch und Einpassen, sinnvolle Ränder je Papier, Einrasten, Neun-Felder-Raster.
+- **Anlässe**: Brief, Umschlag, Postkarte, Klappkarte und Etiketten mit deutschen und amerikanischen Maßen.
+- **Lage einmessen**: Der Versatz je Drucker wird gespeichert und im Export verrechnet.
+- `.lac` trägt Stift und Tempo, auf Wunsch eine Datei je Stift. Die nötigen Stifte stehen vorher in der richtigen Reihenfolge da.
 
 ## Bugfixes
 

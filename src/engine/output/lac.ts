@@ -1,8 +1,9 @@
 import { EngineError } from '../errors.ts';
 import { bbox } from '../geometry.ts';
 import { A2L_CONFIG, PROCESS_TYPE } from '../machine/a2l.ts';
+import { presetFor } from '../pens.ts';
 import type { Stroke } from '../types.ts';
-import { ExportBlockedError, findViolations, type PlotGroup } from './guard.ts';
+import { applyOffset, ExportBlockedError, findViolations, NO_OFFSET, type Offset, type PlotGroup } from './guard.ts';
 import { makeZip, type ZipEntry } from './zip.ts';
 
 export const formatNumber = (n: number): string => (Math.round(n * 10000) / 10000).toString();
@@ -34,12 +35,14 @@ const APP = { Application: 'Bambu Suite', FileVersion: '01.03.00.00' };
 /**
  * Baut die `.lac`-Datei. Das ist die Sperre vor der Maschine: Liegt etwas außerhalb des Bereichs oder ist
  * eine Zahl nicht endlich, entsteht keine Datei. Vorher `clipToMachine` oder `shiftIntoMachine` anwenden.
+ * `offset` ist der eingemessene Versatz des Druckers; er kommt hier dazu und zählt bei der Prüfung mit.
  */
-export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array | null = null): Uint8Array<ArrayBuffer> {
-  const groups = input.map((g) => ({ ...g, strokes: g.strokes.filter((s) => s.length >= 2) })).filter((g) => g.strokes.length);
-  if (!groups.length) throw new EngineError('export-empty', { de: 'Es gibt nichts zu zeichnen.', en: 'There is nothing to draw.' });
-  const violations = findViolations(groups);
+export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array | null = null, offset: Offset = NO_OFFSET): Uint8Array<ArrayBuffer> {
+  const drawn = input.map((g) => ({ ...g, strokes: g.strokes.filter((s) => s.length >= 2) })).filter((g) => g.strokes.length);
+  if (!drawn.length) throw new EngineError('export-empty', { de: 'Es gibt nichts zu zeichnen.', en: 'There is nothing to draw.' });
+  const violations = findViolations(drawn, offset);
   if (violations.length) throw new ExportBlockedError(violations);
+  const groups = applyOffset(drawn, offset);
 
   const placed = groups.map((g, i) => {
     const b = bbox(g.strokes)!;
@@ -47,6 +50,8 @@ export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array |
     const cy = (b.minY + b.maxY) / 2;
     return { g, id: 16 + i, cx, cy, transform: `1 0 0 1 ${formatNumber(cx)} ${formatNumber(cy)}` };
   });
+  // Bei mehreren Farben führt die Suite an der Platte die Reihenfolge der Stifte.
+  const colors = [...new Set(groups.filter((g) => g.pen && g.process !== 'cut').map((g) => g.color.toUpperCase()))];
   // Reihenfolge der Schlüssel wie in den Dateien der Suite.
   const model = {
     ...APP,
@@ -62,6 +67,7 @@ export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array |
           name: g.name,
           obj_id: id,
           path_data: pathData(g.strokes.map((s) => s.map(([x, y]) => [x - cx, y - cy]))),
+          ...(g.pen && g.process !== 'cut' && { toolhead_setting: presetFor(g.pen).id }),
           type: 'PathObject',
         })),
         type_count: {},
@@ -82,7 +88,7 @@ export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array |
                 name: '',
                 obj_id: 14,
                 plate_mirror: false,
-                plate_settings: { classVersion: 3 },
+                plate_settings: { classVersion: 3, ...(colors.length > 1 && { drawing_colors: colors.join(';') }) },
               },
             ],
             material_id: A2L_CONFIG.material_id,
@@ -93,7 +99,10 @@ export function buildLac(input: readonly PlotGroup[], thumbnailPng: Uint8Array |
             process_category: 4,
           },
         ],
-        object_settings: placed.map((p) => ({ obj_id: p.id, process_type: PROCESS_TYPE[p.g.process] })),
+        object_settings: placed.map(({ id, g }) => {
+          const type = PROCESS_TYPE[g.process];
+          return { ...(g.pen?.speed && g.process !== 'cut' && { [type]: { speed: g.pen.speed } }), obj_id: id, process_type: type };
+        }),
       },
     ],
     project_settings: { classVersion: 3, machine_settings_name: A2L_CONFIG.machine_name, version: null },

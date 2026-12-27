@@ -1,6 +1,7 @@
 import { EngineError } from '../engine/errors.ts';
+import { PEN_SPEED } from '../engine/pens.ts';
 import type { ParamValue, ParamValues } from '../engine/params.ts';
-import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, Paper, PathItem, Point, Stroke, StyleProfile, Transform, Underlay, Variation } from '../engine/types.ts';
+import type { BezierAnchor, Doc, FontMetrics, Glyph, GlyphEntry, HandFont, Layer, LayerBase, Paper, PathItem, Pen, PenCycle, PenMark, Point, SecondStroke, Stroke, StyleProfile, TextFrame, TextPens, Transform, Underlay, Variation } from '../engine/types.ts';
 
 /**
  * Prüft fremde Daten und baut sie Feld für Feld neu auf. Was nicht zum Schema gehört, kommt nie mit,
@@ -129,7 +130,18 @@ export const handFont: Check<HandFont> = (v, at, n) => {
 const mm = num(-10_000, 10_000);
 const transform = object<Transform>({ x: mm, y: mm, scale: num(0.001, 1000), rotation: num(-36_000, 36_000) });
 const paper = object<Paper>({ preset: text(40), w: num(10, 1000), h: num(10, 1000), ruling: oneOf('none', 'lined', 'grid', 'dots'), rulingSpacing: num(1, 200), rulingTop: num(0, 1000), matX: mm, matY: mm });
-const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen: object({ color: hex, width: num(0.05, 20) }), process: oneOf('draw', 'fill', 'cut') });
+/** Fehlt in Projekten, die es noch nicht kannten. */
+const maybe = <T>(c: Check<T>): Check<T | undefined> => (v, at, n) => (v === undefined ? undefined : c(v, at, n));
+const pen = object<Pen>({ color: hex, width: num(0.05, 20), kind: maybe(oneOf('fine', 'gel', 'marker', 'watercolor')), speed: maybe(num(PEN_SPEED.min, PEN_SPEED.max)), name: maybe(name) });
+const second = object<SecondStroke>({ kind: oneOf('shadow', 'outline'), pen, dx: num(-50, 50), dy: num(-50, 50), distance: num(0, 50) });
+const layerBase = object<LayerBase>({ id, name, visible: bool, locked: bool, transform, pen, process: oneOf('draw', 'fill', 'cut'), lineWidth: maybe(num(0.05, 30)), second: maybe(second) });
+const markList: Check<PenMark[]> = (v, at, n) => {
+  const marks = list(object<PenMark>({ from: int(0, 200_000), to: int(0, 200_000), pen }), 50_000)(v, at, n);
+  if (marks.some((m, i) => m.to <= m.from || (i > 0 && m.from < marks[i - 1]!.to))) throw new FormatError(at, 'Stellen überschneiden sich');
+  return marks;
+};
+const textPens = object<TextPens>({ marks: markList, auto: orNull(object<PenCycle>({ by: oneOf('line', 'word', 'letter'), order: oneOf('cycle', 'random'), pens: list(pen, 100) })) });
+const textFrame = object<TextFrame>({ height: num(1, 5000), fit: bool, maxSize: num(0.5, 500), align: oneOf('top', 'middle', 'bottom'), keepLines: maybe(bool) });
 const variation = object<Variation>({ rotation: num(0, 90), size: num(0, 1), baseline: num(0, 2), spacing: num(0, 2), wobble: num(0, 1), drift: num(0, 1), slant: num(0, 60) });
 const anchor = object<BezierAnchor>({ x: num(-COORD, COORD), y: num(-COORD, COORD), in: orNull(point), out: orNull(point) });
 const pathItem: Check<PathItem> = (v, at, n) => {
@@ -164,6 +176,8 @@ const CONTENT: { [K in Layer['type']]: Check<Extract<Layer, { type: K }> extends
     circle: object({ radius: num(1, 2000), inside: bool, repeat: bool }),
     lineOffsets: list(object({ line: int(0, 100_000), dx: mm, dy: mm }), 10_000),
     glyphOverrides: list(object({ index: int(0, 200_000), char: text(120), dx: mm, dy: mm, variant: orNull(int(0, 1000)) }), 50_000),
+    pens: maybe(textPens),
+    frame: maybe(textFrame),
   }) as never,
   trace: object({ type: oneOf('trace'), imageId: id, width, corners: orNull((v, at, n) => list(corner, 4, 4)(v, at, n)), params }) as never,
   image: object({ type: oneOf('image'), imageId: id, width, style: text(40), params, palette: list(hex, 16), fontId: orNull(id) }) as never,
@@ -189,6 +203,7 @@ export const document: Check<Doc> = (v, at, n) => {
     resolution: oneOf(1, 2, 3, 4, 5),
     layers: list(layer, 2000),
     underlay: orNull(object<Underlay>({ imageId: id, x: mm, y: mm, width, rotation: num(-36_000, 36_000), opacity: num(0, 1), visible: bool })),
+    pens: maybe(list(pen, 500)),
   })(v, at, n);
   if (new Set(d.layers.map((l) => l.id)).size !== d.layers.length) throw new FormatError(at, 'doppelte Ebene');
   return d;
