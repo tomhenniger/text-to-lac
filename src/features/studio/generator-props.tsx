@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { report } from '../../app/notify.ts';
 import { withLayout } from '../../app/model-layout.ts';
 import { SheetScale } from '../../app/sheet-scale.tsx';
@@ -28,6 +28,9 @@ import { usePreview } from './previews.ts';
 import { change, setParam } from './layer-props.tsx';
 import { modelTexts } from './layer-texts.ts';
 import { useFonts } from './tool-options.tsx';
+
+/** Rechnet mit den Fangzielen des Modells und lädt deshalb erst mit dem ersten Ansichtenblatt. */
+const Dims = lazy(() => import('./dims-props.tsx'));
 
 type Gen = Extract<Layer, { type: 'generator' }>;
 const setValues = (id: string, values: ParamValues, merge = ''): void => editLayer(id, historyLabel([id], 'angepasst', 'Adjusted'), (l) => (l.type === 'generator' ? { ...l, params: { ...l.params, ...values } } : l), merge);
@@ -68,7 +71,7 @@ export default function GeneratorProps({ layer }: { layer: Gen }) {
 const POINTS = { iso: VIEWS.iso, front: VIEWS.front, right: VIEWS.right, top: VIEWS.top } as const;
 const SHADES = ['none', 'hatch', 'cross', 'surface', 'stipple'] as const;
 /** Diese Werte haben im Feld einen eigenen Platz. */
-const SHOWN = new Set(['layout', 'yaw', 'pitch', 'shading', 'lightYaw', 'lightPitch', 'density', 'shadow', 'views', 'scale']);
+const SHOWN = new Set(['layout', 'yaw', 'pitch', 'shading', 'lightYaw', 'lightPitch', 'density', 'shadow', 'views', 'scale', 'dimensions']);
 const named = (key: string): Param['label'] => generator('model').params.find((p) => p.key === key)!.label;
 
 function Model({ layer, values }: { layer: Gen; values: ParamValues }) {
@@ -84,6 +87,7 @@ function Model({ layer, values }: { layer: Gen; values: ParamValues }) {
     <>
       <Segmented full label={t.layout} value={layout} onChange={(v) => editLayer(layer.id, historyLabel([layer.id], 'angepasst', 'Adjusted'), (l) => withLayout(l, v, useEditor.getState().doc.paper))} options={[{ value: 'single', label: t.single }, { value: 'technical', label: t.technical }, { value: 'grid', label: t.grid }]} />
       {layout === 'technical' && <SheetScale value={String(values.scale)} sheet={sheet} onChange={(scale) => setValues(layer.id, { scale })} />}
+      {layout === 'technical' && <Suspense fallback={<Skeleton rows={2} />}><Dims layer={layer} /></Suspense>}
       <Turn layer={layer} values={values} />
       {layout !== 'technical' && <Segmented full label={t.view} value={now ?? ''} onChange={(v) => v && setValues(layer.id, { yaw: POINTS[v][0], pitch: POINTS[v][1], roll: 0 })} options={(['iso', 'front', 'right', 'top'] as const).map((v) => ({ value: v, label: t[v] }))} />}
       {layout === 'grid' && <Views layer={layer} values={values} />}

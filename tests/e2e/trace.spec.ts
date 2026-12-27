@@ -76,6 +76,23 @@ test('Regler wirken, lassen sich zurücknehmen und bleiben nach dem Neuladen', a
   await expect.poll(() => strokes(page), { timeout: 20_000 }).toBe(before);
 });
 
+test('Ecken: Jede lässt sich sofort ziehen, die Lupe ist ab dem Drücken da und bleibt', async ({ page }) => {
+  await corners(page);
+  const loupe = page.locator('.ui-loupe');
+  for (const name of ['Ecke oben links', 'Ecke oben rechts', 'Ecke unten rechts', 'Ecke unten links', 'Ecke oben links']) {
+    const before = await cornerAt(page, name);
+    const b = (await page.getByRole('button', { name }).boundingBox())!;
+    await page.mouse.move(b.x + 22, b.y + 22);
+    await page.mouse.down();
+    await expect(loupe, name).toBeVisible();
+    await page.mouse.move(b.x + 42, b.y + 12, { steps: 4 });
+    await expect(loupe, name).toBeVisible();
+    await page.mouse.up();
+    await expect(loupe, name).toHaveCount(0);
+    expect(await cornerAt(page, name), name).not.toEqual(before);
+  }
+});
+
 test('Ecken: ziehen, Tastatur, drehen, ganzes Bild, neu erkennen; die Größe bestimmt das Papier', async ({ page }) => {
   await corners(page);
   const start = await cornerAt(page, 'Ecke oben links');

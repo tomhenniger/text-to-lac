@@ -38,9 +38,14 @@ Eine Datei unter `src/engine/generators/`, die ein `Generator`-Objekt ausgibt, u
 - **Drehen:** `orbit(ansicht, dx, dy)` liefert neue `yaw`/`pitch`/`roll`, um die Achsen des Bildschirms.
 - **Vorschau:** ab 12.000 Dreiecken ein vergröbertes Netz, ohne Punkte und Schatten.
 - **Alte Projekte:** `upgrade` übersetzt `rotX/rotY/rotZ` aus v1. Verglichen mit dem aus v1 übertragenen Werkzeug decken sich die Drahtgitter in 12 Ansichten auf 0,4 mm. An unruhigen Netzen fehlen gegenüber früher kurze Einzelstriche; das ist gewollt.
-- **Ansichtenblatt:** Projektionsmethode 1 als Vorgabe, umstellbar auf 3. Gesamtmaße, Schriftfeld, auf Wunsch ein Schnitt.
+- **Ansichtenblatt:** Projektionsmethode 1 als Vorgabe, umstellbar auf 3. Maße, Schriftfeld, auf Wunsch ein Schnitt.
   - **Fläche:** `drawLayer` gibt dem Generator als `room` den beschreibbaren Bereich des Papiers mit und liefert die Lage in `Drawing.place`. Diese gilt, nicht `layer.transform`. Der gewählte Maßstab steht in `Drawing.sheet`.
   - **Anordnung (`layout.ts`):** Vorder- und Seitenansicht fluchten waagerecht, Vorder- und Draufsicht senkrecht. Reicht die Breite nicht, steht die Seitenansicht frei, mit Pfeil und „A“. Die Raumansicht darf bis zu fünfmal kleiner sein und nennt dann ihren eigenen Maßstab.
+  - **Erkennen (`features.ts`):** Ebenen, Zylinder, Kegel, Kugeln und Verrundungen aus dem Netz, einmal je Modell gerechnet. Radien kommen aus den Eckpunkten, nicht aus den Sehnenmitten. Freie Formen bekommen keinen Radius.
+  - **Auswählen (`measures.ts`):** macht daraus Maße mit Ansicht, Rang und fester Kennung; gleiche werden zusammengefasst, Lagen gehen von einer Bezugskante aus.
+  - **Eintragen (`annotate.ts`):** sucht für jedes Maß die Lage mit den geringsten Kosten. Zahlen, Maßlinien, Ansichten, Schriftfeld und Rahmen schneiden sich nie; `tests/unit/dims.test.ts` prüft das rechnerisch. ⌀, ↧, ⌵ und ⌴ zeichnet `write` selbst.
+  - **Eigene (`own.ts`):** `ownDims` hält je Zeile ein Maß in Modellkoordinaten, höchstens 40. Beim Zeichnen wird es am Netz nachgemessen; findet es seine Stelle nicht mehr, meldet es `lost`. `offDims` nennt ausgeschaltete, `dimPlaces` verschobene Maße.
+  - **Ergebnis:** `Drawing.sheet.dims` nennt jedes Maß mit Zustand (`shown`, `off`, `crowded`, `lost`), dazu Striche zum Hervorheben.
 - **Verdeckte Linien** werden im Bildraum gegen jede Fläche geschnitten, nicht über ein Tiefenbild.
 
 ### Gegenprobe mit Strahlen
@@ -201,7 +206,7 @@ Stift 0,4 mm, Reihenfolge der Striche geordnet. Bilder: `docs/design/generatoren
 
 - „Punkte“ bei 3D braucht rund 9.000 Stifthübe je Bild.
 - „Entlang der Oberfläche“ zeigt an Schattengrenzen sichtbare Tonsprünge.
-- Das Ansichtenblatt hat keine Mittellinien und keine Bohrungsmaße.
+- Maße auf dem Ansichtenblatt: Gewinde, Toleranzen und Oberflächen stehen nicht im Netz und fehlen deshalb. Auf A6 finden bei vielen Maßen nicht alle Platz.
 - „Bild in einem Zug“ zeigt Umrisse, keine Gesichtszüge.
 
 ## Quellen der Testdaten

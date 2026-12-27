@@ -193,7 +193,8 @@ export function Corners({ src, ratio, value, onChange, uncertain, grid, label, c
           aria-label={names[CORNERS[i]!]}
           style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
           onPointerDown={drag}
-          onBlur={() => setActive(null)}
+          // Beim Wechsel zur nächsten Ecke gehört die Lupe schon ihr.
+          onBlur={() => setActive((a) => (a?.i === i ? null : a))}
           onKeyUp={(e) => e.key.startsWith('Arrow') && gesture(false)}
           onKeyDown={(e) => {
             const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

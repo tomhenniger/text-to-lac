@@ -1,0 +1,19 @@
+.dims { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.dims-list { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); padding: 2px; }
+/* Bei wenigen Maßen rollt nur der Bereich ringsum. */
+.dims-list[data-long] { max-height: 380px; overflow: hidden auto; scrollbar-width: thin; }
+.dims-list section > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dims-row { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 0 4px; margin: 0 -2px; border-radius: var(--radius-sm); }
+.dims-row > .ui-check { flex: 1; min-width: 0; text-align: left; }
+.dims-row > .ui-check > .ui-box { flex: none; }
+.dims-name { min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
+.dims-name b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.dims-name span { font-size: var(--text-sm); color: var(--color-leise); }
+.dims-row[data-lit] { background: var(--color-akzent-sanft); }
+@media (hover: hover) { .dims-row:hover { background: var(--color-schwebe); } }
+.dims-over { position: absolute; inset: 0; width: 100%; height: 100%; outline-offset: 2px; }
+.dims-over[data-adding] { cursor: crosshair; touch-action: none; }
+.dims-over > g { fill: none; stroke: var(--color-akzent); stroke-linecap: round; stroke-linejoin: round; }
+.dims-over > g > * { vector-effect: non-scaling-stroke; stroke-width: 2.5px; }
+.dims-over > g[data-tone="hover"] { opacity: 0.6; }
+.dims-label { position: absolute; transform: translate(12px, -30px); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-schrift); color: var(--color-flaeche); font-size: var(--text-sm); pointer-events: none; white-space: nowrap; }

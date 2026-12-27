@@ -4,7 +4,10 @@ import type { FontFace } from '../engine/font/face.ts';
 import { trialOf } from '../engine/font/trial.ts';
 import { audioFromBytes } from '../engine/generators/media.ts';
 import type { GeneratorInput } from '../engine/generators/index.ts';
+import { runSync } from '../engine/job.ts';
 import { loadModel } from '../engine/model3d/load.ts';
+import { yUpToZUp } from '../engine/model3d/mesh.ts';
+import { camsOf, targets } from '../engine/model3d/own.ts';
 import { shrink } from '../engine/imaging/image.ts';
 import { extractPalette } from '../engine/imaging/palette.ts';
 import { encodePng } from '../engine/imaging/png.ts';
@@ -162,6 +165,11 @@ const handlers: Handlers = {
   async checkFont({ data, name }) {
     await loadOutlineFont(data, 'probe', name);
     return null;
+  },
+  async dimTargets({ assetId, zUp, method }) {
+    const input = await generatorInput(assetId);
+    if (input?.kind !== 'mesh') return [];
+    return runSync(targets(zUp ? input.mesh : yUpToZUp(input.mesh), camsOf(method)));
   },
   checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
 };

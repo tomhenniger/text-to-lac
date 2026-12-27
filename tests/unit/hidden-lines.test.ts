@@ -10,6 +10,7 @@ import { mulberry32 } from '../../src/engine/rng.ts';
 import type { Point, Stroke } from '../../src/engine/types.ts';
 import { box, dog, join, sphere, torus, wreck } from '../support/models.ts';
 import { RayCaster } from '../support/raycast.ts';
+import { circle, extrude, rect } from '../support/solids.ts';
 
 const models: Record<string, () => Promise<Mesh> | Mesh> = {
   winkel: () => loadModel(new Uint8Array(readFileSync(resolve(import.meta.dirname, '../fixtures/winkel.3mf'))), 'winkel.3mf'),
@@ -137,4 +138,26 @@ describe('Verdeckte Linien gegen einen Strahltest', () => {
       expect(missing).toBe(0);
       expect(phantom / drawn).toBeLessThan(0.01);
     });
+});
+
+describe('Weiche Umrisse unter der Oberfläche', () => {
+  const hidden = (mesh: Mesh, camera: ReturnType<typeof cameraAt>): Stroke[] =>
+    runSync(traceLines(runSync(makeScene(mesh, camera, 1)), { crease: 40, outline: true, edges: true, hidden: true, pen: 0.5 })).hidden;
+  const size = (s: Stroke, d: 0 | 1): number => Math.max(...s.map((p) => p[d])) - Math.min(...s.map((p) => p[d]));
+
+  it('eine unruhige Freiform zeigt ihren Umriss, aber keine einzelnen Krümel', () => {
+    const r = mulberry32(3);
+    const ball = sphere(20, 96);
+    const rough = { ...ball, pos: ball.pos.map((v) => v * (1 + (r() - 0.5) * 0.004)) };
+    const lines = hidden(runSync(buildMesh(join(box(60, 60, 50, -30, -30, -25), rough))), cameraAt(0, 0));
+    expect(lines.some((s) => size(s, 0) > 15 && size(s, 1) > 15 && size(s, 0) < 41)).toBe(true);
+    const ends = (s: Stroke): [Point, Point] => [s[0]!, s[s.length - 1]!];
+    const alone = lines.filter((s) => Math.hypot(size(s, 0), size(s, 1)) < 6 && !lines.some((o) => o !== s && ends(s).some((p) => ends(o).some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3))));
+    expect(alone).toEqual([]);
+  });
+
+  it('der kurze Mantel einer Bohrung bleibt', () => {
+    const lines = hidden(runSync(buildMesh(extrude(rect(-20, -10, 40, 20), 0, 4, [circle(0, 0, 3)]))), cameraAt(0, 0));
+    for (const x of [-3, 3]) expect(lines.some((s) => s.every((p) => Math.abs(p[0] - x) < 0.05) && size(s, 1) > 3.8)).toBe(true);
+  });
 });

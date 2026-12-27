@@ -65,6 +65,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - **Pro-Modus: alle Generatoren** in einer Übersicht mit Vorschau, das 3D-Modell mit mehreren Ansichten, Schattierung und Licht.
 - Ebenen spiegeln, Lücken beim Nachzeichnen schließen, Maße und Anschriften in der eigenen Handschrift.
 - **Alle Projekte:** Jedes gespeicherte Projekt lässt sich finden, öffnen und löschen, auch zurückholen. Bisher erschienen im einfachen Modus nur die letzten drei.
+- **Ansichtenblatt mit allen Maßen:** Durchmesser, Radien, Lagen, Tiefen, Senkungen, Fasen und Winkel werden am Modell erkannt und nach den Regeln technischer Zeichnungen eingetragen, mit Mittellinien. Wählbar sind keine, Außenmaße oder alle, dazu jedes einzeln.
+- **Eigene Maße:** auf dem Blatt Kreis, Kanten oder Ecken anklicken. Der Wert wird am Modell gemessen, das Maß lässt sich an seiner Linie verschieben. In beiden Modi, auch mit Finger und Tastatur.
 
 ## UI-Änderungen
 
@@ -109,6 +111,7 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 
 - **Datei direkt nach dem Laden geöffnet:** Das letzte Projekt legte sich darüber. Jetzt bleibt die geöffnete Datei samt Auswahl stehen.
 - **Klick auf eine Ebene ging ins Leere,** wenn die Liste im selben Moment weiterrückte. Beim ersten Klick springt sie auch nicht mehr.
+- **Lupe beim Ziehen der Ecken:** Sie erschien ab der zweiten Ecke erst nach einem Klick. Jetzt ist sie bei jeder Ecke sofort da.
 
 ## Sonstiges
 
