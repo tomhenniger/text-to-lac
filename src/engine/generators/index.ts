@@ -51,4 +51,4 @@ export function* generateJob(id: string, params: ParamValues, env: GeneratorEnv)
 }
 
 /** Dasselbe am Stück, für kleine Zeichnungen und Tests. */
-export const generate = (id: string, params: ParamValues, env: GeneratorEnv): Drawing => runSync(generateJob(id, params, env));
+export const generate = (id: string, params: ParamValues, env: GeneratorEnv, onProgress?: (fraction: number) => void): Drawing => runSync(generateJob(id, params, env), onProgress);

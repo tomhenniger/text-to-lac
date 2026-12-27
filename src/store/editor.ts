@@ -1,0 +1,93 @@
+import { create } from 'zustand';
+import { newDoc } from '../engine/papers.ts';
+import type { Doc, Layer } from '../engine/types.ts';
+import { newId } from './ids.ts';
+import { saveDoc } from './library.ts';
+
+const STEPS = 100;
+const MERGE_MS = 1000;
+const SAVE_MS = 600;
+
+interface Editor {
+  doc: Doc;
+  selection: string[];
+  past: { doc: Doc; label: string }[];
+  future: { doc: Doc; label: string }[];
+  saving: 'saved' | 'pending' | 'failed';
+  /** Letzter Fehler beim Speichern, für die Statusleiste. */
+  saveError: unknown;
+}
+
+export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), 'Ohne Titel'), selection: [], past: [], future: [], saving: 'saved', saveError: null }));
+
+let lastMerge = { key: '', time: 0 };
+let timer: ReturnType<typeof setTimeout> | undefined;
+let writing: Promise<void> = Promise.resolve();
+
+const existing = (doc: Doc, selection: string[]): string[] => selection.filter((id) => doc.layers.some((l) => l.id === id));
+
+/**
+ * Einziger Weg, das Dokument zu ändern. `label` steht im Verlauf. Änderungen mit gleichem `merge` kurz
+ * hintereinander (Regler ziehen, tippen) werden ein Schritt.
+ */
+export function edit(label: string, change: (doc: Doc) => Doc, merge = ''): void {
+  const s = useEditor.getState();
+  const doc = change(s.doc);
+  if (doc === s.doc) return;
+  const time = Date.now();
+  const joined = merge !== '' && merge === lastMerge.key && time - lastMerge.time < MERGE_MS && s.past.length > 0 && !s.future.length;
+  lastMerge = { key: merge, time };
+  useEditor.setState({ doc, selection: existing(doc, s.selection), past: joined ? s.past : [...s.past, { doc: s.doc, label }].slice(-STEPS), future: [] });
+  schedule();
+}
+
+export const editLayer = (id: string, label: string, change: (layer: Layer) => Layer, merge = ''): void =>
+  edit(label, (d) => ({ ...d, layers: d.layers.map((l) => (l.id === id && !l.locked ? change(l) : l)) }), merge && `${id}/${merge}`);
+
+export function undo(): void {
+  const { past, future, doc, selection } = useEditor.getState();
+  const step = past[past.length - 1];
+  if (!step) return;
+  lastMerge = { key: '', time: 0 };
+  useEditor.setState({ doc: step.doc, past: past.slice(0, -1), future: [{ doc, label: step.label }, ...future], selection: existing(step.doc, selection) });
+  schedule();
+}
+
+export function redo(): void {
+  const { past, future, doc, selection } = useEditor.getState();
+  const step = future[0];
+  if (!step) return;
+  lastMerge = { key: '', time: 0 };
+  useEditor.setState({ doc: step.doc, past: [...past, { doc, label: step.label }], future: future.slice(1), selection: existing(step.doc, selection) });
+  schedule();
+}
+
+export const select = (selection: string[]): void => useEditor.setState((s) => ({ selection: existing(s.doc, selection) }));
+
+/** Öffnet ein anderes Dokument; das bisherige wird vorher gespeichert. */
+export async function openDoc(doc: Doc): Promise<void> {
+  await flush();
+  lastMerge = { key: '', time: 0 };
+  useEditor.setState({ doc, selection: [], past: [], future: [], saving: 'saved', saveError: null });
+}
+
+function schedule(): void {
+  useEditor.setState({ saving: 'pending' });
+  clearTimeout(timer);
+  timer = setTimeout(() => void flush(), SAVE_MS);
+}
+
+/** Speichert sofort, auch beim Verlassen der Seite. Ein Fehler steht danach in `saveError`. */
+export function flush(): Promise<void> {
+  clearTimeout(timer);
+  if (useEditor.getState().saving === 'saved') return writing;
+  const { doc } = useEditor.getState();
+  // Nacheinander, damit ein langsamer alter Stand nie nach dem neuen ankommt.
+  writing = writing.then(() => saveDoc(doc)).then(
+    () => {
+      if (useEditor.getState().doc === doc) useEditor.setState({ saving: 'saved', saveError: null });
+    },
+    (saveError: unknown) => useEditor.setState({ saving: 'failed', saveError }),
+  );
+  return writing;
+}

@@ -7,10 +7,12 @@ import { EngineError } from './errors.ts';
  */
 export type Job<T> = Generator<number, T, void>;
 
-export function runSync<T>(job: Job<T>): T {
-  for (;;) {
+export function runSync<T>(job: Job<T>, onProgress?: (fraction: number) => void): T {
+  for (let told = 0; ; ) {
     const r = job.next();
     if (r.done) return r.value;
+    // Nur ganze Prozente melden; manche Rechnung hält tausendfach an.
+    if (r.value >= told + 0.01) onProgress?.((told = r.value));
   }
 }
 

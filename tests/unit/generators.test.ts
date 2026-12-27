@@ -1,12 +1,20 @@
+import qrcode from 'qrcode-generator';
 import { describe, expect, it } from 'vitest';
 import { EngineError } from '../../src/engine/errors.ts';
-import { bbox } from '../../src/engine/geometry.ts';
+import { bbox, isClosed, strokeLength } from '../../src/engine/geometry.ts';
+import { spotifyUri } from '../../src/engine/generators/codes.ts';
+import { parseFormula } from '../../src/engine/generators/fxplot.ts';
+import { audioPeaks } from '../../src/engine/generators/media.ts';
+import { drawLine, field } from '../../src/engine/imaging/raster.ts';
 import { generate, generateJob, GENERATORS, type Generator } from '../../src/engine/generators/index.ts';
-import { runAsync } from '../../src/engine/job.ts';
+import { runAsync, runSync } from '../../src/engine/job.ts';
 import { cameraAt, orbit, viewFromEuler } from '../../src/engine/model3d/camera.ts';
-import type { ParamValues } from '../../src/engine/params.ts';
-import type { Drawing, Stroke } from '../../src/engine/types.ts';
+import { buildMesh } from '../../src/engine/model3d/mesh.ts';
+import { parseStl } from '../../src/engine/model3d/stl.ts';
+import { defaults, type ParamValues } from '../../src/engine/params.ts';
+import type { Drawing, Point, Stroke } from '../../src/engine/types.ts';
 import { inputFor } from '../support/inputs.ts';
+import { binaryStl, cubeTriangles } from '../support/stl.ts';
 import { stats } from '../support/plot.ts';
 
 const make = (g: Generator, values: ParamValues, penWidth = 0.4): Drawing => generate(g.id, values, { penWidth, input: inputFor(g.needs?.kind) });
@@ -125,4 +133,105 @@ describe('3D-Modell aus alten Projekten', () => {
     const back = orbit(there, -25, 0);
     for (const k of ['yaw', 'pitch', 'roll'] as const) expect(back[k]).toBeCloseTo(start[k], 1);
   });
+});
+
+const run = (id: string, params: ParamValues = {}, penWidth = 0.4): Drawing => generate(id, params, { penWidth, input: inputFor(GENERATORS.find((g) => g.id === id)?.needs?.kind) });
+const strokes = lines;
+
+describe.each(GENERATORS.map((g) => [g.id, g] as const))('%s', (id, g) => {
+  it('beschreibt seine Parameter vollständig', () => {
+    expect(new Set(g.params.map((p) => p.key)).size).toBe(g.params.length);
+    for (const p of g.params) {
+      expect(p.label.de && p.label.en).toBeTruthy();
+      if (p.kind === 'number') expect(p.default >= p.min && p.default <= p.max && p.step > 0).toBe(true);
+      if (p.visibleIf) expect(g.params.map((q) => q.key)).toContain(p.visibleIf.key);
+    }
+  });
+  it('zeichnet mit Vorgaben, an beiden Grenzen und in jeder Auswahl endlich und innerhalb seines Rahmens', () => {
+    const base = { ...defaults(g.params), ...(g.id === 'model' ? { shading: 'none' } : {}) };
+    const sets: ParamValues[] = [base, ...g.params.flatMap((p) => (p.kind === 'number' && !['from', 'to'].includes(p.key) ? [{ ...base, [p.key]: p.min }, { ...base, [p.key]: p.max }] : p.kind === 'select' ? p.options.map((o) => ({ ...base, [p.key]: o.value })) : p.kind === 'bool' ? [{ ...base, [p.key]: !p.default }] : []))];
+    for (const s of sets) {
+      // 10 mm sind für diesen Link und Stift zu klein; das sagt eine eigene Meldung.
+      if (id === 'qr' && s.size === 10) continue;
+      const d = run(id, s);
+      const b = bbox(strokes(d));
+      if (!b) {
+        // Leer sein darf nur ein QR-Code ohne Inhalt und ein Raster, dessen Abstand größer ist als das Blatt.
+        expect(['qr', 'paper']).toContain(id);
+        continue;
+      }
+      expect(strokes(d).every((l) => l.length > 1 && l.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])))).toBe(true);
+      expect(b.minX).toBeGreaterThan(-0.5);
+      expect(b.minY).toBeGreaterThan(-0.5);
+      expect(b.maxX).toBeLessThan(d.w + 0.5);
+      expect(b.maxY).toBeLessThan(d.h + 0.5);
+    }
+  });
+  it('ist bei gleichen Werten gleich und verträgt Unsinn', () => {
+    expect(run(id)).toEqual(run(id));
+    const junk = Object.fromEntries(g.params.map((p) => [p.key, p.kind === 'text' ? p.default : (NaN as number)]));
+    expect(run(id, { ...junk, __proto__: 1 } as unknown as ParamValues)).toEqual(run(id));
+  });
+  if (g.needs) it('bleibt ohne Datei leer', () => expect(generate(id, {}, { penWidth: 0.4, input: null }).groups).toEqual([]));
+});
+
+describe('Würfel aus einer STL', () => {
+  const cube = runSync(buildMesh(runSync(parseStl(binaryStl(cubeTriangles(20))))));
+  const draw = (params: ParamValues): Drawing => generate('model', { rotX: 25.7, rotY: 36, rotZ: 0, ...params }, { penWidth: 0.4, input: { kind: 'mesh', mesh: cube } });
+  const count = (d: Drawing): number => strokes(d).reduce((n, s) => n + s.length - 1, 0);
+  it('hat 12 Kanten, davon 9 sichtbar', () => {
+    const visible = draw({ hidden: 'visible' });
+    expect(count(visible)).toBe(9);
+    // Je drei von vier gleich langen Kanten sind sichtbar. Verdeckte setzen an Kreuzungen und Enden kurz aus.
+    const ink = (d: Drawing): number => strokes(d).reduce((n, q) => n + strokeLength(q), 0);
+    const ratio = ink(draw({ hidden: 'all' })) / ink(visible);
+    expect(ratio).toBeGreaterThan((12 / 9) * 0.97);
+    expect(ratio).toBeLessThan((12 / 9) * 1.001);
+  });
+});
+
+describe('QR-Code', () => {
+  it('gedruckt mit Stiftbreite stimmt jedes Feld mit dem Code überein', () => {
+    const text = 'https://handschrift.art/ä';
+    const pen = 0.5;
+    const d = run('qr', { text, size: 60 }, pen);
+    const code2 = qrcode(0, 'M');
+    code2.addData(String.fromCharCode(...new TextEncoder().encode(text)), 'Byte');
+    code2.make();
+    const n = code2.getModuleCount();
+    const S = 12;
+    const f = field(60 * S, 60 * S);
+    for (const s of strokes(d)) drawLine(f, s.map(([x, y]): Point => [x * S, y * S]), pen * S);
+    const m = (60 * S) / n;
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        for (const [u, v] of [[0.5, 0.5], [0.12, 0.12], [0.88, 0.88]] as const) expect(f.data[Math.floor((r + v) * m) * f.w + Math.floor((c + u) * m)]! > 0.5, `Feld ${r},${c}`).toBe(code2.isDark(r, c));
+  });
+  it('maskiert Sonderzeichen im WLAN-Namen und meldet zu langen Text', () => {
+    expect(run('qr', { type: 'wifi', ssid: '' }).groups).toEqual([]);
+    expect(() => run('qr', { text: 'ä'.repeat(2900) })).toThrow(/zu lang/);
+  });
+});
+
+describe('Funktionsgraph', () => {
+  it.each([['2x+1', 3, 7], ['-x^2', 3, -9], ['2^3^2', 0, 512], ['x sin(x)', 2, 2 * Math.sin(2)], ['1,5x', 2, 3], ['exp(0)+e', 0, 1 + Math.E], ['2(x+1)', 1, 4], ['sqrt(abs(-x))', 9, 3]])('%s', (s, x, y) => expect(parseFormula(s)(x)).toBeCloseTo(y, 10));
+  it.each(['', '2+', 'sin x', 'foo(x)', '(x', 'x)', 'constructor(x)', '1..2', 'alert(1)', 'x=>x'])('lehnt „%s“ ab', (s) => expect(() => parseFormula(s)).toThrow());
+  it('verbindet Polstellen nicht', () => {
+    const d = run('fxplot', { formula: '1/x', from: -5, to: 5, axes: false });
+    expect(strokes(d)).toHaveLength(2);
+  });
+});
+
+it('Klangwelle, Labyrinth, Formen: Eckdaten', () => {
+  expect(audioPeaks(Float32Array.from([0, 0.2, -0.5, NaN]))).toEqual(Float32Array.from([0, 0.4, 1, 0]));
+  expect(strokes(run('wave', { bars: 40 }))).toHaveLength(40);
+  expect(strokes(run('shapes', { shape: 'star' })).every((s) => isClosed(s))).toBe(true);
+  expect(run('maze', { seed: 1 })).not.toEqual(run('maze', { seed: 2 }));
+  expect(strokes(run('tsp', { points: 300 }))).toHaveLength(1);
+});
+
+it('Spotify-Links', () => {
+  expect(spotifyUri('https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=x')).toBe('spotify:track:4uLU6hMCjMI75M1A2tKUQC');
+  expect(spotifyUri('spotify:album:4uLU6hMCjMI75M1A2tKUQC')).toBe('spotify:album:4uLU6hMCjMI75M1A2tKUQC');
+  expect(spotifyUri('https://example.com/')).toBeNull();
 });

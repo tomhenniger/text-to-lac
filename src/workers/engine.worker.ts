@@ -1,0 +1,113 @@
+import { EngineError } from '../engine/errors.ts';
+import type { FontFace } from '../engine/font/face.ts';
+import { audioFromBytes } from '../engine/generators/media.ts';
+import type { GeneratorInput } from '../engine/generators/index.ts';
+import { loadModel } from '../engine/model3d/load.ts';
+import { shrink } from '../engine/imaging/image.ts';
+import { extractPalette } from '../engine/imaging/palette.ts';
+import type { Rgba } from '../engine/imaging/raster.ts';
+import { buildLac } from '../engine/output/lac.ts';
+import { ExportBlockedError } from '../engine/output/guard.ts';
+import { thumbnail, toPng } from '../engine/output/picture.ts';
+import { drawLayer, planRoute } from '../engine/plot/document.ts';
+import { scanPage } from '../engine/scan/index.ts';
+import { createTemplatePdf } from '../engine/template/pdf.ts';
+import { detectSheet } from '../engine/trace/sheet.ts';
+import type { Layer } from '../engine/types.ts';
+import { read } from '../store/db.ts';
+import { loadFont } from '../store/fonts.ts';
+import { decodeImage } from './decode.ts';
+import type { JobKind, Jobs, Reply, Request } from './jobs.ts';
+
+/** Zuletzt gebrauchte Quellen; sie heißen nach ihrem Inhalt und veralten deshalb nie. */
+class Recent<T> {
+  private readonly items = new Map<string, T>();
+  private readonly max: number;
+  constructor(max: number) {
+    this.max = max;
+  }
+  async get(key: string, load: () => Promise<T | undefined>): Promise<T | undefined> {
+    const hit = this.items.get(key) ?? (await load());
+    if (hit === undefined) return undefined;
+    this.items.delete(key);
+    this.items.set(key, hit);
+    for (const k of this.items.keys()) if (this.items.size > this.max) this.items.delete(k);
+    return hit;
+  }
+}
+const images = new Recent<Rgba>(2);
+const inputs = new Recent<GeneratorInput>(4);
+
+const image = (id: string): Promise<Rgba | undefined> =>
+  images.get(id, async () => {
+    const a = await read('assets', id);
+    return a?.kind === 'image' ? decodeImage(a.data) : undefined;
+  });
+async function needImage(id: string): Promise<Rgba> {
+  const img = await image(id);
+  if (!img) throw new EngineError('image-missing', { de: 'Das Bild ist nicht mehr da.', en: 'The image is no longer available.' });
+  return img;
+}
+
+const generatorInput = (id: string): Promise<GeneratorInput | undefined> =>
+  inputs.get(id, async (): Promise<GeneratorInput | undefined> => {
+    const a = await read('assets', id);
+    switch (a?.kind) {
+      case 'mesh':
+        return { kind: 'mesh', mesh: await loadModel(new Uint8Array(a.data), a.name) };
+      case 'audio':
+        return { kind: 'audio', peaks: audioFromBytes(a.data) };
+      case 'code':
+        return { kind: 'code', svg: new TextDecoder().decode(a.data) };
+      case 'image':
+        return { kind: 'image', image: await decodeImage(a.data) };
+      default:
+        return undefined;
+    }
+  });
+
+type Handlers = { [K in JobKind]: (input: Jobs[K][0], progress: (done: number) => void) => Jobs[K][1] | Promise<Jobs[K][1]> };
+const handlers: Handlers = {
+  async draw({ layer, paper, preview = false }, progress) {
+    const need = needs(layer);
+    const [font, img, asset]: [FontFace | null, Rgba | undefined, GeneratorInput | undefined] = await Promise.all([
+      need.font === null ? null : loadFont(need.font),
+      need.image === null ? undefined : image(need.image),
+      need.asset === null ? undefined : generatorInput(need.asset),
+    ]);
+    return drawLayer(layer, paper, { font: () => font ?? undefined, image: () => img, asset: () => asset, preview }, progress);
+  },
+  scan: async ({ file }, onProgress) => scanPage(await decodeImage(await file.arrayBuffer()), { onProgress }),
+  detectSheet: async ({ imageId }) => detectSheet(await needImage(imageId)),
+  palette: async ({ imageId, count }) => extractPalette(shrink(await needImage(imageId), 300), count),
+  preview: async ({ imageId, longest }) => shrink(await needImage(imageId), longest),
+  route: ({ groups }) => planRoute(groups),
+  lac: async ({ groups }) => buildLac(groups, await thumbnail(groups)),
+  png: ({ groups, pxPerMm, frame }) => toPng(groups, pxPerMm, frame),
+  template: (request) => createTemplatePdf(request),
+  checkMesh: async ({ data, name }, onProgress) => (await loadModel(new Uint8Array(data), name, { onProgress })).report,
+};
+
+const needs = (l: Layer): { font: string | null; image: string | null; asset: string | null } => ({
+  font: l.type === 'text' || l.type === 'image' ? l.fontId : null,
+  image: l.type === 'trace' || l.type === 'image' ? l.imageId : null,
+  asset: l.type === 'generator' ? l.assetId : null,
+});
+
+const reply = (r: Reply): void => postMessage(r);
+
+onmessage = async ({ data: { id, kind, input } }: MessageEvent<Request>) => {
+  try {
+    const run = handlers[kind] as (input: unknown, progress: (done: number) => void) => unknown;
+    reply({ id, type: 'done', result: await run(input, (done) => reply({ id, type: 'progress', done })) });
+  } catch (e) {
+    if (!(e instanceof EngineError)) console.error(e);
+    reply({
+      id,
+      type: 'failed',
+      code: e instanceof EngineError ? e.code : null,
+      label: e instanceof EngineError ? e.label : { de: 'Dabei ist etwas schiefgegangen.', en: 'Something went wrong.' },
+      ...(e instanceof ExportBlockedError && { violations: e.violations }),
+    });
+  }
+};
