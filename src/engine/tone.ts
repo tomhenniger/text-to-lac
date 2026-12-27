@@ -88,13 +88,13 @@ export function* hatchTone(t: Tone, o: HatchOptions): Job<Stroke[]> {
   return out;
 }
 
-/** Eine Schraffurlage für Halbtöne, weitere Richtungen für Schatten. */
-export function* crossHatch(t: Tone, pen: number, spacing: number, angles: readonly number[]): Job<Stroke[]> {
+/** Eine Schraffurlage für Halbtöne, weitere Richtungen für Schatten. `density` vervielfacht die Deckung. */
+export function* crossHatch(t: Tone, pen: number, spacing: number, angles: readonly number[], density = 1): Job<Stroke[]> {
   const out: Stroke[] = [];
   const share = MAX_COVER / angles.length;
   for (let k = 0; k < angles.length; k++) {
     // Jede Lage übernimmt ihren Anteil am Ton erst, wenn die vorherige ausgereizt ist.
-    const cover = (d: number): number => Math.min(share * 1.25, d * MAX_COVER - share * k * 0.95);
+    const cover = (d: number): number => density * Math.min(share * 1.25, d * MAX_COVER - share * k * 0.95);
     const job = hatchTone(t, { pen, spacing, angle: angles[k]!, levels: 3, cover });
     for (let r = job.next(); ; r = job.next()) {
       if (r.done) {

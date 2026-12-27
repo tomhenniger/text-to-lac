@@ -232,8 +232,8 @@ export const model: Generator = {
     const preview = c.quality === 'preview';
     const mesh = yield* part(prepare(c.input.mesh, flag(v, 'zUp'), preview), 0, 0.05);
     let style = styleOf(v);
-    // Beim Drehen zählt die Form: Punkte und Schatten kommen erst mit dem fertigen Bild.
-    if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shadow: false, shading: style.shading === 'stipple' ? 'hatch' : style.shading, density: Math.min(0.7, style.density) };
+    // Beim Drehen zählt die Form: Punkte kommen erst mit dem fertigen Bild. Der Schlagschatten bestimmt die Lage auf dem Blatt mit.
+    if (preview) style = { ...style, draft: true, crease: Math.max(60, style.crease), shading: style.shading === 'stipple' ? 'hatch' : style.shading };
     const pen = c.penWidth;
     const distance = num(v, 'perspective') > 0 ? 8 / (1 + num(v, 'perspective') * 0.06) : null;
     const [w, h] = [num(v, 'w'), num(v, 'h')];

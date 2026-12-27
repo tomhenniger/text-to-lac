@@ -87,6 +87,8 @@ Handschrift 2.0, Bauabschnitt 1: Fundament und Engine. Dazu das Fundament der Ob
 - Spiegeln, Drehen und Ausrichten verpuffen nicht mehr, während eine Ebene noch zeichnet.
 - Alte Adressen für Stift und SVG führen wieder ans Ziel.
 - Nachzeichnen findet Blattecken auch im Schatten und teilt Farben verlässlich auf Stifte auf.
+- **Dichte beim 3D-Modell** wirkt jetzt: Schraffur, Kreuzschraffur und Linien entlang der Form werden von 0,4 bis 2 fünfmal so dicht, vorher änderte sich kaum etwas. Der Schlagschatten verschwindet bei hoher Dichte nicht mehr.
+- Schnelles Hin und Her an einem Regler ließ manchmal ein veraltetes Bild auf dem Blatt stehen. 3D-Modelle springen beim Drehen und Einstellen nicht mehr zur Seite.
 - Widerrufen in Textfeldern nimmt Änderungen am Blatt zurück, nicht nur Getipptes.
 - Regler im Pro-Modus rutschen nicht mehr weg, während gezeichnet wird. Klick, Taste, Klick auf dem Blatt gilt nicht mehr als Doppelklick.
 - Semikolon der Schrift EMS Elfin: Der Punkt saß weit rechts neben dem Zeichen.

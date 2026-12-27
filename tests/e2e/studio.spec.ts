@@ -324,6 +324,26 @@ test('3D-Modell: drehen, Licht, Schattierung, Ansichten sammeln', async ({ page 
   await expect(turn).toHaveCount(0);
 });
 
+test('3D-Modell: Die Dichte wirkt, und ein überholtes Bild ersetzt nie das fertige', async ({ page }) => {
+  await pro(page);
+  await placeModel(page);
+  const density = slider(page, 'Dichte');
+  const count = async (): Promise<number> => Number((await strokes(page).textContent())!.replace(/\D/g, ''));
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  const middle = await strokes(page).textContent();
+  await density.focus();
+  for (let round = 0; round < 3; round++) {
+    // Zurück auf den Ausgangswert: Das fertige Bild liegt schon bereit, während die Rechnung davor noch läuft.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(density).toHaveAttribute('aria-valuenow', '1');
+    await page.waitForTimeout(900);
+    expect(await strokes(page).textContent()).toBe(middle);
+  }
+  await page.keyboard.press('End');
+  await expect.poll(count).toBeGreaterThan(Number(middle!.replace(/\D/g, '')) * 1.4);
+});
+
 test('Platzieren: neun Felder mit Randabstand, Papier wechseln', async ({ page }) => {
   await brief(page);
   await row(page, /Dachziegel/).click();

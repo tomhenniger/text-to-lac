@@ -116,8 +116,8 @@ function request(id: string, k: Known): void {
       if (latest()) {
         jobs.delete(id);
         put(id, { drawing: d, state: 'ready', progress: null, error: null });
-        // Ein überholtes Ergebnis zeigt beim Ziehen trotzdem, wohin es geht.
-      } else if (known.has(id)) put(id, { drawing: d });
+        // Ein überholtes Ergebnis zeigt beim Ziehen, wohin es geht, aber nur solange das richtige noch aussteht.
+      } else if (jobs.has(id)) put(id, { drawing: d });
     },
     (e: unknown) => {
       if (!latest()) return;

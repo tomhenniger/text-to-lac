@@ -90,17 +90,20 @@ function* shading(scene: Scene, style: ViewStyle, pen: number, isCut: boolean): 
     0.6,
   );
   const out: Stroke[] = [];
-  const spacing = (pen * 1.7) / style.density;
+  // Enger und zugleich mehr Deckung: Nur eins von beidem gliche `neededRank` wieder aus, und der Regler täte nichts.
+  const { density } = style;
+  // Die Vorschau spart Linien, nicht Ton.
+  const spacing = (pen * 1.7) / (style.draft ? Math.min(0.7, density) : density);
   const body: Record<Exclude<Shading, 'none'>, () => Job<Stroke[]>> = {
-    hatch: () => hatchTone(tone, { pen, spacing, angle: style.angle, levels: 4, cover: (d) => d * MAX_COVER }),
-    cross: () => crossHatch(tone, pen, spacing * 1.25, [style.angle, style.angle + 90]),
-    surface: () => surfaceLines(scene, tone, pen, spacing),
+    hatch: () => hatchTone(tone, { pen, spacing, angle: style.angle, levels: 4, cover: (d) => d * MAX_COVER * density }),
+    cross: () => crossHatch(tone, pen, spacing * 1.25, [style.angle, style.angle + 90], density),
+    surface: () => surfaceLines(scene, tone, pen, spacing, density),
     *stipple() {
-      return dots(yield* stipplePoints(tone, { pen, max: Math.round(9000 * style.density), cover: 0.5 * style.density, seed: style.seed }), pen);
+      return dots(yield* stipplePoints(tone, { pen, max: Math.round(9000 * density), cover: 0.5 * density, seed: style.seed }), pen);
     },
   };
   if (style.shading !== 'none') out.push(...(yield* part(body[style.shading](), 0.6, 0.95)));
-  if (ground) out.push(...(yield* hatchTone(ground, { pen, spacing: spacing * 1.4, angle: 0, levels: 0, cover: (d) => (d > 0 ? 1 : 0) })));
+  if (ground) out.push(...(yield* hatchTone(ground, { pen, spacing: Math.max(spacing * 1.4, pen * 1.5), angle: 0, levels: 0, cover: (d) => (d > 0 ? Infinity : 0) })));
   return out;
 }
 

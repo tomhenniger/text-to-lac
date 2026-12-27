@@ -279,7 +279,7 @@ function* occlusion(depth: Float32Array, w: number, h: number, pitch: number, ra
  * Schraffur, die sich um die Form legt: Schnitte des Modells mit parallelen Ebenen, wie die Bahnen eines Drucks.
  * Der Abstand auf dem Papier ändert sich mit der Neigung der Fläche; der Rang der Linie gleicht das aus.
  */
-export function* surfaceLines(s: Scene, tone: Tone, pen: number, spacing: number, turn = 0): Job<Stroke[]> {
+export function* surfaceLines(s: Scene, tone: Tone, pen: number, spacing: number, density = 1, turn = 0): Job<Stroke[]> {
   const { mesh, p, camera } = s;
   // Ebenen leicht zum Betrachter gekippt, damit Schnitte als Bögen und nicht als Geraden erscheinen.
   const a = (turn * Math.PI) / 180;
@@ -322,7 +322,7 @@ export function* surfaceLines(s: Scene, tone: Tone, pen: number, spacing: number
       if (len < 1e-9) continue;
       const wanted = (x: number, y: number): boolean => {
         const d = toneAt(tone, x, y);
-        return d >= 0 && r >= neededRank(d * MAX_COVER * 0.85, pen, local);
+        return d >= 0 && r >= neededRank(Math.min(MAX_COVER * Math.SQRT2, d * MAX_COVER * 0.85 * density), pen, local);
       };
       const parts = Math.max(1, Math.ceil(len / (pen * 0.8)));
       let gone: Stroke | null = null;

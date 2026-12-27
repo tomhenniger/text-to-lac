@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bbox } from '../../src/engine/geometry.ts';
+import { bbox, strokeLength } from '../../src/engine/geometry.ts';
 import { generate } from '../../src/engine/generators/index.ts';
 import { model } from '../../src/engine/generators/model.ts';
 import { runSync } from '../../src/engine/job.ts';
@@ -195,5 +195,38 @@ describe('Strichlinie', () => {
     expect(d.length).toBeGreaterThan(5);
     expect(d[0]![0]).toEqual([0, 0]);
     expect(d[d.length - 1]!.at(-1)![0]).toBeCloseTo(40, 6);
+  });
+});
+
+describe('Dichte der Schattierung', () => {
+  const turned = runSync(buildMesh(vase(60, 40)));
+  const ink = (o: Partial<ViewStyle>): number =>
+    runSync(renderView(turned, cameraAt(35, 25, 0, null), 100 / turned.size, { ...line, outline: false, edges: false, ...o }, PEN)).strokes.reduce((sum, s) => sum + strokeLength(s), 0);
+
+  for (const shading of ['hatch', 'cross', 'surface', 'stipple'] as const)
+    it(`${shading}: Der Regler ändert die Tinte im selben Verhältnis`, () => {
+      const middle = ink({ shading });
+      for (const density of [0.4, 0.7, 1.4, 2]) {
+        const share = ink({ shading, density }) / middle / density;
+        expect(share, `Dichte ${density}`).toBeGreaterThan(0.85);
+        expect(share, `Dichte ${density}`).toBeLessThan(1.15);
+      }
+    });
+
+  it('der Schlagschatten bleibt auch bei höchster Dichte', () => {
+    const shadow = (density: number): number => ink({ shading: 'hatch', density, shadow: true }) - ink({ shading: 'hatch', density });
+    expect(shadow(2)).toBeGreaterThan(shadow(1));
+  });
+
+  it('Vorschau und fertiges Bild liegen an derselben Stelle', () => {
+    for (const mesh of [winkel, turned])
+      for (const yaw of [35, 160]) {
+        const middle = (quality: 'preview' | 'full'): number => generate('model', { yaw }, { penWidth: PEN, quality, input: { kind: 'mesh', mesh } }).w / 2;
+        expect(Math.abs(middle('preview') - middle('full'))).toBeLessThan(1.5);
+      }
+  });
+
+  it('beim Drehen bleibt der Ton, nur die Linien werden weniger', () => {
+    for (const shading of ['hatch', 'cross', 'surface'] as const) expect(ink({ shading, draft: true }) / ink({ shading })).toBeGreaterThan(0.8);
   });
 });
