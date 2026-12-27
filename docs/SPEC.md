@@ -119,6 +119,26 @@ Kreistext wie in v1. Einzelne Buchstaben und Zeilen lassen sich von Hand verschi
 wechseln, wie in v1. Fehlende Zeichen werden gemeldet, nicht still weggelassen. 18 eingebaute
 Ein-Linien-Schriften bleiben, TTF/OTF als Umriss auch.
 
+## 5a. Text platzieren
+
+Tom, 27.12.: „Das Platzieren des Textes möglichst einfach machen.“ Grundsatz: Man sagt, wohin der Text soll, nicht in
+welchen Millimetern. Zahlen gibt es nur im Pro-Modus und nie als einzigen Weg.
+
+1. **Blatt wählen, lostippen.** Der Text läuft von selbst in sinnvollen Rändern und sitzt auf den Linien, wenn das
+   Papier welche hat. Ohne weiteres Zutun ist das Ergebnis brauchbar.
+2. **Irgendwo hinklicken und schreiben**, oder einen Rahmen aufziehen: Der Text bricht darin um. „Einpassen“ wählt die
+   Größe so, dass er den Rahmen füllt, ohne überzulaufen, in lesbaren Grenzen.
+3. **Anlässe** mit fertigen Feldern: Brief (Absender, Empfänger, Datum, Betreff, Text, Gruß), Umschlag, Postkarte,
+   Klappkarte, Etikett. Man füllt Felder aus, die Plätze stimmen (Fensterumschlag nach DIN 5008).
+4. **Eigenes Blatt fotografieren**: Formular, Karte, liniertes Papier. Das Foto wird entzerrt und liegt maßstäblich
+   unter dem Blatt; erkannte Linien und Kästchen werden zu Plätzen, auf die man tippt. Das Foto wird nie mitgezeichnet.
+5. **Schnell ausrichten**: Neun-Felder-Raster (oben links bis unten rechts) mit Randabstand, Einrasten an Rand, Mitte,
+   Linien und anderen Ebenen, Pfeiltasten für feine Schritte.
+
+**Passt es auf dem echten Papier?** Es muss klar sein, wo das Blatt auf der Matte liegt: Anlegeecke wählen, die
+Vorschau zeigt Matte und Blatt. „Lage einmessen“ zeichnet ein Kreuz auf ein Probeblatt; man misst zwei Abstände zum
+Rand, trägt sie ein, und der Versatz gilt ab dann für alle Projekte an diesem Drucker.
+
 ## 6. Nachzeichnen
 
 - **Automatisch**: Foto oder Scan einer Zeichnung, Blatt erkennen oder vier Ecken ziehen, Hintergrund
