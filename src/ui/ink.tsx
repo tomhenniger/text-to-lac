@@ -78,17 +78,22 @@ export function WrittenInk({ strokes, width, color = 'currentColor', play, class
 }
 
 /**
- * Zeichnung, die sich Strich für Strich aufbaut: lange Linien zuerst, dann kleine. Nach 1,6 s steht alles, egal wie
+ * Zeichnung, die sich Strich für Strich aufbaut: lange Linien zuerst, dann kleine, mit `inOrder` in Schreibrichtung. Nach 1,6 s steht alles, egal wie
  * viele Striche es sind. Neue Striche fangen von vorn an, ein Abbruch zeigt sofort das fertige Bild.
  */
-export function InkReveal({ groups, box, onDone, label, className = '' }: { groups: readonly InkGroup[]; box: Box; onDone?: () => void; label?: string; className?: string }) {
+export function InkReveal({ groups, box, inOrder = false, onDone, label, className = '' }: { groups: readonly InkGroup[]; box: Box; inOrder?: boolean; onDone?: () => void; label?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone);
   useEffect(() => void (done.current = onDone));
   useEffect(() => {
     const el = canvas.current!;
     const ctx = el.getContext('2d')!;
-    const all = groups.flatMap((g) => g.strokes.map((s) => ({ s, g, length: strokeLength(s as Stroke), at: 0 }))).sort((a, b) => b.length - a.length);
+    const all = groups.flatMap((g) => g.strokes.map((s) => ({ s, g, length: strokeLength(s as Stroke), at: 0 })));
+    if (!inOrder) all.sort((a, b) => b.length - a.length);
+    // Der Reihe nach heißt: gleiches Tempo, einer nach dem anderen.
+    const total = all.reduce((sum, i) => sum + i.length, 0) || 1;
+    let sum = 0;
+    const before = all.map((i) => (sum += i.length) - i.length);
     const limit = ms('bild');
     const shape = (): void => {
       const [w, h] = [el.clientWidth, el.clientHeight];
@@ -133,12 +138,13 @@ export function InkReveal({ groups, box, onDone, label, className = '' }: { grou
       const t = now - start;
       all.forEach((item, i) => {
         if (item.at === item.s.length - 1) return;
-        const duration = ms('kurz') + Math.min(420, (item.length / size) * 900);
-        const from = (limit - duration) * (i / all.length) ** 0.85;
+        const duration = inOrder ? (item.length / total) * limit : ms('kurz') + Math.min(420, (item.length / size) * 900);
+        const from = inOrder ? (before[i]! / total) * limit : (limit - duration) * (i / all.length) ** 0.85;
         if (t > from) draw(item, Math.min(1, (t - from) / duration));
       });
       if (t < limit) frameId = requestAnimationFrame(step);
       else {
+        for (const i of all) draw(i, 1);
         done.current?.();
         observer.observe(el);
       }
@@ -148,7 +154,7 @@ export function InkReveal({ groups, box, onDone, label, className = '' }: { grou
       cancelAnimationFrame(frameId);
       observer.disconnect();
     };
-  }, [groups, box]);
+  }, [groups, box, inOrder]);
   return <canvas ref={canvas} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 

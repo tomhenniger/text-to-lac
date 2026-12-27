@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FIRST_FONT } from '../../app/page-text.ts';
 import { addLayers, DEFAULT_PEN, newLayer } from '../../app/layers.ts';
 import type { FontFace } from '../../engine/font/face.ts';
 import { inverseTransformer } from '../../engine/geometry.ts';
 import { newPaper } from '../../engine/papers.ts';
-import { alignShift, type Cell, type Margins, pageText, paperMargins, sizeFor, writableArea } from '../../engine/place.ts';
+import { alignShift, type Cell, type Margins, paperMargins, sizeFor, writableArea } from '../../engine/place.ts';
 import { layoutLayer } from '../../engine/plot/document.ts';
 import { newTextLayer, variationFrom } from '../../engine/text/defaults.ts';
 import type { TextLayout } from '../../engine/text/layout.ts';
@@ -19,9 +20,6 @@ import type { Place } from '../../ui/texts.ts';
 export type Text = LayerBase & TextLayer;
 export const isText = (l: Layer): l is Text => l.type === 'text';
 
-/** Schwungvoll, solange es noch keine eigene Handschrift gibt. */
-const FIRST_FONT = 'EMSAllure';
-export const firstFont = (): string => useLibrary.getState().fonts[0]?.id ?? FIRST_FONT;
 
 const faces = new Map<string, FontFace>();
 /** Schon geladene Schrift. Sofort greifbar, damit ein Klick aufs Blatt gleich schreiben kann. */
@@ -62,12 +60,6 @@ const title = (text: string): string => text.trim().split('\n')[0]!.slice(0, 40)
 /** Der Name folgt den ersten Wörtern, bis ihn jemand selbst vergibt. */
 export const renamed = (l: Text, text: string): Text => (l.name === 'Text' || l.name === title(l.text) ? { ...l, name: title(text) || 'Text' } : l);
 
-/** Neuer Text über die ganze beschreibbare Fläche. */
-export async function addPageText(fontId = firstFont()): Promise<void> {
-  const { paper } = useEditor.getState().doc;
-  const { content, transform } = pageText('', await needFace(fontId), paper, printerOffset());
-  addLayers([newLayer(content, 'Text', transform)], { de: 'Text angelegt', en: 'Added text' });
-}
 /** Legt einen fertig platzierten Text an oder nimmt den leeren, der noch auf Wörter wartet. */
 export function placeText(content: TextLayer, transform: Text['transform'], empty: Text | undefined, pen: Pen = DEFAULT_PEN): void {
   if (empty) changeLayer(empty, 'Text verschoben', 'Moved text', (l) => ({ ...l, frame: undefined, ...content, transform }));

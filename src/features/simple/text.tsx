@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { DocName } from '../../app/doc-name.tsx';
 import { useDrawings } from '../../app/drawings.ts';
 import { report } from '../../app/notify.ts';
+import { addPageText, firstFont } from '../../app/page-text.ts';
 import { UndoRedo } from '../../app/parts.tsx';
 import { penName } from '../../app/pens.ts';
 import { go, useRoute } from '../../app/route.ts';
@@ -35,7 +36,7 @@ import { Empty, Notice } from '../../ui/status.tsx';
 import { FontList } from './fonts.tsx';
 import { markWord, PensPage } from './pens.tsx';
 import { FloatingBar, PlacePage, setFont, setSize } from './place.tsx';
-import { addPageText, caretAt, changeLayer, changePaper, firstFont, indexAt, isText, liveliness, needFace, onLines, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
+import { caretAt, changeLayer, changePaper, indexAt, isText, liveliness, needFace, onLines, placeText, readyFace, renamed, type Text, useFace, useLayout, useText, utf16, vary } from './text-model.ts';
 import { texts } from './texts.ts';
 
 type Page = 'stifte' | 'platz' | '';
@@ -113,15 +114,6 @@ export default function WriteText() {
   const field = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState<number | null>(null);
   const [marker, setMarker] = useState<Pen | null>(null);
-
-  // Alte und fremde Adressen: `?font=` wählt die Schrift für diesen Text.
-  const font = params.font;
-  useEffect(() => {
-    if (!font) return;
-    go('text', Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'font')), true);
-    if (layer) setFont(layer, font);
-    else void addPageText(font).catch(report);
-  }, [font, params, layer]);
 
   useEffect(() => {
     now = { page, layer, layout, marker, field: field.current };

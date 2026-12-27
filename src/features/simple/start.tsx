@@ -7,20 +7,17 @@ import { SimpleFrame } from '../../app/simple-frame.tsx';
 import { DocThumb } from '../../app/thumb.tsx';
 import { useFormat } from '../../i18n/format.ts';
 import { useLang, useTexts } from '../../i18n/index.ts';
-import { useEditor } from '../../store/editor.ts';
 import { useLibrary } from '../../store/library.ts';
 import { Button } from '../../ui/button.tsx';
 import { Icon } from '../../ui/icon.tsx';
-import house from './foto-haus.jpg';
+import house from '../../ui/foto-haus.jpg';
 import art from './start-art.json';
 import './start.css';
 import { texts } from './texts.ts';
 
 const write = async (): Promise<void> => {
   await newDocument();
-  await (await import('./text-model.ts')).addPageText();
-  // Die leere Ebene gehört zum neuen Blatt: Rückgängig beginnt bei der ersten eigenen Änderung.
-  useEditor.setState({ past: [] });
+  await (await import('../../app/page-text.ts')).startText();
   go('text');
 };
 

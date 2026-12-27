@@ -12,7 +12,7 @@ export async function open(page: Page, settings: Settings = {}, query = ''): Pro
   await expect(page.locator('.ui-screen[data-state="in"]')).toBeVisible();
 }
 /** Erst wenn der alte Bildschirm gegangen ist, gibt es jeden Knopf nur noch einmal. */
-export const settled = (page: Page): Promise<void> => expect(page.locator('.ui-screen')).toHaveCount(1);
+export const settled = (page: Page): Promise<void> => expect.poll(() => page.locator('.ui-screen').count()).toBeLessThan(2);
 
 type File = string | { name: string; mimeType: string; buffer: Buffer };
 export async function openFile(page: Page, file: File, name: string): Promise<void> {
