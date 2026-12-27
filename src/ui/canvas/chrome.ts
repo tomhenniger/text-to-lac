@@ -16,15 +16,6 @@ export function shownBox(view: SheetView, items: readonly SceneItem[], now: numb
 export function drawChrome(p: Paint, props: ViewProps, now: number, hovered: ToolEvent | null): boolean {
   const { ctx, view } = p;
   const selected = props.items.filter((i) => props.selection.includes(i.id));
-  if (props.area) {
-    ctx.save();
-    ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = p.color('leise');
-    ctx.lineWidth = 1;
-    const [[x0, y0], [x1, y1]] = [p.px([props.area.minX, props.area.minY]), p.px([props.area.maxX, props.area.maxY])];
-    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(x1 - x0), Math.round(y1 - y0));
-    ctx.restore();
-  }
   if (props.showGuides && props.guides) {
     ctx.save();
     ctx.globalAlpha = 0.55;

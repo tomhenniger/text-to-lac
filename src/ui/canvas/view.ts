@@ -72,8 +72,6 @@ export interface ViewProps {
   showGuides?: boolean;
   snap?: boolean;
   rulers?: boolean;
-  /** Zeichenbereich der Maschine in Blatt-mm, gestrichelt. */
-  area?: Box | null;
   overlays?: readonly Overlay[];
   /** Nichts lässt sich anfassen, nur ansehen. */
   readOnly?: boolean;

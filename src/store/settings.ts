@@ -14,7 +14,8 @@ export interface Settings {
   snap: boolean;
   guides: boolean;
   rulers: boolean;
-  machineArea: boolean;
+  /** Zeigen, wo der Stift auf dem Papier nicht hinkommt. */
+  deadZones: boolean;
   penUpMoves: boolean;
   panelWidth: number;
   /** Ausgeblendete Bereiche im Pro-Modus. */
@@ -36,7 +37,7 @@ const initial = (): Settings => ({
   snap: true,
   guides: true,
   rulers: true,
-  machineArea: false,
+  deadZones: true,
   penUpMoves: false,
   panelWidth: 288,
   hiddenPanels: [],
@@ -50,7 +51,7 @@ const allowed: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   snap: (v): v is boolean => typeof v === 'boolean',
   guides: (v): v is boolean => typeof v === 'boolean',
   rulers: (v): v is boolean => typeof v === 'boolean',
-  machineArea: (v): v is boolean => typeof v === 'boolean',
+  deadZones: (v): v is boolean => typeof v === 'boolean',
   penUpMoves: (v): v is boolean => typeof v === 'boolean',
   panelWidth: (v): v is number => typeof v === 'number' && v >= 256 && v <= 400,
   hiddenPanels: (v): v is readonly string[] => Array.isArray(v) && v.every((x) => typeof x === 'string'),

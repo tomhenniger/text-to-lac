@@ -1,7 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { download, newDocument } from '../../app/files.ts';
-import { textContent } from '../../app/insert.ts';
-import { addLayers, margin, newLayer } from '../../app/layers.ts';
+import { insertText } from '../../app/insert.ts';
 import { report } from '../../app/notify.ts';
 import { go, showSheet } from '../../app/route.ts';
 import { WizardFrame } from '../../app/wizard-frame.tsx';
@@ -12,7 +11,6 @@ import { bbox } from '../../engine/geometry.ts';
 import { slotList } from '../../engine/template/charset.ts';
 import type { Glyph, HandFont, Lang, Point, Stroke } from '../../engine/types.ts';
 import { useLabel, useTexts } from '../../i18n/index.ts';
-import { useEditor } from '../../store/editor.ts';
 import { fileName, fontFile } from '../../store/files.ts';
 import { newId, now } from '../../store/ids.ts';
 import { changeFont } from '../../store/library.ts';
@@ -286,8 +284,7 @@ function Scan({ note, strokes, big }: { note: Note; strokes: readonly Stroke[]; 
 /** Öffnet ein neues Blatt mit einer leeren Textebene in dieser Schrift. */
 export async function writeWith(font: HandFont, name: string): Promise<void> {
   await newDocument();
-  const { paper } = useEditor.getState().doc;
-  addLayers([newLayer(await textContent('', font.id, { width: paper.w - 2 * margin(paper) }), name)]);
+  await insertText('', null, font.id, name);
   showSheet();
 }
 export const saveFont = (font: HandFont): void => download(fontFile(font), fileName(font.name, 'handschrift.json'));

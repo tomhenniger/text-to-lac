@@ -18,8 +18,6 @@ export interface Stage {
   tool?: CanvasTool | null;
   rulers?: boolean;
   guides?: boolean;
-  /** Zeichenbereich der Maschine zeigen. */
-  area?: boolean;
   overlays?: readonly Overlay[];
   /** Diese Ebenen nicht zeigen, weil die Ansicht sie selbst zeichnet. */
   hide?: readonly string[] | 'all';

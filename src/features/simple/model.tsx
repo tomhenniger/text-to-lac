@@ -1,7 +1,9 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { GENERATORS_VIEW, go, useRoute } from '../../app/route.ts';
 import { SheetScale } from '../../app/sheet-scale.tsx';
+import { centeredBox } from '../../app/model-layout.ts';
 import { SimpleFrame } from '../../app/simple-frame.tsx';
+import { useDead } from '../../app/use-dead.ts';
 import { orbit } from '../../engine/model3d/camera.ts';
 import type { ParamValues } from '../../engine/params.ts';
 import { model } from '../../engine/generators/model.ts';
@@ -18,7 +20,7 @@ import { Zoomer } from '../../ui/parts.tsx';
 import { Slider } from '../../ui/slider.tsx';
 import { Busy, Progress } from '../../ui/status.tsx';
 import { tileOf } from './catalog.ts';
-import { changeParams, type Draft, type Form, placeOn, type Shown, type Turn, turnOf, turnParams, useDraft, useDrawn, useReading, useTarget } from './generator-model.ts';
+import { changeParams, type Draft, type Form, type Shown, type Turn, turnOf, turnParams, useDraft, useDrawn, useReading, useTarget } from './generator-model.ts';
 import { texts } from './generator-texts.ts';
 import { Controls, FileRow, Foot, More, Trouble } from './generators.tsx';
 import { TileArt } from '../../app/tile-art.tsx';
@@ -72,6 +74,7 @@ function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; p
   const t = useTexts(texts);
   const reading = useReading((s) => s.tile === 'model');
   const [zoom, setZoom] = useState(1);
+  const dead = useDead();
   const [fit, setFit] = useState(0);
   const [built, setBuilt] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -109,8 +112,8 @@ function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; p
   };
   const box = useMemo(() => {
     if (!drawing) return null;
-    const at = drawing.place ?? placeOn(paper, drawing.w, drawing.h);
-    return { minX: -at.x, minY: -at.y, maxX: paper.w - at.x, maxY: paper.h - at.y };
+    const at = drawing.place ?? centeredBox(paper, drawing.w, drawing.h);
+    return { minX: -at.x / at.scale, minY: -at.y / at.scale, maxX: (paper.w - at.x) / at.scale, maxY: (paper.h - at.y) / at.scale };
   }, [drawing, paper]);
   const groups = useMemo(() => (drawing ? drawing.groups.map((g) => ({ strokes: g.strokes, color: g.color ?? draft.pen.color, width: draft.pen.width })) : []), [drawing, draft.pen]);
   const seen = (Object.keys(VIEWS) as (keyof typeof VIEWS)[]).find((k) => Math.abs(VIEWS[k][0] - angles.yaw) < 0.5 && Math.abs(VIEWS[k][1] - angles.pitch) < 0.5 && Math.abs(angles.roll) < 0.5);
@@ -130,6 +133,7 @@ function Sheet({ form, draft, paper, shown, set }: { form: Form; draft: Draft; p
             aria-busy={shown.busy}
             {...(single && ready && { role: 'group', tabIndex: 0, 'aria-label': t.turnLabel(draft.file), onPointerDown: drag, onKeyDown: keys, onKeyUp: (e: KeyboardEvent) => e.key.startsWith('Arrow') && gesture(false) })}
           >
+            {dead && <dead.DeadZones paper={paper} mm={(fit * zoom) / paper.w} />}
             {ready && box && <InkReveal groups={groups} box={box} still={built} onDone={() => setBuilt(true)} label={draft.file || t.preview} />}
           </div>
         )}

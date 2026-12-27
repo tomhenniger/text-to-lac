@@ -36,10 +36,9 @@ export function ProFrame() {
   const free = useRef<HTMLElement>(null);
   const insets = useFreeArea(free);
   const rulers = useSettings((s) => s.rulers);
-  const area = useSettings((s) => s.machineArea);
   const width = useSettings((s) => s.panelWidth);
   const parts = useStageParts();
-  useStage(insets && { ...parts, insets, rulers, guides: true, area, onActivate: activate });
+  useStage(insets && { ...parts, insets, rulers, guides: true, onActivate: activate });
   return (
     <DensityProvider value="pro">
       <div className="ui-pro" style={{ '--breite': `${width}px` } as CSSProperties}>

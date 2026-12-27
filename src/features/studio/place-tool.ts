@@ -5,6 +5,7 @@ import { chooseTool, SELECT } from '../../app/tool.ts';
 import { generator, startValues } from '../../engine/generators/index.ts';
 import { defaults, type ParamValues } from '../../engine/params.ts';
 import { photoStyle, type PhotoStyle } from '../../engine/trace/styles.ts';
+import { quadAspect } from '../../engine/trace/sheet.ts';
 import { TRACE_PARAMS } from '../../engine/trace/auto.ts';
 import type { GeneratorLayer, LayerContent, Point } from '../../engine/types.ts';
 import { bbox } from '../../engine/geometry.ts';
@@ -92,11 +93,14 @@ export async function insertPhoto(file: File, style: 'lines' | PhotoStyle, where
   const { paper } = useEditor.getState().doc;
   const area = writableArea(paper, printerOffset());
   const box = where && 'minX' in where ? where : null;
-  const width = Math.round(box ? box.maxX - box.minX : Math.min(180, area.maxX - area.minX));
   const imageId = await addImage(file);
-  const content = photoContent(imageId, style, width);
   // Liegt ein Blatt Papier im Foto, zählt nur das Blatt.
-  if (content.type === 'trace') content.corners = await tasks.run('detectSheet', { imageId }).catch(() => null);
+  const corners = style === 'lines' ? await tasks.run('detectSheet', { imageId }).catch(() => null) : null;
+  const photo = await tasks.run('preview', { imageId, longest: 64 });
+  const aspect = corners ? quadAspect(corners, photo.w, photo.h) : photo.h / photo.w;
+  const width = Math.floor(box ? box.maxX - box.minX : Math.min(180, area.maxX - area.minX, (area.maxY - area.minY) / aspect));
+  const content = photoContent(imageId, style, width);
+  if (content.type === 'trace') content.corners = corners;
   const at = box ? { x: box.minX, y: box.minY } : where ? { x: (where as Point)[0] - width / 2, y: (where as Point)[1] - width / 3 } : { x: area.minX, y: area.minY };
   addLayers([newLayer(content, file.name.replace(/\.[^.]+$/, ''), at, useStudio.getState().pen)]);
   chooseTool(SELECT);

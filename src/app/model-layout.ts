@@ -8,6 +8,14 @@ import { printerOffset } from '../store/printers.ts';
 export type ModelLayout = 'single' | 'technical' | 'grid';
 
 const area = (paper: Paper): Box => writableArea(paper, printerOffset());
+const HAIR = { left: 1, top: 1, right: 1, bottom: 1 };
+/** Mittig, wo der Stift hinkommt: mit Rand, sonst bis an die Kante, und erst dann kleiner. */
+export function centeredBox(paper: Paper, w: number, h: number): Transform {
+  const [a, b] = [area(paper), writableArea(paper, printerOffset(), HAIR)];
+  const box = w <= a.maxX - a.minX + 0.5 && h <= a.maxY - a.minY + 0.5 ? a : b;
+  const scale = Math.min(1, (box.maxX - box.minX) / w, (box.maxY - box.minY) / h);
+  return { x: (box.minX + box.maxX - w * scale) / 2, y: (box.minY + box.maxY - h * scale) / 2, scale, rotation: 0 };
+}
 /** Maße, mit denen die Drehfolge das Papier füllt. */
 export function gridSize(paper: Paper): { w: number; h: number } {
   const a = area(paper);

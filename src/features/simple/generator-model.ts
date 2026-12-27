@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useGesturing } from '../../app/drawings.ts';
 import { addLayers, newLayer } from '../../app/layers.ts';
-import { centered, gridSize } from '../../app/model-layout.ts';
+import { centered, centeredBox, gridSize } from '../../app/model-layout.ts';
 import { errorLabel } from '../../app/notify.ts';
 import { GENERATORS_VIEW, go, showSheet, useRoute } from '../../app/route.ts';
 import { summarize, type Summary } from '../../app/summarize.ts';
@@ -271,12 +271,6 @@ export function useDrawn(draft: Draft | null, paper: Paper): Shown & { cancel: (
 
 /* --- Aufs Blatt --- */
 
-/** Mitte der Fläche, die der Stift erreicht; was das Blatt füllt, liegt in dessen Mitte. */
-export function placeOn(paper: Paper, w: number, h: number): { x: number; y: number } {
-  const a = roomFor(paper);
-  const inside = w <= a.maxX - a.minX + 0.5 && h <= a.maxY - a.minY + 0.5;
-  return inside ? { x: (a.minX + a.maxX - w) / 2, y: (a.minY + a.maxY - h) / 2 } : { x: (paper.w - w) / 2, y: (paper.h - h) / 2 };
-}
 /** Größe einer einzelnen Ansicht, falls aus dem Ansichtenblatt später eine wird. */
 const SINGLE = 120;
 export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { paper, add, layer }: Target): Promise<void> {
@@ -287,7 +281,7 @@ export async function lay(draft: Draft, drawn: LayerDrawing, title: string, { pa
     return;
   }
   if (!add) await openDoc(newDoc(newId(), title, paper));
-  addLayers([newLayer(draft.content, title, drawn.place ? centered(paper, SINGLE, SINGLE) : placeOn(paper, drawn.w, drawn.h), draft.pen)]);
+  addLayers([newLayer(draft.content, title, drawn.place ? centered(paper, SINGLE, SINGLE) : centeredBox(paper, drawn.w, drawn.h), draft.pen)]);
   if (!add) useEditor.setState({ past: [] });
   dropDrafts();
   showSheet();

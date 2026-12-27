@@ -8,7 +8,7 @@ import { layerBox } from './scene.ts';
 /** Was man mit Ebenen tut, einmal für Menüs, Tasten, Bereiche und Zwischenablage. Jede Funktion ist ein Schritt im Verlauf. */
 
 export const DEFAULT_PEN: Pen = { color: '#23408f', width: 0.5 };
-/** Wohin ein neues Stück kommt, wenn niemand eine Stelle nennt: mit Rand oben links. */
+/** Rand, mit dem eine Zeichnung aufs Blatt eingepasst wird. */
 export const margin = (paper: Paper): number => Math.round(Math.min(paper.w, paper.h) * 0.1);
 
 /** „Haus“ verschoben · 3 Ebenen verschoben */
@@ -16,9 +16,9 @@ export const namedLabel = (layers: readonly Layer[], de: string, en: string): La
   layers.length === 1 ? { de: `„${layers[0]!.name}“ ${de}`, en: `${en} “${layers[0]!.name}”` } : { de: `${layers.length} Ebenen ${de}`, en: `${en} ${layers.length} layers` };
 export const historyLabel = (ids: readonly string[], de: string, en: string): Label => namedLabel(useEditor.getState().doc.layers.filter((l) => ids.includes(l.id)), de, en);
 
+/** `at` nennt immer der Aufrufer: Nur er weiß, wie groß das Stück wird. */
 export function newLayer(content: LayerContent, title: string, at?: Partial<Transform>, pen: Pen = DEFAULT_PEN): Layer {
-  const m = margin(useEditor.getState().doc.paper);
-  return { id: newId(), name: title.trim().slice(0, 100) || '–', visible: true, locked: false, transform: { x: m, y: m, scale: 1, rotation: 0, ...at }, pen, process: 'draw', ...content } as Layer;
+  return { id: newId(), name: title.trim().slice(0, 100) || '–', visible: true, locked: false, transform: { x: 0, y: 0, scale: 1, rotation: 0, ...at }, pen, process: 'draw', ...content } as Layer;
 }
 
 /** Legt Ebenen über die oberste markierte und markiert sie. */

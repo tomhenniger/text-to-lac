@@ -2,7 +2,8 @@ import type { FontFace } from './font/face.ts';
 import { NO_OFFSET, type Offset } from './output/guard.ts';
 import { newPaper } from './papers.ts';
 import { frameText, type PlacedText, placePaper } from './place.ts';
-import { limits, reaches } from './reach.ts';
+import type { Box as Rect } from './geometry.ts';
+import { type Limit, limits, reachableBox, reaches } from './reach.ts';
 import type { Label, Lang, Paper, TextFrame, TextLayer } from './types.ts';
 
 export interface OccasionField {
@@ -100,12 +101,21 @@ export function reachableFields(o: Occasion, paper: Paper = occasionPaper(o), of
   return new Set(o.fields.filter((f) => reaches(all, { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h })).map((f) => f.id));
 }
 
+/** Der Teil eines Felds, den der Stift erreicht. Bliebe zu wenig zum Schreiben, behält das Feld seinen Platz. */
+function within(f: OccasionField, all: readonly Limit[]): Rect {
+  const box = { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h };
+  if (reaches(all, box)) return box;
+  const b = reachableBox(box, all);
+  return b.maxX - b.minX > f.w / 2 && b.maxY - b.minY > Math.min(f.h / 2, 10) ? b : box;
+}
+
 /** Setzt die ausgefüllten Felder als eingepasste Texte. Leere Felder ergeben keine Ebene. */
-export function fillOccasion(o: Occasion, values: Readonly<Record<string, string>>, face: FontFace, paper: Paper = occasionPaper(o)): (PlacedText & { field: OccasionField })[] {
+export function fillOccasion(o: Occasion, values: Readonly<Record<string, string>>, face: FontFace, paper: Paper = occasionPaper(o), offset: Offset = NO_OFFSET): (PlacedText & { field: OccasionField })[] {
+  const all = limits(paper, offset);
   return o.fields.flatMap((f) => {
     const text = Object.hasOwn(values, f.id) ? values[f.id]!.trim() : '';
     if (!text) return [];
-    const placed = frameText(text, face, paper, { minX: f.x, minY: f.y, maxX: f.x + f.w, maxY: f.y + f.h }, true, { onRuling: false, align: f.align ?? 'left', size: f.size, frame: { maxSize: f.size, align: f.valign ?? 'top', keepLines: !f.flow } });
+    const placed = frameText(text, face, paper, within(f, all), true, { onRuling: false, align: f.align ?? 'left', size: f.size, frame: { maxSize: f.size, align: f.valign ?? 'top', keepLines: !f.flow } });
     return [{ ...placed, field: f }];
   });
 }

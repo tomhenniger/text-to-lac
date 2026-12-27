@@ -9,6 +9,7 @@ import { layoutLayer } from '../../engine/plot/document.ts';
 import { changeText } from '../../engine/text/marks.ts';
 import type { Doc, Paper, Pen, Stroke } from '../../engine/types.ts';
 import { edit, useEditor } from '../../store/editor.ts';
+import { printerOffset } from '../../store/printers.ts';
 import { settings } from '../../store/settings.ts';
 import type { Box } from '../../ui/canvas/index.ts';
 import { isText, needFace, readyFace, renamed, type Text } from './text-model.ts';
@@ -83,7 +84,7 @@ function write(d: Doc, o: Occasion, f: OccasionField, text: string, { face, pen 
   const old = fieldLayer(d, o, f.id);
   if (old) return { ...d, layers: text ? d.layers.map((l) => (l === old ? changeText(renamed(old, text), text) : l)) : d.layers.filter((l) => l !== old) };
   // Leerraum allein ergäbe keine Ebene; er zählt beim Tippen trotzdem.
-  const [placed] = fillOccasion(o, { [f.id]: text.trim() || '·' }, face, d.paper);
+  const [placed] = fillOccasion(o, { [f.id]: text.trim() || '·' }, face, d.paper, printerOffset());
   if (!text || !placed) return d;
   const made = { ...newLayer({ ...placed.content, text }, 'Text', placed.transform, pen), id: layerId(o, f.id) } as Text;
   return { ...d, layers: [...d.layers, renamed(made, text)] };

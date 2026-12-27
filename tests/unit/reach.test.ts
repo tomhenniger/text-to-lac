@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { betterPlace } from '../../src/engine/better.ts';
 import { type Box, sheetToMat } from '../../src/engine/geometry.ts';
 import { findViolations, type Offset, type PlotGroup, reachable } from '../../src/engine/output/guard.ts';
 import { newPaper } from '../../src/engine/papers.ts';
 import { paperMargins, writableArea } from '../../src/engine/place.ts';
-import { betterPlace, boxPoly, limits, reachableBox, unreachable } from '../../src/engine/reach.ts';
+import { boxPoly, limits, reachableBox, unreachable } from '../../src/engine/reach.ts';
 import type { Paper, Point, Stroke } from '../../src/engine/types.ts';
 
 const NONE: Offset = { dx: 0, dy: 0 };

@@ -1,11 +1,11 @@
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
-import { AREA } from '../engine/machine/a2l.ts';
+import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { transformer } from '../engine/geometry.ts';
 import type { Doc, Layer, Transform } from '../engine/types.ts';
 import { useTexts } from '../i18n/index.ts';
 import { dropStep, edit, select, useEditor } from '../store/editor.ts';
 import { useSettings } from '../store/settings.ts';
 import { type Box, type CanvasTool, handTool, type Phase, SheetCanvas, type TransformKind } from '../ui/canvas/index.ts';
+import { useDead } from './use-dead.ts';
 import { gesture, gesturing, useGesturing } from './drawings.ts';
 import { setGuides, useGuides } from './guides.ts';
 import { historyLabel } from './layers.ts';
@@ -89,7 +89,9 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
   const busy = useGesturing((s) => s.active);
   const { hide, frame } = stage;
   const items = useMemo(() => (hide === 'all' ? [] : hide ? scene.filter((i) => !hide.includes(i.id)) : scene), [scene, hide]);
-  const area = useMemo(() => ({ minX: AREA.draw.minX - paper.matX, minY: AREA.draw.minY - paper.matY, maxX: AREA.draw.maxX - paper.matX, maxY: AREA.draw.maxY - paper.matY }), [paper]);
+  const dead = useDead();
+  const overlays = useMemo(() => [...(dead ? [dead.redInk] : []), ...(stage.overlays ?? [])], [dead, stage.overlays]);
+  const { left, right, bottom } = stage.insets;
   const guide = useCallback((next: Parameters<typeof setGuides>[0], phase: Phase) => setGuides(next, phase !== 'move'), []);
 
   useLayoutEffect(() => {
@@ -117,9 +119,15 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
       showGuides={stage.guides ?? false ? showGuides : false}
       snap={snap}
       rulers={stage.rulers ?? false}
-      area={stage.area ? area : null}
-      {...(stage.overlays && { overlays: stage.overlays })}
-      under={stage.under !== undefined ? stage.under : underlay?.visible && <Suspense fallback={null}><UnderlayImage underlay={underlay} /></Suspense>}
+      overlays={overlays}
+      under={
+        stage.under !== undefined ? stage.under : (
+          <>
+            {underlay?.visible && <Suspense fallback={null}><UnderlayImage underlay={underlay} /></Suspense>}
+            {dead && <dead.DeadZones paper={paper} />}
+          </>
+        )
+      }
       {...(stage.onActivate && { onActivate: stage.onActivate })}
       onSelect={select}
       onTransform={onTransform}
@@ -127,6 +135,7 @@ function Sheet({ stage, children }: { stage: Stage; children?: ReactNode }) {
       onGuides={guide}
     >
       {stage.over}
+      {dead && stage.under === undefined && <div style={{ '--links': `${left}px`, '--rechts': `${right}px`, '--unten': `${bottom}px` } as CSSProperties}><dead.DeadHint /></div>}
       {children}
     </SheetCanvas>
   );
