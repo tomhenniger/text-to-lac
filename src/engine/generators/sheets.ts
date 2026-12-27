@@ -91,8 +91,8 @@ export const pentest: Generator = {
     let y = margin;
 
     const spacings = [0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1].filter((s) => s >= penWidth * 0.5);
-    const between = gap * 0.6;
-    const square = Math.max(5, Math.min(num(p, 'square'), (inner - (spacings.length - 1) * between) / spacings.length));
+    const between = Math.min(gap * 0.6, (inner * 0.4) / (spacings.length - 1));
+    const square = Math.min(num(p, 'square'), (inner - (spacings.length - 1) * between) / spacings.length);
     let x = margin + (inner - spacings.length * square - (spacings.length - 1) * between) / 2;
     for (const s of spacings) {
       out.push([[x, y], [x + square, y], [x + square, y + square], [x, y + square], [x, y]]);

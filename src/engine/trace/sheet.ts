@@ -1,5 +1,5 @@
 import { bbox } from '../geometry.ts';
-import { components } from '../centerline/mask.ts';
+import { components, type Mask } from '../centerline/mask.ts';
 import { otsu, shrink, toGray } from '../imaging/image.ts';
 import type { Rgba } from '../imaging/raster.ts';
 import type { Point } from '../types.ts';
@@ -29,7 +29,12 @@ export function detectSheet(img: Rgba): Quad | null {
       return hull.reduce((m, p) => (Math.abs(cross(a, b, p)) > Math.abs(cross(a, b, m)) ? p : m), quad[i]!);
     }) as Quad;
   const area = Math.abs(quad.reduce((s, p, i) => s + p[0] * quad[(i + 1) % 4]![1] - quad[(i + 1) % 4]![0] * p[1], 0)) / 2;
-  if (area < w * h * 0.2 || sheet.pixels.length < area * 0.7) return null;
+  // Die Zeichnung reißt Löcher ins Blatt; für „ist es ein Viereck?“ zählt die Fläche samt Löchern.
+  const own: Mask = { data: new Uint8Array(w * h), w, h };
+  for (const p of sheet.pixels) own.data[p] = 1;
+  const holes = components(own, 0, 8).filter((c) => c.minX > 0 && c.minY > 0 && c.maxX < w - 1 && c.maxY < h - 1);
+  const covered = sheet.pixels.length + holes.reduce((s, c) => s + c.pixels.length, 0);
+  if (area < w * h * 0.2 || covered < area * 0.85) return null;
   const b = bbox([quad])!;
   const fills = b.minX < w * 0.015 && b.minY < h * 0.015 && b.maxX > w * 0.985 && b.maxY > h * 0.985 && area > w * h * 0.95;
   if (fills) return null;
