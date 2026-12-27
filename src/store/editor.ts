@@ -3,6 +3,7 @@ import { newDoc } from '../engine/papers.ts';
 import type { Doc, Label, Layer } from '../engine/types.ts';
 import { newId } from './ids.ts';
 import { saveDoc } from './library.ts';
+import { settings } from './settings.ts';
 
 const STEPS = 100;
 const MERGE_MS = 1000;
@@ -27,7 +28,10 @@ interface Editor {
   saveError: unknown;
 }
 
-export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), 'Ohne Titel'), selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null }));
+/** Name eines neuen Dokuments in der Sprache der Oberfläche. */
+export const untitled = (): string => ({ de: 'Ohne Titel', en: 'Untitled' })[settings.getState().lang];
+
+export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), untitled()), selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null }));
 
 let lastMerge = { key: '', time: 0 };
 let held = false;
@@ -76,6 +80,13 @@ export function redo(): void {
   lastMerge = { key: '', time: 0 };
   useEditor.setState({ doc: step.doc, past: [...past, { ...step, doc }], future: future.slice(1), selection: existing(step.doc, selection) });
   schedule();
+}
+
+/** Nimmt den letzten Schritt zurück, als hätte es ihn nie gegeben: abgebrochene Geste. */
+export function dropStep(): void {
+  const { past } = useEditor.getState();
+  undo();
+  if (past.length) useEditor.setState((s) => ({ future: s.future.slice(1) }));
 }
 
 /** Springt im Verlauf: -2 nimmt zwei Schritte zurück, 1 stellt einen wieder her. */

@@ -1,0 +1,84 @@
+import { Suspense, useEffect, useLayoutEffect } from 'react';
+import { useLabel, useTexts } from '../i18n/index.ts';
+import { keepData, start } from '../store/start.ts';
+import { useEditor } from '../store/editor.ts';
+import { useSettings } from '../store/settings.ts';
+import { TipProvider } from '../ui/button.tsx';
+import { GestureProvider } from '../ui/context.tsx';
+import { BRAND } from '../ui/wordmark.ts';
+import { Boundary } from './boundary.tsx';
+import { listenClipboard } from './clipboard.ts';
+import { listenKeys } from './commands.ts';
+import { gesture, watchDrawings } from './drawings.ts';
+import { watchGuides } from './guides.ts';
+import { notify, report } from './notify.ts';
+import { Overlays } from './overlays.tsx';
+import { ProFrame } from './pro-frame.tsx';
+import { PRO, resolve, useRoute } from './route.ts';
+import { Screens } from './screens.tsx';
+import { AppSheet, watchTravel } from './sheet.tsx';
+import { watchSummary } from './summary.ts';
+import { texts } from './texts.ts';
+
+/** Verbindet Speicher, Worker, Tasten und Zwischenablage mit der Seite. */
+function connect(): () => void {
+  const off = [watchDrawings(), watchGuides(), watchTravel(), watchSummary(), listenKeys(), listenClipboard()];
+  start().then((taken) => {
+    if (taken) notify({ tone: taken.failed.length ? 'warning' : 'info', title: { de: texts.taken.de(taken.fonts.length), en: texts.taken.en(taken.fonts.length) }, ...(taken.failed.length && { text: { de: texts.takenFailed.de(taken.failed.join(', ')), en: texts.takenFailed.en(taken.failed.join(', ')) } }) });
+  }, report);
+  // Nach der ersten eigenen Arbeit bitten, die Daten zu behalten. Vorher wäre die Frage grundlos.
+  const once = useEditor.subscribe((s, old) => {
+    if (s.savedAt === null || s.savedAt === old.savedAt) return;
+    once();
+    void keepData().catch(() => undefined);
+  });
+  return () => [once, ...off].forEach((f) => f());
+}
+
+export function App() {
+  useEffect(connect, []);
+  return (
+    <Boundary>
+      <TipProvider>
+        <GestureProvider value={gesture}>
+          <Shell />
+        </GestureProvider>
+      </TipProvider>
+    </Boundary>
+  );
+}
+
+function Shell() {
+  const t = useTexts(texts);
+  const label = useLabel();
+  const mode = useSettings((s) => s.mode);
+  const view = useRoute((s) => s.view);
+  const name = useEditor((s) => s.doc.name);
+  const now = resolve(view, mode);
+  const pro = now === PRO;
+  const look = pro ? 'pro' : 'simple';
+  const title = pro ? name : now.id === '' ? '' : label(now.title);
+  useLayoutEffect(() => void (document.documentElement.dataset.mode = look), [look]);
+  useLayoutEffect(() => void (document.title = title ? `${title} – ${BRAND}` : BRAND), [title]);
+  const View = pro ? ProFrame : now.component;
+  return (
+    <div className="ui-app">
+      <AppSheet />
+      <Screens
+        screen={{
+          key: pro ? PRO : now.id || 'start',
+          look,
+          canvas: pro || (now.canvas ?? false),
+          node: (
+            <Boundary>
+              <Suspense fallback={<div aria-busy="true" aria-label={t.sheet} role="status" />}>
+                <View />
+              </Suspense>
+            </Boundary>
+          ),
+        }}
+      />
+      <Overlays />
+    </div>
+  );
+}

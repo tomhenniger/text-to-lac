@@ -3,6 +3,17 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./src/app.tsx",
+    "./src/landing.tsx",
+    "./src/guard.ts",
+    "./src/app/route.ts",
+    "./src/dev/main.tsx",
+    "./src/ui/overlay.tsx",
+    "./src/workers/engine.worker.ts",
+    "./tests/harness/main.ts"
+  ],
   "packageManager": "pnpm@11.5.2",
   "engines": {
     "node": ">=24"

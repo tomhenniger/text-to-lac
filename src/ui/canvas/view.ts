@@ -64,6 +64,8 @@ export interface ViewProps {
   selection: readonly string[];
   tool: CanvasTool;
   insets: Insets;
+  /** Eingepasst füllt das Blatt die Breite und wird unten angeschnitten, für das Telefon. */
+  fillWidth?: boolean;
   /** Diese Ebenen liegen auf einer eigenen Schicht, solange sie sich bewegen, etwa beim Ziehen am Zahlenfeld. */
   lifted?: readonly string[];
   guides?: Guides;
@@ -194,7 +196,7 @@ export class SheetView {
     const was = this.props;
     this.props = next;
     if (!was || was.paper.w !== next.paper.w || was.paper.h !== next.paper.h) this.refit(was !== null);
-    else if ((['left', 'top', 'right', 'bottom'] as const).some((k) => was.insets[k] !== next.insets[k]) || was.rulers !== next.rulers) this.makeRoom(was);
+    else if ((['left', 'top', 'right', 'bottom'] as const).some((k) => was.insets[k] !== next.insets[k]) || was.rulers !== next.rulers || was.fillWidth !== next.fillWidth) this.makeRoom(was);
     if (was && was.tool !== next.tool && this.mode === 'tool') this.abort(was.tool);
     this.schedule();
   }
@@ -218,6 +220,10 @@ export class SheetView {
   }
   private target(what: Box | 'sheet'): Camera {
     const { w, h } = this.props!.paper;
+    if (what === 'sheet' && this.props!.fillWidth) {
+      const { left, right, top } = this.insets;
+      return { x: left + 20, y: top + 20, scale: (this.w - left - right - 40) / w };
+    }
     return fit(what === 'sheet' ? { minX: 0, minY: 0, maxX: w, maxY: h } : what, this.w, this.h, this.insets);
   }
 

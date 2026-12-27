@@ -17,6 +17,8 @@ export interface Settings {
   machineArea: boolean;
   penUpMoves: boolean;
   panelWidth: number;
+  /** Ausgeblendete Bereiche im Pro-Modus. */
+  hiddenPanels: readonly string[];
 }
 
 /**
@@ -37,6 +39,7 @@ const initial = (): Settings => ({
   machineArea: false,
   penUpMoves: false,
   panelWidth: 288,
+  hiddenPanels: [],
 });
 
 const allowed: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
@@ -50,6 +53,7 @@ const allowed: { [K in keyof Settings]: (v: unknown) => v is Settings[K] } = {
   machineArea: (v): v is boolean => typeof v === 'boolean',
   penUpMoves: (v): v is boolean => typeof v === 'boolean',
   panelWidth: (v): v is number => typeof v === 'number' && v >= 256 && v <= 400,
+  hiddenPanels: (v): v is readonly string[] => Array.isArray(v) && v.every((x) => typeof x === 'string'),
 };
 
 function load(): Settings {

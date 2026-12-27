@@ -42,7 +42,8 @@ export function fit(box: Box, w: number, h: number, insets: Insets, max = 4 * AC
   return {
     scale,
     x: Math.round(insets.left + (freeW - bw * scale) / 2 - box.minX * scale),
-    y: Math.round(insets.top + (freeH - bh * scale) / 2 - box.minY * scale),
+    // Groß liegt das Blatt vier Pixel unter der Mitte: Der Schatten unten zählt fürs Auge mit.
+    y: Math.round(insets.top + (freeH - bh * scale) / 2 - box.minY * scale) + (small ? 0 : 4),
   };
 }
 

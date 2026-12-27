@@ -22,14 +22,14 @@ let pressed: HTMLElement | null = null;
 addEventListener('pointerdown', (e) => void (pressed = (e.target as Element).closest('button')), true);
 
 /** Nur für Fragen, die nicht am Ort gehen: Verlust, Übernahme, Fehler der ganzen Anwendung. */
-export function Dialog({ title, open, onClose, children, actions }: { title: string; open: boolean; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
+export function Dialog({ title, open, onClose, children, actions, width }: { title: string; open: boolean; onClose: () => void; children: ReactNode; actions?: ReactNode; width?: number }) {
   const density = useDensity();
   const opener = useRef<HTMLElement | null>(null);
   return (
     <Di.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Di.Portal>
         <Di.Overlay className="ui-shade" />
-        <Di.Content className="ui-dialog" data-density={density} aria-describedby={undefined} onOpenAutoFocus={() => void (opener.current = document.activeElement === document.body ? pressed : (document.activeElement as HTMLElement))} onCloseAutoFocus={(e) => {
+        <Di.Content className="ui-dialog" style={width ? { width: `min(${width}px, 100vw - 32px)` } : undefined} data-density={density} aria-describedby={undefined} onOpenAutoFocus={() => void (opener.current = document.activeElement === document.body ? pressed : (document.activeElement as HTMLElement))} onCloseAutoFocus={(e) => {
             e.preventDefault();
             opener.current?.focus();
           }}>
