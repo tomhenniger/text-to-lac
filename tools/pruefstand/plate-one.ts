@@ -86,7 +86,7 @@ export function scoreScene(scene: Scene): { score: PlateScore; image: Rgba; read
   const placesOk = places.found === places.expected && places.invented === 0 && rulings.every(Boolean);
   const ok = scene.ask
     ? scene.ask.every((q) => reading.ask.includes(q))
-    : reading.ask.length === 0 && left.length === 0 && (scene.doubtful ? doubts.includes('outline') : worst.every((v) => v !== null && v < 2) && placesOk && doubts.length === 0);
+    : reading.ask.length === 0 && left.length === 0 && (scene.doubtful ? doubts.some((d) => d === 'outline' || d === 'edge') : worst.every((v) => v !== null && v < 2) && placesOk && doubts.length === 0);
   return {
     image,
     reading,

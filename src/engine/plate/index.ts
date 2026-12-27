@@ -2,7 +2,7 @@ import type { Rgba } from '../imaging/raster.ts';
 import type { Quad } from '../trace/sheet.ts';
 import type { Label, Paper, Point, Transform, Underlay } from '../types.ts';
 import { imager, type Lens, lensFrom, toMat } from './lens.ts';
-import { detectPlate, type Located, locatePlate, type Turn } from './locate.ts';
+import { cornerGap, detectPlate, locateCorners, locateGrid, type Turn } from './locate.ts';
 import { PLATE } from './mat.ts';
 import { type Place, PLACE_SCALE, readPlaces, type Ruling } from './places.ts';
 import { findSheets, flatten, type FoundSheet, measure, poseFrom, type SheetPose, turnQuad } from './sheets.ts';
@@ -20,13 +20,13 @@ export interface PlateSheet extends FoundSheet {
 /** Was die Oberfläche fragen muss, bevor sie der Lage traut. */
 export type PlateQuestion = 'corners' | 'turn' | 'mat';
 export const PLATE_QUESTIONS: Record<PlateQuestion, Label> = {
-  corners: { de: 'Zieh die vier Ecken der Platte auf dem Foto nach. Automatisch waren sie nicht sicher zu finden.', en: 'Drag the four corners of the plate in the photo. They could not be found reliably.' },
+  corners: { de: 'Zieh die vier äußeren Ecken der ganzen Platte nach, vorn samt der schwarzen Griffleiste, nicht die der Klebefläche. Automatisch waren sie nicht sicher zu finden.', en: 'Drag the four outer corners of the whole plate, including the black handle bar at the front, not those of the adhesive area. They could not be found reliably.' },
   turn: { de: 'Wo ist die Rückseite der Platte? Tippe die Kante an, die im Drucker hinten liegt.', en: 'Where is the back of the plate? Tap the edge that faces the rear of the printer.' },
   mat: { de: 'Das Raster der Matte ist nicht zu erkennen. Die Lage stimmt nur ungefähr; prüfe sie mit „Lage einmessen“.', en: 'The mat’s grid is not visible. The position is only approximate; check it with “Calibrate position”.' },
 };
 export const SHEET_DOUBTS: Record<PlateSheet['doubts'][number], Label> = {
   outline: { de: 'Der Umriss ist nicht eindeutig, vielleicht überlappen sich Blätter. Zieh die Ecken nach.', en: 'The outline is unclear, sheets may overlap. Drag the corners.' },
-  edge: { de: 'Das Blatt reicht über die Platte hinaus. Zieh die Ecken nach.', en: 'The sheet extends beyond the plate. Drag the corners.' },
+  edge: { de: 'Wo das Blatt endet, ist nicht sicher zu erkennen. Zieh die Ecken nach.', en: 'It is not clear where the sheet ends. Drag the corners.' },
   accuracy: { de: 'Die Lage ist hier ungenau. Fotografiere gerade von oben oder zieh die Ecken nach.', en: 'The position is imprecise here. Photograph straight from above or drag the corners.' },
 };
 
@@ -44,7 +44,7 @@ export interface PlateReading {
 }
 
 export interface PlateOptions {
-  /** Von Hand gesetzte Plattenecken im Bild (0..1), reihum im Uhrzeigersinn. */
+  /** Von Hand gesetzte äußere Ecken der ganzen Platte samt Griffleiste im Bild (0..1), reihum im Uhrzeigersinn. */
   corners?: Quad | undefined;
   /** Antwort auf die Frage nach der Rückseite, wie `PlateReading.turn`. */
   turn?: Turn | undefined;
@@ -53,17 +53,15 @@ export interface PlateOptions {
 
 /** Liest ein Foto der Platte: Lage in Maschinenkoordinaten, Blätter, Linien und Kästchen darauf. */
 export function readPlate(img: Rgba, opt: PlateOptions = {}): PlateReading {
-  const tries = opt.corners ? [fromTopLeft(opt.corners)] : detectPlate(img).map(fromTopLeft);
-  const corners = tries[0] ?? null;
-  const none: PlateReading = { ask: ['corners'], corners, turn: opt.turn ?? 0, lens: null, error: null, sheets: [] };
-  if (!corners) return none;
-  let found: Located | null = null;
-  for (const quad of tries) {
-    const next = locatePlate(img, quad, opt.turn ?? null);
-    if (next && (!found || rating(next) > rating(found))) found = next;
-    if (found?.gridKnown && found.turnKnown) break;
+  const hand = opt.corners ? fromTopLeft(opt.corners) : null;
+  let found = locateGrid(img, hand, opt.turn ?? null);
+  let corners = hand;
+  if (!found?.gridKnown) {
+    corners ??= detectPlate(img).map(fromTopLeft)[0] ?? null;
+    // Ein Raster, das nicht zum Umriss passt, gehört zu einer fremden Matte; dann zählen die Ecken.
+    if (corners && (!found || cornerGap(found.fit.lens, corners.map(([x, y]) => [x * img.w, y * img.h])) > 6)) found = locateCorners(img, corners, opt.turn ?? null);
   }
-  if (!found) return none;
+  if (!found) return { ask: ['corners'], corners, turn: opt.turn ?? 0, lens: null, error: null, sheets: [] };
   opt.onProgress?.(0.4);
   const { fit, turn } = found;
   const at = imager(fit.lens);
@@ -75,14 +73,13 @@ export function readPlate(img: Rgba, opt: PlateOptions = {}): PlateReading {
   // Ohne bestätigtes Raster stammt alles aus den Ecken; automatisch gefundene Ecken reichen dafür nicht.
   if (!found.gridKnown) ask.push(opt.corners ? 'mat' : 'corners');
   if (!found.turnKnown) ask.push('turn');
-  const sheets = findSheets(img, fit).map((s) => withPlaces(img, fit.lens, s));
+  const sheets = findSheets(img, fit, found.marks, found.gridKnown).map((s) => withPlaces(img, fit.lens, s));
   opt.onProgress?.(1);
   const worst = Math.max(...[[0, 0], [300, 0], [300, 300], [0, 300]].map((p) => fit.errorAt(p as Point)));
   return { ask, corners: outline, turn, lens: fit.lens, error: Math.round(Math.max(0.2, worst * 1.5) * 10) / 10, sheets };
 }
 
 const fromTopLeft = (q: Quad): Quad => turnQuad(q, q.reduce((m, p, i) => (p[0] + p[1] < q[m]![0] + q[m]![1] ? i : m), 0));
-const rating = (l: Located): number => (l.gridKnown ? 1e4 : 0) + (l.turnKnown ? 1e3 : 0) + l.marks;
 
 /** Liest Linien und Kästchen und dreht das Blatt so, dass seine Linien waagerecht liegen. */
 function withPlaces(img: Rgba, lens: Lens, sheet: FoundSheet): PlateSheet {

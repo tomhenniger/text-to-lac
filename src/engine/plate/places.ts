@@ -57,12 +57,13 @@ export function readPlaces(img: Rgba): Printed {
     return { places: [], ruling: { ...rows!, ruling: grid ? 'grid' : 'lined' }, quarter: 0 };
   }
   // Durchgehende einzelne Linien sind Falze oder Blattkanten, kein Vordruck.
-  const inside = (list: Segment[], len: number): Segment[] => list.filter((s) => s.x1 - s.x0 < len * 0.96);
-  const flat = [...inside(across, w), ...segments(ink, 3, 3)];
-  const upright = [...inside(down, h), ...segments(turned, 3, 3)];
+  // Ganz am Rand schaut unter gewelltem Papier die Matte hervor.
+  const inside = (list: Segment[], len: number, deep: number): Segment[] => list.filter((s) => s.x1 - s.x0 < len * 0.96 && s.y > 2.5 && s.y < deep - 2.5);
+  const flat = inside([...across, ...segments(ink, 3, 3)], w, h);
+  const upright = inside([...down, ...segments(turned, 3, 3)], h, w);
   const boxes = boxesFrom(flat, upright, w, h);
   const places = boxes.flatMap((b) => freePart(ink, b));
-  for (const s of merge(inside(across, w))) {
+  for (const s of merge(inside(across, w, h))) {
     const walls = boxes.some((b) => s.x1 > b.x - 1 && s.x0 < b.x + b.w + 1 && (Math.abs(s.y - b.y) < 1 || Math.abs(s.y - b.y - b.h) < 1));
     if (walls || s.x1 - s.x0 < 12) continue;
     const p = above(ink, s, flat);

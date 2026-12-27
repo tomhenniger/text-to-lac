@@ -7,8 +7,8 @@ import type { Point, Stroke } from '../../src/engine/types.ts';
 import { gaussianNoise } from './synth.ts';
 
 /**
- * Nachbau der Platte nach Fotos des A2L-Sets (Dezember 2026) in Matten-mm: schwarze Matte, helle Kreuze alle 15 mm,
- * vier Zielscheiben, Schriftfelder am Rand. Bewusst hier und nicht in der Engine, damit der Test nicht sich selbst prüft.
+ * Nachbau der Platte in Matten-mm nach zwei eigenen Fotos (STRONG-GRIP mit Schutzfolie, LIGHT-GRIP ohne), an denen Lage und
+ * Größe des Aufdrucks gemessen sind. Bewusst hier und nicht in der Engine, damit der Test nicht sich selbst prüft.
  */
 export interface MatLook {
   base: Rgb;
@@ -17,8 +17,10 @@ export interface MatLook {
   marks: 'crosses' | 'lines' | 'none';
   /** Zielscheiben und Schriftfelder. */
   labels: boolean;
-  /** Auch vorn ein Schriftfeld: Dann verrät nichts mehr, wo hinten ist. */
+  /** Auch vorn ein Schriftfeld, das auf der echten Platte fehlt. */
   front?: boolean;
+  /** LIGHT-GRIP: Kasten mit Rand und heller Schrift; STRONG-GRIP: heller Kasten mit dunkler Schrift. */
+  kind?: 'light' | 'strong';
 }
 export const REAL_MAT: MatLook = { base: [26, 26, 28], print: [205, 205, 208], pitch: 15, marks: 'crosses', labels: true };
 
@@ -36,6 +38,8 @@ export interface SheetPose {
   rgb: Rgb;
   /** Höhe der Wellen in mm. */
   wave?: number;
+  /** Runde Magnete auf dem Blatt: Mitte in Blatt-mm (auch am oder halb über dem Rand), Radius, blank oder matt. */
+  magnets?: { x: number; y: number; r: number; dark?: boolean }[];
   print?: PaperPrint;
 }
 export interface PlateShot {
@@ -58,6 +62,10 @@ export interface PlateShot {
   shadow?: { x: number; y: number; r: number; dim: number };
   /** Spiegelung einer Lampe auf der Folie. */
   glare?: { x: number; y: number; r: number; add: number };
+  /** Schutzfolie: spiegelt das Zimmer, stellenweise so hell wie der Untergrund, mit harten Kanten zu tiefem Schwarz. */
+  film?: { seed: number; strength: number };
+  /** Muster des Untergrunds: Stoff, Holz oder kariertes Tuch, Stärke in Graustufen. */
+  weave?: { kind: 'cloth' | 'wood' | 'check'; amount: number } | undefined;
   blur?: number;
   noise?: number;
   seed?: number;
@@ -74,15 +82,23 @@ function matTexture(look: MatLook): { ink: Field; plate: Field } {
   const area = (f: Field, ...pts: Point[]): void => fillPolygons(f, [pts.map(m)]);
   const box = (f: Field, x: number, y: number, bw: number, bh: number): void => area(f, [x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]);
   const line = (a: Point, b: Point, width = 0.5): void => drawLine(ink, [m(a), m(b)], width * T);
+  const line2 = (pts: Point[]): void => drawLine(ink, pts.map(m), 0.35 * T);
   const { minX: l, minY: t, maxX: r, maxY: b } = PLATE;
-  // Hinten zwei Laschen, vorn eine Griffleiste mit Aussparung.
-  area(plate, [l, t], [l + 35, t], [l + 40, t + 5], [r - 40, t + 5], [r - 35, t], [r, t], [r, b - 6], [r - 5, b], [r - 118, b], [r - 126, b - 12], [l + 126, b - 12], [l + 118, b], [l + 5, b], [l, b - 6]);
+  // Hinten zwei Laschen, vorn die Griffleiste mit ihrer Aussparung.
+  area(plate, [l, t + 2], [l + 2, t], [14, t], [18, -17], [280, -17], [284, t], [r - 2, t], [r, t + 2], [r, b - 3], [r - 3, b], [212, b], [205, b - 5], [95, b - 5], [88, b], [l + 3, b], [l, b - 3]);
+  // Durch die Griffleiste scheint der Tisch.
+  const holes = field(w, h);
+  area(holes, [-16, 312.5], [-2, 312.5], [6, 320.5], [-16, 320.5]);
+  area(holes, [4, 312], [25, 312], [25, 320], [11, 320]);
+  area(holes, [272, 312], [292, 312], [286, 320], [272, 320]);
+  area(holes, [299, 312.5], [313, 312.5], [313, 320.5], [291, 320.5]);
+  plate.data.forEach((v, i) => (plate.data[i] = v * (1 - holes.data[i]!)));
   const n = Math.round(300 / look.pitch);
   if (look.marks === 'crosses')
     for (let i = 0; i <= n; i++)
       for (let j = 0; j <= n; j++) {
         const [x, y] = [i * look.pitch, j * look.pitch];
-        const arm = 2.6;
+        const arm = 2.1;
         line([Math.max(0, x - arm), y], [Math.min(300, x + arm), y]);
         line([x, Math.max(0, y - arm)], [x, Math.min(300, y + arm)]);
       }
@@ -96,25 +112,56 @@ function matTexture(look: MatLook): { ink: Field; plate: Field } {
       const len = Math.hypot(z[0] - a[0], z[1] - a[1]);
       for (let d = 0; d < len; d += 1.6) line([a[0] + ((z[0] - a[0]) * d) / len, a[1] + ((z[1] - a[1]) * d) / len], [a[0] + ((z[0] - a[0]) * (d + 0.7)) / len, a[1] + ((z[1] - a[1]) * (d + 0.7)) / len], 0.35);
     };
+    dots([0, 0], [300, 0]);
     dots([0, 15], [300, 15]);
     dots([0, 45], [300, 45]);
     for (const [a, z] of [[[75, 75], [225, 75]], [[225, 75], [225, 225]], [[225, 225], [75, 225]], [[75, 225], [75, 75]]] as [Point, Point][]) dots(a, z);
     for (const cx of [45, 255])
       for (const cy of [45, 255]) {
         const arc = (r0: number, a0: number, a1: number): Point[] => Array.from({ length: 13 }, (_, i) => [cx + r0 * Math.cos(a0 + ((a1 - a0) * i) / 12), cy + r0 * Math.sin(a0 + ((a1 - a0) * i) / 12)]);
-        for (const q of [0.5, 1.5]) area(ink, [cx, cy], ...arc(7, q * Math.PI, (q + 0.5) * Math.PI));
-        for (let q = 0; q < 24; q++) drawLine(ink, [m([cx + 7 * Math.cos((q * Math.PI) / 12), cy + 7 * Math.sin((q * Math.PI) / 12)]), m([cx + 7 * Math.cos(((q + 1) * Math.PI) / 12), cy + 7 * Math.sin(((q + 1) * Math.PI) / 12)])], 0.5 * T);
+        // Hinten links und vorn rechts sind das rechte obere und das linke untere Viertel hell, sonst die beiden anderen.
+        for (const q of cx === cy ? [0.5, 1.5] : [0, 1]) area(ink, [cx, cy], ...arc(7, q * Math.PI, (q + 0.5) * Math.PI));
+        for (let q = 0; q < 24; q++) drawLine(ink, [m([cx + 7 * Math.cos((q * Math.PI) / 12), cy + 7 * Math.sin((q * Math.PI) / 12)]), m([cx + 7 * Math.cos(((q + 1) * Math.PI) / 12), cy + 7 * Math.sin(((q + 1) * Math.PI) / 12)])], 0.6 * T);
       }
-    for (const [a, len] of [[89, 36], [128, 44], [175, 35]] as const) {
-      box(ink, a, -12, len, 6.5);
-      box(ink, -12, a, 6.5, len);
-      if (look.front) box(ink, a, 305.5, len, 6.5);
-      box(ink, 305.5, a, 6.5, len);
+    const strong = look.kind !== 'light';
+    // Schriftfeld in eigenen Maßen: `at` legt seine lange Achse quer oder längs auf die Matte.
+    const label = (at: (u: number, v: number) => Point, phase: number): void => {
+      const patch = (f: Field, u: number, v: number, uw: number, vh: number): void => area(f, at(u, v), at(u + uw, v), at(u + uw, v + vh), at(u, v + vh));
+      for (const from of [90, 174]) {
+        const cut = field(w, h);
+        patch(cut, from, 0, 36, 7);
+        // Auf jeder Seite steigen die Streifen nach rechts an, gleich wie das Feld liegt.
+        for (let i = 0; i < cut.data.length; i++) {
+          if (!cut.data[i]) continue;
+          const along = (i % w) / T + ORIGIN[0] + Math.floor(i / w) / T + ORIGIN[1] - phase;
+          if (((along % 6.2) + 6.2) % 6.2 < 3.1) ink.data[i] = cut.data[i]!;
+        }
+      }
+      const name = field(w, h);
+      patch(name, 127.5, 0, 45, 7);
+      if (!strong) {
+        const hole = field(w, h);
+        patch(hole, 128.2, 0.7, 43.6, 5.6);
+        name.data.forEach((v, i) => (name.data[i] = v * (1 - hole.data[i]!)));
+      }
+      const text = field(w, h);
+      for (const st of plainLettering(strong ? 'STRONG-GRIP' : 'LIGHT-GRIP', 3.4).strokes) drawLine(text, st.map(([x, y]) => m(at(136 + x, 5.2 + y - 3.4))), 0.5 * T);
+      name.data.forEach((v, i) => (ink.data[i] = Math.max(ink.data[i]!, strong ? v * (1 - text.data[i]!) : Math.max(v, text.data[i]!))));
+    };
+    label((u, v) => [u, -12 + v], 1);
+    label((u, v) => [-12 + v, 300 - u], 3);
+    label((u, v) => [312 - v, u], 4);
+    if (look.front) label((u, v) => [u, 303.5 + v], 2);
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 7; j++) if ((i + j) % 2) box(ink, 285 + i * 1.5, -14.5 + j * 1.5, 1.5, 1.5);
+    for (const x of [-8.75, 307.25]) {
+      area(ink, [x - 2.75, 295], [x, 292], [x + 2.75, 295], [x + 2.3, 295], [x + 2.3, 297.3], [x - 2.3, 297.3], [x - 2.3, 295]);
+      box(ink, x - 2.3, 297.8, 4.6, 1.3);
+      box(ink, x - 2.3, 299.7, 4.6, 1.2);
     }
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) box(ink, 285 + i * 1.9, -16 + j * 1.9, 1.9, 1.9);
-    for (const x of [-8.5, 307]) area(ink, [x - 2.5, 296], [x, 292], [x + 2.5, 296], [x + 2.5, 300], [x - 2.5, 300]);
-    box(ink, 35, 315, 60, 6);
-    box(ink, 205, 315, 60, 6);
+    for (const [text, y] of [['Blade', 21], ['Pen', 51]] as const) for (const st of plainLettering(text, 2.2).strokes) line2(st.map(([x, v]): Point => [x, y + v - 2.2]));
+    for (const [x, len] of [[28.5, 67.5], [205, 64.5]] as const) {
+      box(ink, x, 312, len, 8);
+    }
   }
   return { ink, plate };
 }
@@ -196,12 +243,24 @@ export function photographPlate(shot: PlateShot): { image: Rgba; toImage: (p: Po
       };
       const ground = hit(0);
       let rgb: Rgb = desk;
+      if (shot.weave) {
+        const d = weaveAt(shot.weave, ground);
+        rgb = [desk[0] + d, desk[1] + d, desk[2] + d];
+      }
       let gloss = 0;
       const plate = tap(mat.plate, (ground[0] - ORIGIN[0]) * T, (ground[1] - ORIGIN[1]) * T);
       if (plate > 0) {
         const ink = tap(mat.ink, (ground[0] - ORIGIN[0]) * T, (ground[1] - ORIGIN[1]) * T);
-        rgb = [0, 1, 2].map((c) => desk[c]! * (1 - plate) + plate * (look.base[c]! * (1 - ink) + look.print[c]! * ink)) as Rgb;
+        const [gx, gy] = ground;
+        // Die Klebefläche ist etwas dunkler als der Rand, die Griffleiste fast schwarz.
+        const base = gy > 310 ? 0.6 : gx > -5 && gx < 305 && gy > -4.5 && gy < 304 ? 1 : 1.45;
+        rgb = [0, 1, 2].map((c) => rgb[c]! * (1 - plate) + plate * (look.base[c]! * base * (1 - ink) + look.print[c]! * ink)) as Rgb;
         gloss = plate;
+        if (shot.film && gy < 310) {
+          // Der Aufdruck liegt unter der Folie: Er wird mit ihr heller und verliert an Kontrast.
+          const veil = plate * filmAt(shot.film, gx, gy);
+          rgb = [0, 1, 2].map((c) => rgb[c]! * (1 - veil * 0.0022) + veil * [1, 0.98, 0.9][c]!) as Rgb;
+        }
       }
       for (const { s, tex, a } of papers) {
         const local = (p: Point): Point => [(p[0] - s.x) * Math.cos(a) + (p[1] - s.y) * Math.sin(a) + s.w / 2, -(p[0] - s.x) * Math.sin(a) + (p[1] - s.y) * Math.cos(a) + s.h / 2];
@@ -211,6 +270,15 @@ export function photographPlate(shot: PlateShot): { image: Rgba; toImage: (p: Po
         rgb = tapRgb(tex, q[0] * T, q[1] * T);
         gloss = 0;
       }
+      for (const { s, a } of papers)
+        for (const g of s.magnets ?? []) {
+          // Zylinder von 3 mm Höhe: Deckfläche hell oder dunkel spiegelnd, darunter ein Schatten.
+          const local = (p: Point): Point => [(p[0] - s.x) * Math.cos(a) + (p[1] - s.y) * Math.sin(a) + s.w / 2 - g.x, -(p[0] - s.x) * Math.sin(a) + (p[1] - s.y) * Math.cos(a) + s.h / 2 - g.y];
+          const [foot, top] = [local(ground), local(hit(3))];
+          if (Math.hypot(...top) < g.r) rgb = (g.dark ? [95, 78, 60] : [216, 214, 205]).map((v) => v + 5 * top[0]) as Rgb;
+          else if (Math.hypot(...foot) < g.r) rgb = [120, 116, 108];
+          else if (Math.hypot(foot[0] - 1, foot[1] - 1) < g.r + 0.8) rgb = rgb.map((v) => v * 0.72) as Rgb;
+        }
       const [lu, lv] = [px / w, py / h];
       let shade = (light[0] * (1 - lu) + light[1] * lu) * (1 - lv) + (light[3] * (1 - lu) + light[2] * lu) * lv;
       if (shot.shadow) shade *= 1 - (1 - shot.shadow.dim) * smooth((Math.hypot(ground[0] - shot.shadow.x, ground[1] - shot.shadow.y) - shot.shadow.r) / 18 + 0.5);
@@ -233,6 +301,26 @@ export function photographPlate(shot: PlateShot): { image: Rgba; toImage: (p: Po
     return [((u * k + 1) / 2) * w, ((v * k * (w / h) + 1) / 2) * h];
   };
   return { image: out, toImage };
+}
+
+/** Was die Folie spiegelt: helle Bahnen mit weichem Verlauf, dazu ein tiefdunkler Fleck mit harter Kante. */
+function filmAt(f: { seed: number; strength: number }, x: number, y: number): number {
+  const rng = rngAt(f.seed, 31);
+  const r = (a: number, b: number): number => a + (b - a) * rng();
+  const [tilt, edge, soft, px, py, pr, pq] = [r(-0.4, 0.4), r(80, 240), r(2, 25), r(-20, 320), r(-20, 320), r(35, 90), r(0.6, 1.6)];
+  const [f1, f2, p1, p2] = [r(0.05, 0.12), r(0.02, 0.05), r(0, 6), r(0, 6)];
+  const u = y + tilt * x;
+  const flip = rng() < 0.5 ? -1 : 1;
+  const bright = 1 / (1 + Math.exp((flip * (u - edge)) / soft));
+  const folds = 0.75 + 0.25 * Math.sin(x * f1 + u * f2 + p1) * Math.sin(x * f2 * 2 - u * f1 + p2);
+  const hole = Math.hypot(x - px, (y - py) * pq) + 6 * Math.sin(Math.atan2(y - py, x - px) * 3 + p1) < pr;
+  return hole ? 0 : f.strength * (0.28 + 0.72 * bright * folds);
+}
+
+function weaveAt(w: { kind: 'cloth' | 'wood' | 'check'; amount: number }, [x, y]: Point): number {
+  if (w.kind === 'check') return (Math.floor(x / 12) + Math.floor(y / 12)) % 2 ? w.amount : -w.amount;
+  if (w.kind === 'wood') return w.amount * (Math.sin(y * 0.9 + 3 * Math.sin(x * 0.02 + y * 0.05)) * 0.6 + Math.sin(y * 4.1 + x * 0.05) * 0.4);
+  return w.amount * Math.sin((x + y * 0.15) * 7.4) * Math.sin((y - x * 0.15) * 7.4) + w.amount * 0.8 * Math.sin(x * 0.03 + Math.sin(y * 0.021) * 3);
 }
 
 type V3 = [number, number, number];

@@ -17,8 +17,8 @@ export interface Scene {
   ask?: PlateQuestion[];
   /** Blätter, die mit einem Vorbehalt gemeldet werden müssen, weil sie nicht zu vermessen sind. */
   doubtful?: boolean;
-  /** Plattenecken von Hand gesetzt, mit diesem Fehler in Pixeln. */
-  byHand?: number;
+  /** Plattenecken von Hand gesetzt: Fehler je Ecke in mm, oder aus Versehen die Ecken der Klebefläche. */
+  byHand?: number | 'adhesive';
   expected?: (Expected | null)[];
   ruling?: ([ruling: 'lined' | 'grid', spacing: number, top: number] | null)[];
 }
@@ -64,6 +64,9 @@ const letter: PaperPrint = {
   texts: Array.from({ length: 30 }, (_, i) => ({ x: 20, y: 35 + i * 7, size: 2.8, text: ['Mit diesem Schreiben laden wir Sie herzlich zu unserem Sommerfest ein, das in', 'The quick brown fox jumps over the lazy dog while seven quiet zebras watch us', 'diesem Jahr am ersten Samstag im Juli stattfindet. Für Essen und Getränke ist'][i % 3]! })),
 };
 
+/** Graubraunes Sofa, wie auf den echten Fotos. */
+const SOFA = { desk: [138, 120, 100] as Rgb, weave: { kind: 'cloth', amount: 24 }, light: [0.95, 0.9, 1, 1], eye: [150, 175, 640], view: 0.38, k1: -0.015 } satisfies Partial<PlateShot>;
+
 export const SCENES: Scene[] = [
   { id: 'gerade', title: 'A4 weiß, gerade von oben', shot: { sheets: [a4(110, 150, 0, { wave: 0 })] }, expected: [NONE] },
   { id: 'gedreht', title: 'A4 um 7° gedreht, Tonne 3 %, Schatten', shot: { sheets: [a4(140, 152, 7)], k1: -0.03, k2: 0.01, shadow: { x: 70, y: 240, r: 60, dim: 0.5 } }, expected: [NONE] },
@@ -86,22 +89,33 @@ export const SCENES: Scene[] = [
   { id: 'liniert-quer', title: 'Liniert, quer auf der Matte', shot: { sheets: [a4(150, 110, -87, { print: ruled(210, 297, 8.5, 25) })], k1: -0.02 }, expected: [NONE], ruling: [['lined', 8.5, 25]] },
   { id: 'kariert', title: 'Kariert 5 mm', shot: { sheets: [a4(112, 150, 5, { print: squared(210, 297, 5) })], light: [0.8, 1, 0.9, 0.7], k1: -0.02 }, expected: [NONE], ruling: [['grid', 5, 5]] },
   { id: 'falz', title: 'Leerer Brief mit zwei Falzen und Schattenkante', shot: { sheets: [a4(112, 150, 3, { print: { lines: [{ a: [0, 99], b: [210, 99], width: 0.5, rgb: [205, 205, 205] }, { a: [0, 198], b: [210, 198], width: 0.5, rgb: [205, 205, 205] }] } })], shadow: { x: 60, y: 60, r: 90, dim: 0.45 } }, expected: [NONE] },
-  { id: 'hand', title: 'Dunkler Tisch, Ecken von Hand (12 px daneben)', shot: { sheets: [a4(112, 150, 3)], desk: [34, 30, 28], k1: -0.02 }, byHand: 12, expected: [NONE] },
+  { id: 'hand', title: 'Dunkler Tisch, Ecken von Hand (4 mm daneben)', shot: { sheets: [a4(112, 150, 3)], desk: [34, 30, 28], k1: -0.02 }, byHand: 4, expected: [NONE] },
   { id: 'fremd', title: 'Matte ohne Raster und Aufdruck', shot: { sheets: [a4(112, 150, 3)], look: { marks: 'none', labels: false } }, ask: ['corners', 'turn'] },
   { id: 'raster-10', title: 'Fremde Matte, Raster 12,7 mm', shot: { sheets: [a4(112, 150, 3)], look: { pitch: 12.7, labels: false } }, ask: ['corners', 'turn'] },
   { id: 'gitter', title: 'Durchgezogenes Raster statt Kreuzen', shot: { sheets: [a4(112, 150, 3)], look: { marks: 'lines' }, k1: -0.02 }, expected: [NONE] },
-  { id: 'verdeckt', title: 'Ecke der Platte nicht im Bild', shot: { sheets: [a4(112, 150, 3)], aim: [205, 190], eye: [205, 200, 470] }, ask: ['corners'] },
+  { id: 'verdeckt', title: 'Platte und Blatt links abgeschnitten', shot: { sheets: [a4(112, 150, 3)], aim: [205, 190], eye: [205, 200, 470] }, doubtful: true },
   { id: 'dunkler-tisch', title: 'Dunkler Tisch, ohne Hilfe', shot: { sheets: [a4(112, 150, 3)], desk: [34, 30, 28] }, expected: [NONE] },
+  { id: 'folie-magnete', title: 'Schutzfolie, zwei Magnete, Blatt ragt vorn über, Sofa', shot: { ...SOFA, sheets: [a4(146, 178, -0.5, { wave: 0.5, magnets: [{ x: 9, y: 8, r: 5 }, { x: 197, y: 272, r: 5, dark: true }] })], film: { seed: 3, strength: 125 } }, expected: [NONE] },
+  { id: 'leiste', title: 'LIGHT-GRIP, auf dem Kopf, Blatt stößt an die Griffleiste', shot: { ...SOFA, look: { kind: 'light' }, sheets: [a4(160, 171, -0.7, { wave: 0.5 })], roll: 181 }, expected: [NONE] },
+  { id: 'magnet-ecke', title: 'Magnete auf einer Blattecke und halb über dem Rand', shot: { ...SOFA, sheets: [a4(150, 150, 4, { w: 148, h: 210, magnets: [{ x: 1, y: 1, r: 5 }, { x: 148, y: 120, r: 6 }, { x: 60, y: 209, r: 5, dark: true }] })], film: { seed: 8, strength: 90 } }, expected: [NONE] },
+  { id: 'magnet-formular', title: 'Formular unter Folie mit Magneten', shot: { ...SOFA, sheets: [a4(140, 165, 2, { print: formDe, magnets: [{ x: 10, y: 12, r: 5 }, { x: 200, y: 284, r: 5 }] })], film: { seed: 5, strength: 110 } }, expected: [formExpected] },
+  { id: 'ueberstand-hell', title: 'Weißes Blatt ragt vorn 25 mm über, heller Tisch', shot: { sheets: [a4(150, 201, 2)], desk: [212, 210, 204], weave: { kind: 'wood', amount: 5 } }, expected: [NONE] },
+  { id: 'ueberstand-seite', title: 'Blatt ragt links über, kariertes Tuch', shot: { sheets: [a4(70, 150, -3)], desk: [150, 130, 120], weave: { kind: 'check', amount: 22 }, look: { kind: 'light' } }, expected: [NONE] },
+  { id: 'hand-8', title: 'Ecken von Hand 8 mm daneben, Folie', shot: { ...SOFA, sheets: [a4(150, 170, 2)], film: { seed: 9, strength: 130 } }, byHand: 8, expected: [NONE] },
+  { id: 'hand-klebeflaeche', title: 'Aus Versehen die Ecken der Klebefläche', shot: { ...SOFA, sheets: [a4(130, 160, -2)], look: { kind: 'light' } }, byHand: 'adhesive', expected: [NONE] },
   { id: 'ohne-platte', title: 'Nur ein Blatt auf dem Tisch', shot: { sheets: [a4(112, 150, 3)], look: { base: [196, 197, 200], print: [196, 197, 200] } }, ask: ['corners'] },
   { id: 'unscharf', title: 'Stark verwackelt', shot: { sheets: [a4(112, 150, 3)], blur: 7 }, ask: ['corners'] },
   { id: 'ueberlappt', title: 'Zwei überlappende Blätter', shot: { sheets: [a4(110, 130, 0, { w: 148, h: 210 }), a4(190, 200, 10, { w: 148, h: 105 })] }, doubtful: true },
 ];
 
-export const handCorners = (toImage: (p: [number, number]) => [number, number], w: number, h: number, off: number): Quad =>
-  ([[-17.5, -21.7], [317.5, -21.7], [317.5, 324.8], [-17.5, 324.8]] as [number, number][]).map((p, i) => {
-    const [x, y] = toImage(p);
-    return [(x + (i % 2 ? off : -off)) / w, (y + (i < 2 ? off : -off) * 0.7) / h];
+export const handCorners = (toImage: (p: [number, number]) => [number, number], w: number, h: number, by: number | 'adhesive'): Quad => {
+  const off = by === 'adhesive' ? 0 : by * Math.SQRT1_2;
+  const rect: [number, number][] = by === 'adhesive' ? [[-5, -4.5], [305, -4.5], [305, 304], [-5, 304]] : [[-17.5, -21.7], [317.5, -21.7], [317.5, 324.8], [-17.5, 324.8]];
+  return rect.map(([x, y], i) => {
+    const [u, v] = toImage([x + (i % 2 ? off : -off), y + (i < 2 ? off : -off)]);
+    return [u / w, v / h];
   }) as Quad;
+};
 
 /**
  * Ausgeloste Aufnahme: Papier, Lage, Kamera, Licht und Linse im Rahmen dessen, was ein Handy über der Platte liefert.
@@ -128,11 +142,23 @@ export function randomScene(i: number): Scene {
   const [hw, hh] = [(kind.w * Math.cos(a) + kind.h * Math.sin(a)) / 2, (kind.h * Math.cos(a) + kind.w * Math.sin(a)) / 2];
   const [x, y] = [span(hw - 8, 308 - hw), hh > 154 ? 150 : span(hh - 8, 308 - hh)];
   const roll = pick([0, 0, 0, 90, 180, 270]) + span(-7, 7);
+  const film = rng() < 0.4 ? { seed: 700 + i, strength: span(50, 140) } : undefined;
+  // Magnete in den Blattrand, wo die Formulare nichts tragen, manchmal halb über die Kante oder auf die Ecke.
+  const magnet = (cx: number, cy: number): { x: number; y: number; r: number; dark: boolean } => {
+    const [u, v] = [span(-2, 11), span(-2, 11)];
+    return { x: cx ? kind.w - u : u, y: cy ? kind.h - v : v, r: span(4, 6), dark: rng() < 0.4 };
+  };
+  const magnets = rng() < (film ? 0.7 : 0.15) ? [magnet(0, 0), magnet(1, 1), ...(rng() < 0.4 ? [magnet(1, 0), magnet(0, 1)] : [])] : undefined;
+  // Große Blätter ragen oft vorn über die Griffleiste hinaus.
+  const over = kind.h > 270 && rng() < 0.45 ? span(8, 35) : 0;
+  const ground = pick<{ desk: Rgb; weave?: PlateShot['weave'] }>([{ desk: [196, 178, 150] }, { desk: [150, 120, 90], weave: { kind: 'wood', amount: 12 } }, { desk: [225, 225, 225] }, { desk: [138, 120, 100], weave: { kind: 'cloth', amount: span(10, 28) } }, { desk: [150, 130, 120], weave: { kind: 'check', amount: span(8, 25) } }]);
   return {
     id: `zufall-${i}`,
     title: `${kind.name}, ${Math.round(rotation)}°`,
     shot: {
-      sheets: [a4(x, y, rotation, { w: kind.w, h: kind.h, rgb, wave: span(0, 1.5), ...('print' in kind ? { print: kind.print } : {}) })],
+      look: { kind: pick(['light', 'strong'] as const) },
+      ...(film && { film }),
+      sheets: [a4(x, y + over, rotation, { w: kind.w, h: kind.h, rgb, wave: span(0, 1.5), ...(magnets && { magnets }), ...('print' in kind ? { print: kind.print } : {}) })],
       eye: [span(60, 240), span(80, 330), span(610, 700)],
       view: 0.38,
       roll,
@@ -141,7 +167,7 @@ export function randomScene(i: number): Scene {
       light: [span(0.6, 1), span(0.6, 1), span(0.6, 1), span(0.6, 1)],
       ...(rng() < 0.4 ? { shadow: { x: span(0, 300), y: span(0, 300), r: span(40, 100), dim: span(0.45, 0.7) } } : {}),
       ...(rng() < 0.2 ? { glare: { x: span(0, 300), y: span(0, 300), r: span(40, 90), add: span(30, 70) } } : {}),
-      desk: pick<Rgb>([[196, 178, 150], [150, 120, 90], [225, 225, 225]]),
+      ...ground,
       blur: span(0.6, 1.6),
       noise: span(1, 5),
       seed: i,
@@ -162,10 +188,10 @@ export function strangeScene(i: number): Scene {
     ['Raster 17 mm', { look: { pitch: 17 } }],
     ['15 mm ohne Schriftfelder', { look: { labels: false } }],
     ['Schriftfelder an allen vier Seiten', { look: { front: true } }],
-    ['dunkler Tisch', { desk: [30, 28, 27] }],
-    ['dunkler Tisch, 15 mm ohne Schriftfelder', { desk: [30, 28, 27], look: { labels: false } }],
+    ['dunkler Tisch', { desk: [30, 28, 27], weave: undefined }],
+    ['dunkler Tisch, 15 mm ohne Schriftfelder', { desk: [30, 28, 27], weave: undefined, look: { labels: false } }],
     ['Plattenecke abgeschnitten', { aim: [215, 200], eye: [215, 210, 480] }],
   ];
   const [name, change] = kinds[i % kinds.length]!;
-  return { ...base, id: `fremd-${i}`, title: `${name}: ${base.title}`, shot: { ...base.shot, ...change } };
+  return { ...base, id: `fremd-${i}`, title: `${name}: ${base.title}`, shot: { ...base.shot, ...change, look: { ...base.shot.look, ...change.look } } };
 }

@@ -1,9 +1,27 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SCENES } from '../../tests/support/plate-scenes.ts';
 import type { PlateScore } from './plate-one.ts';
+import { PARTS, PHOTOS, type PhotoScore } from './plate-photos.ts';
 import { head, line, n, one, pool } from './pool.ts';
 
-/** `pnpm platte [erste] [Anzahl]`: benannte Szenen und danach ausgeloste ab der angegebenen Nummer. */
+/**
+ * `pnpm platte [erste] [Anzahl]`: benannte Szenen und danach ausgeloste ab der angegebenen Nummer.
+ * `pnpm platte --fotos <ordner> [bilder-ordner]`: echte Fotos samt Abwandlungen; Bilder entstehen nur auf Wunsch und nie im Repo.
+ */
+if (process.argv[2] === '--fotos') {
+  const dir = resolve(process.argv[3] ?? '.');
+  const images = process.argv[4] ? [pathToFileURL(`${resolve(process.argv[4])}/`).href] : [];
+  const rows = (await pool(Array.from({ length: PHOTOS.length * PARTS }, (_, i) => () => one<PhotoScore[]>('plate-photos.ts', dir, i, ...images)))).flat();
+  if (!rows.length) throw new Error(`Keine der bekannten Aufnahmen (${PHOTOS.map((p) => p.file).join(', ')}) in ${dir}`);
+  console.log([
+    ...head(['Foto', 'Abwandlung', 'Ecken ab hinten links (mm)', 'selbst geschätzt (mm)', 'Rückfrage oder Vorbehalt', 'Rechenzeit (s)', 'richtig']),
+    ...rows.map((s) => line([s.file, s.name, s.off?.map((v) => n(v, 2)).join(' · ') ?? '–', s.estimate === null ? '–' : n(s.estimate, 1), [...s.asked, ...s.doubts, ...(s.turnOk ? [] : ['Rückseite falsch']), ...(s.sheets > 1 ? [`${s.sheets} Blätter`] : [])].join(', ') || '–', n(s.ms / 1000, 1), s.ok ? 'ja' : '**nein**'])),
+    `\n${rows.filter((s) => s.ok).length} von ${rows.length} richtig, schlechteste Ecke ${n(Math.max(...rows.filter((s) => s.ok).flatMap((s) => s.off!)), 2)} mm, sicher gemeldet und falsch: ${rows.filter((s) => !s.ok && !s.asked.length && !s.doubts.length).length}.`,
+  ].join('\n'));
+  process.exit();
+}
 const first = Number(process.argv[2] ?? 100);
 const count = Number(process.argv[3] ?? 30);
 const STRANGE = 30;
