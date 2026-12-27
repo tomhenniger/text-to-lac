@@ -179,6 +179,10 @@ describe('Würfel aus einer STL', () => {
   const cube = runSync(buildMesh(runSync(parseStl(binaryStl(cubeTriangles(20))))));
   const draw = (params: ParamValues): Drawing => generate('model', { rotX: 25.7, rotY: 36, rotZ: 0, ...params }, { penWidth: 0.4, input: { kind: 'mesh', mesh: cube } });
   const count = (d: Drawing): number => strokes(d).reduce((n, s) => n + s.length - 1, 0);
+  it('kennt den Umriss-Schalter unter seinem alten Namen', () => {
+    expect(draw({ edges: false, silhouette: false })).toEqual(draw({ edges: false, outline: false }));
+    expect(draw({ edges: false, silhouette: false })).not.toEqual(draw({ edges: false }));
+  });
   it('hat 12 Kanten, davon 9 sichtbar', () => {
     const visible = draw({ hidden: 'visible' });
     expect(count(visible)).toBe(9);

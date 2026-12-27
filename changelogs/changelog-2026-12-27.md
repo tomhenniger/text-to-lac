@@ -10,6 +10,7 @@
 ## Bugfixes
 
 - Labyrinth, Spirograph, Raumfüller, Funktionsgraph, Klangwelle, Papier und Stifttest zeichnen sauberer und mit besseren Vorgaben.
+- Striche, die auf sich selbst umkehren, verlieren im Export nicht mehr ihre Spitze.
 - „Bild in einem Zug“ zieht keine langen Querlinien mehr durchs Bild.
 
 ## Sonstiges

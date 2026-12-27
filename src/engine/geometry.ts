@@ -55,14 +55,18 @@ export function inverseTransformer(t: Transform): (p: Point) => Point {
   };
 }
 
-function distToLine(p: Point, a: Point, b: Point): number {
+function distToSegment(p: Point, a: Point, b: Point): number {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
-  const n = Math.hypot(dx, dy);
-  return n ? Math.abs(dx * (a[1] - p[1]) - dy * (a[0] - p[0])) / n : dist(p, a);
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
 }
 
-/** Ramer-Douglas-Peucker ohne Rekursion: lange Kurven dürfen den Aufrufstapel nicht sprengen. */
+/**
+ * Ramer-Douglas-Peucker ohne Rekursion: lange Kurven dürfen den Aufrufstapel nicht sprengen. Es zählt der Abstand
+ * zur Strecke, nicht zur Geraden: Sonst fiele die Spitze eines Strichs weg, der auf sich selbst umkehrt.
+ */
 export function simplify(pts: Stroke, eps: number): Stroke {
   const n = pts.length;
   if (n < 3 || !(eps > 0)) return pts.map((p) => [p[0], p[1]]);
@@ -74,7 +78,7 @@ export function simplify(pts: Stroke, eps: number): Stroke {
     let far = -1;
     let max = eps;
     for (let i = lo + 1; i < hi; i++) {
-      const d = distToLine(pts[i]!, pts[lo]!, pts[hi]!);
+      const d = distToSegment(pts[i]!, pts[lo]!, pts[hi]!);
       if (d > max) {
         max = d;
         far = i;

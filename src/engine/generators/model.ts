@@ -58,7 +58,7 @@ function styleOf(v: ParamValues): ViewStyle {
 function upgrade(raw: ParamValues): ParamValues {
   const angle = (key: string): number => (Number.isFinite(Number(raw[key])) ? Number(raw[key] ?? 0) : 0);
   if (!('rotX' in raw || 'rotY' in raw || 'rotZ' in raw) || 'yaw' in raw) return raw;
-  return { shading: 'none', shadow: false, outlineWeight: 1, ...raw, ...viewFromEuler(angle('rotX'), angle('rotY'), angle('rotZ')) };
+  return { shading: 'none', shadow: false, outlineWeight: 1, crease: 30, ...(raw.silhouette !== undefined && { outline: raw.silhouette }), ...raw, ...viewFromEuler(angle('rotX'), angle('rotY'), angle('rotZ')) };
 }
 
 const radii = new WeakMap<Mesh, number>();
