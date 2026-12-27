@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { newDoc } from '../engine/papers.ts';
+import { newDoc, newPaper } from '../engine/papers.ts';
 import type { Doc, Label, Layer } from '../engine/types.ts';
 import { newId } from './ids.ts';
 import { saveDoc } from './library.ts';
@@ -31,7 +31,10 @@ interface Editor {
 /** Name eines neuen Dokuments in der Sprache der Oberfläche. */
 export const untitled = (): string => ({ de: 'Ohne Titel', en: 'Untitled' })[settings.getState().lang];
 
-export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), untitled()), selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null }));
+/** Papier, wie es am Ort üblich ist: US Letter in Nordamerika, sonst A4. */
+export const usualPaper = (region = typeof navigator === 'undefined' ? '' : navigator.language): string => (/-(US|CA|MX|PH|CL|CO)$/i.test(region) ? 'Letter' : 'A4P');
+
+export const useEditor = create<Editor>(() => ({ doc: newDoc(newId(), untitled(), newPaper(usualPaper())), selection: [], past: [], future: [], saving: 'saved', savedAt: null, saveError: null }));
 
 let lastMerge = { key: '', time: 0 };
 let held = false;

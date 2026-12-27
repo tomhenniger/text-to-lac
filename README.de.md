@@ -1,169 +1,86 @@
-# Handschrift — Pen-Plotter-Tools für Bambu Lab
+# Handschrift
 
-🇬🇧 **[English version](README.md)** · Live: **https://handschrift.art**
+🇬🇧 **[English version](README.md)** · Anwendung: **https://handschrift.art**
 
+Handschrift macht aus Text, Fotos und Zeichnungen Stiftwege für den Bambu Lab A2L mit Stifthalter, auch in deiner eigenen
+Handschrift. Die Datei (`.lac`) öffnest du in der Bambu Suite. Alles läuft im Browser: kein Konto, kein Server. Texte,
+Fotos und Schriften bleiben auf deinem Gerät.
 
-> **Auf diesem Zweig entsteht Version 2.** Die unten beschriebene App ist v1 und liegt zum Vergleich unter
-> `legacy/`. Verbindlich für v2 ist [`docs/SPEC.md`](docs/SPEC.md), die Schnittstellen stehen in
-> [`docs/ENGINE.md`](docs/ENGINE.md), die Messwerte in [`docs/PRUEFSTAND.md`](docs/PRUEFSTAND.md).
->
-> ```bash
-> pnpm install && pnpm dev      # entwickeln
-> pnpm build && pnpm test       # Typen, Build, Tests in Node
-> pnpm e2e                      # Chromium und WebKit gegen den Build
-> ```
+![Startbildschirm: Text schreiben, Zeichnung nachzeichnen, Handschrift erfassen](docs/bilder/start-de.webp)
 
-**Handschrift** ist eine Webapp-Suite, die Text und Bilder in `.lac`-Projektdateien für die Bambu Suite umwandelt —
-zum Schreiben mit dem Pen Holder des A2L. Zentrale Oberfläche ist das
-**Layer-Studio** (`app/studio.html`): eine Photoshop-artige Ebenen-Werkstatt, in
-der sich alle Werkzeuge — Text (mit eigener erfasster Handschrift), Bild-Plotter,
-3D, QR-Codes und mehr — als frei platzierbare Ebenen kombinieren, ausrichten und
-gemeinsam als eine `.lac` exportieren lassen. Die Landing führt direkt hinein. Die
-einzelnen Tool-Seiten funktionieren weiterhin eigenständig und dienen dem Studio
-zugleich als eingebettete Ebenen-Engines. Kein Server, kein Build — alles läuft
-im Browser.
+## Was es kann
 
-## Benutzung
+- **Text schreiben**, in einer von 18 eingebauten Ein-Linien-Schriften, deiner eigenen Handschrift oder einer TTF/OTF (als
+  Umriss). Für Brief, Umschlag, Postkarte, Klappkarte und Etiketten gibt es fertige Felder.
+- **Handschrift erfassen**, am Bildschirm oder auf einer ausgedruckten Vorlage. 31 Zeichen reichen für den Anfang; was fehlt, wird
+  ergänzt und als ergänzt gezeigt.
+- **Zeichnungen nachzeichnen**: Blatt fotografieren, Ecken prüfen, Linien übernehmen, auf Wunsch auf mehrere Stifte verteilt.
+- **Platte fotografieren**: Die App findet das Papier auf der Matte und du schreibst direkt darauf.
+- **Generatoren**: 3D-Modelle (STL, OBJ, 3MF), Höhenlinien, Mandalas, Labyrinthe, QR-Codes, Tonspuren und mehr.
+- **Ausgeben** als `.lac`, SVG, PNG oder Projektdatei, mit Simulation und Reihenfolge der Stifte.
 
-`index.html` im Browser öffnen (Doppelklick genügt, kein Server nötig) — sie
-führt direkt ins **Layer-Studio** (`app/studio.html`; diese Datei lässt sich auch
-direkt öffnen). Die einzelnen Tool-Seiten (`app/index.html`, `app/bild.html`, …)
-funktionieren ebenfalls weiterhin eigenständig.
+| | |
+|---|---|
+| ![Foto und nachgezeichnete Linien im Vergleich](docs/bilder/nachzeichnen-de.webp) | ![Übersicht der Generatoren](docs/bilder/generatoren-de.webp) |
+| ![Blatt auf der Platte, hier ein berechnetes Beispielfoto](docs/bilder/platte-de.webp) | ![Pro-Modus mit Werkzeugen und Ebenen](docs/bilder/pro-de.webp) |
 
-Der Text-Schreiber, ob im Studio (als Text-Ebene) oder eigenständig:
+## So geht es
 
-1. **Text** eingeben (mehrzeilig, Umlaute und ß funktionieren)
-2. **Schrift** wählen — 18 eingebaute Ein-Linien-Fonts (Hershey/EMS, ideal für
-   Stifte), die **eigene Handschrift** (siehe unten) oder TTF/OTF
-   (wird als Umriss gezeichnet, braucht Internet)
-3. **Handschrift-Variation** einstellen: Drehung, Größe, Grundlinie, Abstand,
-   Neigung und Linien-Zittern streuen pro Buchstabe (deterministisch über Seed,
-   „Neu würfeln" erzeugt eine neue Variante)
-4. **Positionieren**: Zeile ziehen = Zeile verschieben, Shift+Ziehen = ganzer
-   Text, Mausrad = Zoom
-5. **Als .lac exportieren** → Datei in der Bambu Suite öffnen. Der Prozess
-   „Stift zeichnen" (KCPenDraw) und das Material „Generic 80g Printer Paper"
-   sind bereits zugewiesen; Material lässt sich in der Suite einfach ändern.
+1. https://handschrift.art öffnen und „Text schreiben“ wählen.
+2. Text tippen, Schrift, Stift und Platz auf dem Blatt wählen.
+3. „Für Bambu Suite ausgeben“, die Datei sichern und in der Bambu Suite öffnen.
+4. Vor dem ersten Blatt lohnt sich „Lage einmessen“ (im Pro-Modus im Menü „Datei“, sonst über die Befehlssuche): ein Kreuz zeichnen, nachmessen, Versatz
+   eintragen.
 
-## Layer-Studio
+Der **einfache Modus** führt Schritt für Schritt. Der **Pro-Modus** zeigt dasselbe Blatt mit Ebenen, Werkzeugen und allen
+Maßen; umschalten geht jederzeit oben rechts, am Telefon gibt es nur den einfachen. ⌘K oder Strg+K sucht Befehle.
 
-`app/studio.html` ist die zentrale Oberfläche. Ebenen anlegen für Text, eigene
-Handschrift (über die Text-Ebene), Bilder, 3D-Modelle, QR-Codes und die übrigen
-Werkzeuge; jede Ebene ist die zugehörige Tool-Seite, eingebettet über `?embed=1`,
-die ihre berechneten Striche ins Studio streamt. Ebenen verschieben, skalieren,
-drehen und ausrichten (mit Einrasten und Verteilen), pro Ebene den Plotter-Modus
-(Stift zeichnen / Schneiden) und die Farbe setzen und dann alles gemeinsam als
-eine `.lac` oder als SVG exportieren. Layouts werden als `.handschrift`-Datei
-gesichert und automatisch im Browser gespeichert.
+Projekte und Schriften liegen nur in diesem Browser. Wer die Browserdaten löscht, löscht auch sie. „Alles sichern …“ legt eine
+Datei mit allem an.
 
-**Kurvenauflösung.** Das **Datei**-Menü bietet eine einzige exportweite
-Einstellung (Stufen *Niedrig → Maximal*, Standard *Standard*), die die Pfade
-jeder Ebene mit einer gemeinsamen Ramer-Douglas-Peucker-Vereinfachung am
-Export-Trichter ausdünnt — kleinere `.lac`-Dateien und glattere/gröbere Kurven,
-einheitlich über alle Ebenentypen. Sie wirkt identisch auf Live-Vorschau,
-Thumbnail, SVG und `.lac`; *Maximal (unverändert)* umgeht sie und liefert die
-Original-Striche exakt. Die gewählte Stufe steckt in der `.handschrift`-Datei und
-im Autospeicher.
+## Was es nicht kann
 
-## Eigene Handschrift erfassen
+- Es spricht nicht mit dem Drucker. Gezeichnet wird über die Bambu Suite.
+- Andere Drucker als der A2L sind nicht vorgesehen. Für andere Plotter bleibt SVG.
+- Es gleicht nichts zwischen Geräten ab. Mitnehmen geht über Dateien.
+- Ganz ohne fremde Dienste kommt es nicht aus: Den Spotify-Code zeichnet Spotify selbst und erfährt beim Holen den Link und
+  deine IP-Adresse. Auf handschrift.art zählt GoatCounter die Seitenaufrufe, ohne Cookies und nur mit dem Pfad; bei „Do Not
+  Track“ gar nicht.
 
-`app/handschrift.html` (oder Button „🖊 Eigene Handschrift erfassen" im
-Text-Werkzeug): Jeden Buchstaben mit Maus/Trackpad/Stift auf die Hilfslinien
-schreiben und **mehrere Varianten pro Buchstabe** speichern — beim Schreiben
-wählt die App pro Vorkommen zufällig eine Variante (zusätzlich zur normalen
-Variation). Die grüne gestrichelte Linie bestimmt den Vorlauf (Buchstabenbreite).
-Gespeichert wird automatisch im Browser (localStorage); „Als Datei sichern"
-exportiert ein `.handschrift.json` als Backup bzw. zum Weitergeben.
+## Was noch nicht geprüft ist
 
-**Aus dem Layer-Studio heraus** öffnet der Button die Erfassungsseite in einem
-**neuen Tab** (damit die Text-Ebene ihre Identität behält); erfasste Buchstaben
-erscheinen dann automatisch im Schrift-Auswähler des Studios, ohne Neuladen.
+- **Ein Lauf von Version 2 auf einem echten Drucker ist nicht dokumentiert**, auch nicht das Öffnen einer Datei mit mehreren
+  Stiften in der Bambu Suite. Belegt ist nur, dass die Datei für dieselben Striche Byte für Byte der aus Version 1 gleicht,
+  solange kein eigenes Tempo je Stift und kein Versatz im Spiel ist (`src/engine/output/lac.test.ts`).
+- Ob die Maschine zum **Stiftwechsel** anhält, wissen wir nicht. Mit „Für jeden Stift eine eigene Datei“ wechselst du selbst.
+- Alle **Zeiten sind Schätzungen** aus Weg und Tempo, ohne Aufwärmen und Stiftwechsel.
+- Die Messwerte zum Einlesen von Vorlagen, Platte und Textprobe stammen von **berechneten Fotos**, nicht von echten:
+  [Einlesen und Nachzeichnen](docs/PRUEFSTAND.md), [Platte](docs/PRUEFSTAND-PLATTE.md), [Textprobe](docs/PRUEFSTAND-TEXTPROBE.md).
 
-## Handschrift per Papier-Vorlage erfassen (PDF → Stift → Scan)
+## Selbst bauen
 
-Bequemer als Maus/Trackpad: die Vorlage drucken und mit echtem Stift ausfüllen.
-
-Die Vorlage (`vorlage.pdf`, in der Erfassungsseite verlinkt) drucken
-(100 %, tatsächliche Größe), mit dunklem Stift ausfüllen, abfotografieren
-oder scannen — und die Bilder direkt in `app/handschrift.html` über
-**„📷 Ausgefüllte Scans einlesen"** importieren. Die komplette Bildverarbeitung
-läuft im Browser (`app/scan.js`); erkannte Buchstaben landen als Varianten in
-der aktuellen Schrift, wo sich jede Glyphe prüfen und nachbessern lässt.
-
-Alternativ gibt es denselben Importer als CLI:
+Gebraucht werden Node 24 oder neuer und pnpm.
 
 ```bash
-python3 tools/handschrift_vorlage.py --varianten 3   # erzeugt vorlage.pdf neu
-python3 tools/handschrift_scan.py scan1.jpg scan2.jpg --name "Meine Handschrift"
+pnpm install
+pnpm dev          # Entwicklung
+pnpm build        # Typen prüfen, nach dist/ bauen
+pnpm lint
+pnpm test         # Vitest
+pnpm exec playwright install chromium webkit
+pnpm e2e          # Browsertests gegen den Build
 ```
 
-Die Eckmarker auf der Vorlage entzerren
-Schräglage, Perspektive und Druck-Skalierung automatisch; die Seiten-ID-Boxen
-erkennen, welche Seite fotografiert wurde (Reihenfolge egal). Leere Kästchen
-werden übersprungen. Die Tinte wird auf ihre Mittellinie skelettiert —
-der Stift fährt also echte Schreiblinien, keine Umrisse.
+| Ordner | Inhalt |
+|---|---|
+| `src/engine/` | Schriften, Bilderkennung, Generatoren, Ausgabe; ohne DOM und React |
+| `src/workers/`, `src/store/` | Rechnen im Hintergrund; Speichern im Browser |
+| `src/app/`, `src/features/`, `src/ui/` | Rahmen, einzelne Bereiche, Bausteine |
+| `public/app/` | Weiterleitungen für Adressen aus Version 1 |
+| `tests/`, `tools/` | Tests; Prüfstand, Vorlage und Kacheln neu erzeugen |
 
-## Bild-Plotter
+Mehr dazu: [Spezifikation](docs/SPEC.md), [Engine](docs/ENGINE.md), [Oberfläche](docs/UI.md), [Gestaltung](DESIGN.md),
+[Sicherheit](SECURITY.md).
 
-`app/bild.html`: wandelt ein Foto/Bild in Stift-Zeichenpfade um. Sechs Stile:
-Parallele Linien, Kreuzschraffur, Wellenlinien (Squiggle), Spirale, ASCII-Art
-(gezeichnet mit Ein-Linien-Fonts oder der eigenen Handschrift) und Konturen
-(Kantenerkennung). Mit Helligkeit/Kontrast/Invertieren, Live-Vorschau und
-.lac-/SVG-Export wie im Text-Schreiber.
-
-## Projektstruktur
-
-- `app/studio.html` — das Layer-Studio (zentrale Oberfläche: Ebenen, Transform,
-  Ausrichten, `.handschrift`-Sicherung/Autospeicher, kombinierter .lac-/SVG-Export,
-  Kurvenauflösung)
-- `app/index.html` — der Text-Schreiber (Vorschau, Variation, .lac-/SVG-Export;
-  zugleich die Text-Ebenen-Engine des Studios über `?embed=1`)
-- `app/handschrift.html` — Handschrift-Erfassung (Varianten pro Buchstabe)
-- `app/bild.html` — Bild-Plotter (Zeichen-Stile; Bild-Ebenen-Engine des Studios)
-- `app/misc.html` — Misc-Tools (QR, SVG-Import, 3D/STL, Spirograph, Labyrinth,
-  Funktionsplotter, TSP-Stipple, Audio-Wellenform, …; Misc-Ebenen-Engine)
-- `app/embed.js` — Embed-Vertrag (`?embed=1`): blendet die Tool-Chrome aus und
-  streamt Striche per postMessage ins Studio
-- `app/lac.js` — gemeinsamer .lac-Export (ZIP-Writer, PathObjects, Prozesse) plus
-  der gemeinsame Kurvenauflösungs-Trichter (`rdp`/`resampleEps`/`resampleStrokes`)
-- `app/scan.js` — Scan-Import im Browser (Port von handschrift_scan.py)
-- `app/qrcode.js` — QR-Code-Erzeugung (von misc.html genutzt)
-- `app/vendor/three.min.js` — Three.js (vendored, für das 3D/STL-Misc-Tool)
-- `app/ui.js` — Dark Mode, Onboarding-Touren, Sprach-Umschaltung (DE/EN)
-- `app/fonts.js` — generierte Fontdaten (nicht von Hand editieren)
-- `app/configs.js` — generierte Maschinen-/Material-/Prozess-Configs (A2L)
-- `tools/convert_fonts.py` — SVG-Fonts → `fonts.js`
-- `tools/build_configs.py` — Suite-Presets → `configs.js`
-- `tools/handschrift_vorlage.py` — druckbare PDF-Vorlage + Layout-Datei
-- `tools/handschrift_scan.py` — Scan → Mittellinien-Strokes → `.handschrift.json`
-- `tools/test_export.mjs` — End-to-End-Test (Playwright): Vorschau + Export
-- `tools/test_handwriting.mjs` / `test_scan.py` / `test_scan_import.mjs` — Tests
-  für Handschrift-Erfassung und Scan-Pipeline
-- `tools/svg_fonts/` — Quell-Fonts (Hershey/EMS, SIL OFL, aus techninja/hersheytextjs)
-
-## .lac-Format (Kurzfassung, reverse-engineered)
-
-Eine `.lac` ist ein ZIP (OPC) mit:
-
-- `2D/2dmodel.json` — `canvas_list` mit `obj_list` (Objekte) und `components`
-  (Platzierung als Affine `"a b c d tx ty"`). Vektorpfade sind `PathObject`s
-  mit `path_data` (`M x y L x y …`, absolute Koordinaten in mm, y nach unten,
-  Ursprung = Arbeitsbereich oben links; mehrere `M` = mehrere Teilpfade).
-- `Metadata2D/project_settings.json` — `object_settings` (`process_type`, z.B.
-  `KCPenDraw`), `making_batch_list` (Material + Plattenplatzierung,
-  `process_category: 4` = DRAW). **Darf nicht leer sein**, sonst verweigert
-  die Suite das Laden.
-- `Metadata2D/*.config` — geflachte Maschinen-/Material-/Prozess-Presets.
-  Die Maschinen-Config muss die von der Suite angereicherte Version sein
-  (Presets auf Platte sind unvollständig); `build_configs.py` zieht sie aus
-  dem neuesten Suite-Autosave-Projekt.
-
-## Neu generieren
-
-```bash
-python3 tools/convert_fonts.py    # Fonts neu konvertieren
-python3 tools/build_configs.py   # Configs neu aus Suite-Presets ziehen
-node tools/test_export.mjs       # E2E-Test (Screenshot + .lac nach /tmp/lac_test)
-```
-
-Getestet mit Bambu Suite 1.3 (FileVersion 01.03.00.00) auf macOS, Juni 2026.
+Fremde Bestandteile und Schriften stehen in [THIRD_PARTY.md](THIRD_PARTY.md). Handschrift ist ein unabhängiges Projekt und steht
+in keiner Verbindung zu Bambu Lab.

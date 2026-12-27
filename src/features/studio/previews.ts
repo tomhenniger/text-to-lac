@@ -8,20 +8,20 @@ import type { SceneItem } from '../../ui/canvas/index.ts';
 import { tasks } from '../../workers/client.ts';
 
 /**
- * Kleine Bilder von Generatoren und Schattierungen. Sie sind grob gerechnet und liegen deshalb in einem eigenen
- * Vorrat, nie bei den fertigen Zeichnungen der Ebenen (`app/drawings.ts`).
+ * Kleine Bilder der Schattierungen. Sie liegen in einem eigenen Vorrat, nie bei den fertigen Zeichnungen der Ebenen
+ * (`app/drawings.ts`).
  */
 const MOST = 60;
 const shelf = new Map<string, SceneItem[]>();
 
-export function usePreview(content: LayerContent | null, pen: Pen, exact = false): readonly SceneItem[] | null {
-  const key = content && JSON.stringify([content, pen.color, pen.width, exact]);
+export function usePreview(content: LayerContent | null, pen: Pen): readonly SceneItem[] | null {
+  const key = content && JSON.stringify([content, pen.color, pen.width]);
   const [, wake] = useState(0);
   useEffect(() => {
     if (!key || !content || shelf.has(key)) return;
     const stop = new AbortController();
     const layer = newLayer(content, 'preview', { x: 0, y: 0 }, pen);
-    void tasks.run('draw', { layer, paper: useEditor.getState().doc.paper, ...(!exact && { preview: true }) }, { signal: stop.signal, limit: 20 }).then(
+    void tasks.run('draw', { layer, paper: useEditor.getState().doc.paper }, { signal: stop.signal, limit: 20 }).then(
       (drawing: LayerDrawing) => {
         shelf.set(key, [sceneItem(layer, { drawing, state: 'ready', progress: null, error: null })]);
         for (const old of shelf.keys()) if (shelf.size > MOST) shelf.delete(old);

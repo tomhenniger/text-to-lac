@@ -36,6 +36,5 @@ export const texts = defineTexts({
   nextSample: { de: 'Weiter zur Zuordnung', en: 'Continue to matching' },
   saving: { de: 'Schrift wird gebaut', en: 'Building your handwriting' },
   tip: { de: 'So klappt es: gerade von oben, gutes Licht, alle vier schwarzen Quadrate im Bild.', en: 'For a good scan: straight from above, good light, all four black squares in view.' },
-  mixed: { de: 'Das Blatt gehört zur Textprobe. Prüf erst die anderen Blätter, danach liest du die Textprobe ein.', en: 'This sheet belongs to the writing sample. Review the other sheets first, then scan the writing sample.' },
   notImage: { de: (n: string) => `„${n}“ ist kein Foto.`, en: (n: string) => `“${n}” is not a photo.` },
 });

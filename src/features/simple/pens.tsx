@@ -86,10 +86,6 @@ const uniq = (pens: readonly Pen[]): Pen[] => [...new Map(pens.map((p) => [penId
 /** Stifte, die nur an markierten Stellen gelten. */
 const markPens = (l: Text): Pen[] => uniq(l.pens?.marks.map((m) => m.pen) ?? []);
 
-export interface Marking {
-  /** Stift für das nächste angetippte Wort; null, solange nicht markiert wird. */
-  pen: Pen | null;
-}
 /** Setzt den Stift auf ein Wort oder nimmt ihn wieder weg. */
 export const markWord = (l: Text, from: number, to: number, pen: Pen): void => {
   const mark = l.pens?.marks.find((m) => m.from <= from && m.to >= to);

@@ -33,7 +33,7 @@ export interface Stage {
 }
 
 /** Was ein Ordner aus `src/features/` im Pro-Modus auf das Blatt legt, etwa ein Texteditor. Leer heißt: nichts Besonderes. */
-export const useStageParts = create<Partial<Pick<Stage, 'tool' | 'overlays' | 'hide' | 'under' | 'over'>>>(() => ({}));
+export const useStageParts = create<Partial<Pick<Stage, 'tool' | 'overlays' | 'hide' | 'over'>>>(() => ({}));
 /** Ersetzt die Optionsleiste, solange etwas auf eine Antwort wartet, etwa die Pipette. */
 export const useOptionsBar = create<{ bar: { icon: IconName; label: string; content: ReactNode } | null }>(() => ({ bar: null }));
 

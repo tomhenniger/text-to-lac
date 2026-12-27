@@ -29,7 +29,6 @@ export const texts = defineTexts({
   add: { de: 'Bild oder SVG einfügen', en: 'Place image or SVG' },
   duplicate: { de: 'Duplizieren', en: 'Duplicate' },
   remove: { de: 'Löschen', en: 'Delete' },
-  nothing: { de: 'Wähle eine Ebene aus, um ihre Maße zu ändern.', en: 'Select a layer to change its measurements.' },
   several: { de: (n: number) => `${n} Ebenen ausgewählt`, en: (n: number) => `${n} layers selected` },
   x: { de: 'X', en: 'X' },
   y: { de: 'Y', en: 'Y' },

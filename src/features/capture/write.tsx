@@ -162,6 +162,8 @@ export default function Write({ font, choice, text, lang }: Session) {
   const minutes = n.aboutDuration(slots.reduce((s, x, i) => s + (ink.has(i) ? 0 : x.kind === 'sentence' ? 20 : 3), 0));
   const about = minutes[0]!.toUpperCase() + minutes.slice(1);
   const proof = useProof(own, t.proof, 5, null, PROOF);
+  // Breite Schriften zeigt das Papier kleiner, statt sie abzuschneiden.
+  const wide = Math.max(74, (proof?.w ?? 0) + 14);
   const pale = proof?.groups.some((g) => g.origin !== 'own' && g.strokes.length) ?? true;
 
   return (
@@ -213,7 +215,7 @@ export default function Write({ font, choice, text, lang }: Session) {
           {area.w > 0 && <Sheet {...{ slots, page, cell, ink, at, last }} onWrite={write} onClear={clear} onIdle={advance} />}
         </div>
         <aside className="cap-side" aria-label={t.aside}>
-          <ProofView proof={proof} x={7} y={7} w={74} h={66} pen={0.55} label={t.proofLabel(t.proof.replaceAll('\n', ' '))} />
+          <ProofView proof={proof} x={7} y={7} w={wide} h={(wide * 66) / 74} pen={0.55} label={t.proofLabel(t.proof.replaceAll('\n', ' '))} />
           <p className="ui-hint">{!own.glyphs.length ? t.noneYet : pale ? t.pale : t.allOwn}</p>
           <div className="cap-next" aria-live="polite">
             {open > 0 ? (

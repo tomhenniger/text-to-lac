@@ -79,4 +79,3 @@ export function toBezier(s: Stroke, color: string | null, tolerance = 0.08): Pat
   return anchors.length > 1 ? { kind: 'bezier', anchors, closed, color } : { kind: 'line', points: s, color };
 }
 
-export const toLine = (item: PathItem): PathItem => (item.kind === 'line' ? item : { kind: 'line', points: itemStroke(item), color: item.color });

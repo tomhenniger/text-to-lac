@@ -6,7 +6,7 @@ import { spotifyUri } from '../../src/engine/generators/codes.ts';
 import { parseFormula } from '../../src/engine/generators/fxplot.ts';
 import { audioPeaks } from '../../src/engine/generators/media.ts';
 import { drawLine, field } from '../../src/engine/imaging/raster.ts';
-import { generate, generateJob, GENERATORS, type Generator } from '../../src/engine/generators/index.ts';
+import { generate, generateJob, GENERATORS, type Generator, startValues } from '../../src/engine/generators/index.ts';
 import { runAsync, runSync } from '../../src/engine/job.ts';
 import type { Lettering } from '../../src/engine/lettering.ts';
 import { cameraAt, orbit, viewFromEuler } from '../../src/engine/model3d/camera.ts';
@@ -235,6 +235,22 @@ describe('Funktionsgraph', () => {
     const d = run('fxplot', { formula: '1/x', from: -5, to: 5, axes: false });
     expect(strokes(d)).toHaveLength(2);
   });
+});
+
+it('Stifttest und Funktion schreiben Zahlen in der Schreibsprache, alte Projekte weiter mit Komma', () => {
+  const words = (id: string, lang?: 'de' | 'en'): string[] => {
+    const seen: string[] = [];
+    const lettering: Lettering = (t) => (seen.push(t), { strokes: [], width: 0 });
+    const g = GENERATORS.find((x) => x.id === id)!;
+    generate(id, lang ? startValues(g, lang, id === 'fxplot' ? { from: -1, to: 1 } : {}) : id === 'fxplot' ? { from: -1, to: 1 } : {}, { penWidth: 0.4, input: null, lettering });
+    return seen;
+  };
+  for (const id of ['pentest', 'fxplot']) {
+    expect(words(id, 'en').join(' ')).toMatch(/0\.\d/);
+    expect(words(id, 'en').join(' ')).not.toContain(',');
+    expect(words(id, 'de').join(' ')).toMatch(/0,\d/);
+    expect(words(id).join(' ')).toMatch(/0,\d/);
+  }
 });
 
 it('Klangwelle, Labyrinth, Formen: Eckdaten', () => {

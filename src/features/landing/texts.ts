@@ -55,7 +55,7 @@ export const texts = defineTexts({
   pen: { de: 'Stift', en: 'Pen' },
   penText: { de: '0,3 bis 2,5 mm, vom Fineliner bis zum Marker', en: '0.3 to 2.5 mm, from fineliner to marker' },
   data: { de: 'Wo deine Daten bleiben', en: 'Where your data stays' },
-  dataText: { de: 'Auf deinem Gerät. Texte, Fotos und deine Handschrift werden nicht hochgeladen. Alles liegt im Speicher des Browsers, und du kannst es jederzeit als Datei sichern oder löschen.', en: 'On your device. Text, photos and your handwriting are never uploaded. Everything sits in your browser’s storage, and you can save it as a file or delete it at any time.' },
+  dataText: { de: 'Auf deinem Gerät. Texte, Fotos und deine Handschrift werden nicht hochgeladen. Alles liegt im Speicher des Browsers, und du kannst es jederzeit als Datei sichern oder löschen. Gezählt wird nur der Seitenaufruf, über GoatCounter und ohne Cookies.', en: 'On your device. Text, photos and your handwriting are never uploaded. Everything sits in your browser’s storage, and you can save it as a file or delete it at any time. Only page views are counted, through GoatCounter and without cookies.' },
   unofficial: { de: 'Kein offizielles Produkt von Bambu Lab', en: 'Not an official Bambu Lab product' },
   fonts: { de: 'Schriften: Hershey und EMS, SIL OFL', en: 'Fonts: Hershey and EMS, SIL OFL' },
 });

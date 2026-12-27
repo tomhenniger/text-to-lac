@@ -20,7 +20,7 @@ import { tileOf } from './catalog.ts';
 import { changeParams, type Draft, type Form, placeOn, type Shown, type Turn, turnOf, turnParams, useDraft, useDrawn, useReading, useTarget } from './generator-model.ts';
 import { texts } from './generator-texts.ts';
 import { Controls, FileRow, Foot, More, Trouble } from './generators.tsx';
-import { TileArt } from './tile-art.tsx';
+import { TileArt } from '../../app/tile-art.tsx';
 
 const TILE = tileOf('model')!;
 type Set = (values: ParamValues) => void;

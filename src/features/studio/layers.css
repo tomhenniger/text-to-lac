@@ -6,6 +6,7 @@
 .gallery > section > div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .tile { display: grid; justify-items: center; align-content: start; text-align: center; gap: 4px; padding: 8px 4px 6px; border-radius: var(--radius-md); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .tile > span { display: grid; place-items: center; width: 84px; height: 62px; background: var(--color-papier); color: var(--color-tinte-schwarz); border-radius: var(--radius-sm); }
+.tile > span > svg { width: 76px; height: 56px; }
 .tile[aria-current] { box-shadow: inset 0 0 0 1.5px var(--color-akzent-text); }
 @media (hover: hover) { .tile:hover { background: var(--color-schwebe); } }
 @media (max-width: 700px) { .gallery > section { grid-template-columns: 1fr; } .gallery > section > div { grid-template-columns: repeat(3, 1fr); } }

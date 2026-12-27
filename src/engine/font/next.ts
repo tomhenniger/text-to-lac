@@ -70,7 +70,7 @@ export function nextStep(font: HandFont, lang: Lang, text = ''): NextStep | null
   if (forms.length && worth(forms) > worth(glyphs)) {
     const tasks = forms.map((x) => x.t);
     const key = tasks[0]!.key;
-    return step('forms', tasks, join(count(tasks.length, ...LETTERS), { de: `, dann sieht nicht mehr jedes ${key} gleich aus.`, en: ` and not every ${key} looks the same.` }));
+    return step('forms', tasks, join(count(tasks.length, ...LETTERS), { de: `, dann sieht nicht mehr jedes ${key} gleich aus.`, en: ` and your ${key} no longer looks the same every time.` }));
   }
   if (glyphs.length) {
     const tasks = glyphs.map((x) => x.t);

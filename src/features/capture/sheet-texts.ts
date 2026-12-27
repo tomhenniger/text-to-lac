@@ -34,7 +34,6 @@ export const texts = defineTexts({
   noPlan: { de: 'Gib das Blatt zuerst aus. Einlesen geht auf dem Gerät, auf dem du es erstellt hast.', en: 'Export the sheet first. You can read it on the device where you made it.' },
   privacy: { de: 'Fotos bleiben in diesem Browser.', en: 'Photos stay in this browser.' },
   failed: { de: 'Das Blatt ließ sich nicht auswerten', en: 'The sheet could not be evaluated' },
-  otherFont: { de: 'Dieses Blatt gehört zu einer anderen Schrift.', en: 'This sheet belongs to a different handwriting.' },
 
   noReview: { de: 'Hier stehen die Unterschiede, sobald du ein ausgefülltes Prüfblatt fotografiert hast.', en: 'Once you photograph a filled test sheet, the differences appear here.' },
   toSheet: { de: 'Zum Prüfblatt', en: 'Go to the test sheet' },

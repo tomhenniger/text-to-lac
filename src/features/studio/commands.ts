@@ -54,6 +54,11 @@ const NEW: readonly [string, IconName, Label][] = [
 ];
 
 /** Menü „Ebene“. Gruppen: 0 anlegen und löschen, 10 Reihenfolge, 20 sperren, 30 je Art der Ebene. */
+/** Lage und Spiegel brauchen die Maße der Zeichnung: Rechnet sie noch, folgt der Schritt, sobald sie da ist, statt zu verpuffen. */
+const measured = (change: (c: Context) => unknown) => async (c: Context): Promise<void> => {
+  await (await edits()).drawnOut(c.selection);
+  await change(c);
+};
 /** Wird die Ebene gerade noch gezeichnet, folgt das Umwandeln, sobald sie fertig ist. */
 const convert = async (ids: readonly string[], everyColor: boolean): Promise<void> => {
   const { drawnOut, toStrokes } = await edits();
@@ -68,13 +73,13 @@ export const layerCommands: readonly Command[] = [
   { id: 'studio.delete', menu: 'layer', group: 0, order: 30, icon: 'papierkorb', label: { de: 'Löschen', en: 'Delete' }, words: 'entfernen remove', shortcut: 'Backspace', also: ['Delete'], enabled: (c) => free(c) || inner(c) !== null, run: (c) => (inner(c) ?? (() => removeLayers(c.selection)))() },
   { id: 'studio.forward', menu: 'layer', group: 10, order: 0, icon: 'hoch', label: { de: 'Nach vorn', en: 'Bring forward' }, words: 'reihenfolge oben order up', shortcut: 'Mod+]', when: pro, enabled: some, run: step(1) },
   { id: 'studio.backward', menu: 'layer', group: 10, order: 10, icon: 'runter', label: { de: 'Nach hinten', en: 'Send backward' }, words: 'reihenfolge unten order down', shortcut: 'Mod+[', when: pro, enabled: some, run: step(-1) },
-  ...EDGES.map(([edge, icon, label], order): Command => ({ id: `studio.align-${edge}`, menu: 'layer', sub: 'align', group: order < 3 ? 0 : 1, order, icon, label, words: 'blatt mitte sheet', when: pro, enabled: free, run: (c) => align(c.selection, edge, c.selection.length > 1 ? useStudio.getState().alignTo : 'sheet') })),
-  { id: 'studio.turn', icon: 'drehen', label: { de: 'Um 90 Grad drehen', en: 'Rotate 90 degrees' }, menu: 'layer', group: 10, order: 40, when: pro, enabled: free, run: (c) => turn(c.selection, 90) },
+  ...EDGES.map(([edge, icon, label], order): Command => ({ id: `studio.align-${edge}`, menu: 'layer', sub: 'align', group: order < 3 ? 0 : 1, order, icon, label, words: 'blatt mitte sheet', when: pro, enabled: free, run: measured((c) => align(c.selection, edge, c.selection.length > 1 ? useStudio.getState().alignTo : 'sheet')) })),
+  { id: 'studio.turn', icon: 'drehen', label: { de: 'Um 90 Grad drehen', en: 'Rotate 90 degrees' }, menu: 'layer', group: 10, order: 40, when: pro, enabled: free, run: measured((c) => turn(c.selection, 90)) },
   { id: 'studio.lock', menu: 'layer', group: 20, order: 0, icon: 'schloss', label: (c) => (c.layers.length && c.layers.every((l) => l.locked) ? { de: 'Entsperren', en: 'Unlock' } : { de: 'Sperren', en: 'Lock' }), shortcut: 'Mod+L', when: pro, enabled: some, run: (c) => setLocked(c.selection, !c.layers.every((l) => l.locked)) },
   { id: 'studio.hide', menu: 'layer', group: 20, order: 10, icon: 'augeZu', label: (c) => (c.layers.length && c.layers.every((l) => !l.visible) ? { de: 'Einblenden', en: 'Show' } : { de: 'Ausblenden', en: 'Hide' }), shortcut: 'Mod+,', when: pro, enabled: some, run: (c) => setVisible(c.selection, c.layers.every((l) => !l.visible)) },
   { id: 'studio.edit', icon: 'stift', label: { de: 'Inhalt bearbeiten', en: 'Edit content' }, words: 'text öffnen open knoten nodes', menu: 'layer', group: 0, order: 10, when: pro, enabled: only('text', 'path', 'trace', 'image'), run: open },
-  { id: 'studio.flip-horizontal', menu: 'layer', group: 10, order: 50, icon: 'spiegelV', label: { de: 'Waagerecht spiegeln', en: 'Flip horizontally' }, words: 'mirror links rechts', when: pro, enabled: free, run: async (c) => (await edits()).flip(c.selection, 'x') },
-  { id: 'studio.flip-vertical', menu: 'layer', group: 10, order: 60, icon: 'spiegelH', label: { de: 'Senkrecht spiegeln', en: 'Flip vertically' }, words: 'mirror oben unten', when: pro, enabled: free, run: async (c) => (await edits()).flip(c.selection, 'y') },
+  { id: 'studio.flip-horizontal', menu: 'layer', group: 10, order: 50, icon: 'spiegelV', label: { de: 'Waagerecht spiegeln', en: 'Flip horizontally' }, words: 'mirror links rechts', when: pro, enabled: free, run: measured(async (c) => (await edits()).flip(c.selection, 'x')) },
+  { id: 'studio.flip-vertical', menu: 'layer', group: 10, order: 60, icon: 'spiegelH', label: { de: 'Senkrecht spiegeln', en: 'Flip vertically' }, words: 'mirror oben unten', when: pro, enabled: free, run: measured(async (c) => (await edits()).flip(c.selection, 'y')) },
   { id: 'studio.trace-again', menu: 'layer', group: 30, order: 0, icon: 'nachzeichnen', label: { de: 'Neu nachzeichnen …', en: 'Trace again…' }, words: 'foto ecken photo corners', when: pro, enabled: only('trace', 'image'), run: () => setStudio({ traceView: 'compare' }) },
   { id: 'studio.to-strokes', menu: 'layer', group: 30, order: 10, icon: 'tausch', label: { de: 'In Striche umwandeln', en: 'Convert to strokes' }, words: 'pfad path outline', shortcut: 'Shift+Mod+O', when: pro, enabled: (c) => c.layers.some((l) => !l.locked && l.type !== 'path'), run: (c) => convert(c.selection, false) },
   { id: 'studio.split-pens', menu: 'layer', group: 30, order: 20, icon: 'palette', label: { de: 'Nach Farben auf Stifte aufteilen', en: 'Split into pens by color' }, words: 'ebenen trennen separate layers', when: pro, enabled: free, run: (c) => convert(c.selection, true) },

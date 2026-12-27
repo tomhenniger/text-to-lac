@@ -31,7 +31,7 @@ import { texts } from './generator-texts.ts';
 import ModelView from './model.tsx';
 import { startOccasion } from './occasion-model.ts';
 import { PenPopover } from './pens.tsx';
-import { TileArt } from './tile-art.tsx';
+import { TileArt } from '../../app/tile-art.tsx';
 
 const FIRST = 'contours';
 /** Welche Kachel gemeint ist: aus der Adresse, von der Startseite im Anker oder aus Version 1 als `?tool=`. */

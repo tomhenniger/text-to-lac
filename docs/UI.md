@@ -41,7 +41,6 @@ export const feature = defineFeature({
 - **Befehl**: eine Quelle für Menü, Kürzel, ⌘K und Kürzelliste. Kennung mit Ordner davor. `when` blendet aus, `enabled` graut
   aus, `again` stellt ihn in ein zweites Menü, `words` sind Suchwörter in beiden Sprachen. Knöpfe holen Name, Kürzel und
   Sperre mit `useCommand(id)`. `app.test.ts` meldet doppelte Kennungen und Kürzel.
-- **Noch nicht angelegt**, weil es sie noch nicht gibt: Kurze Einführung, Stifthalter einrichten.
 - **Werkzeug**: `load` liefert ein `CanvasTool`, `options` füllt die Optionsleiste. Plätze (Gruppe/Rang): Text 10/0, Stift 10/10,
   Bézier 10/20, Knoten 10/30, Radierer 10/40, Nachzeichnen 20/0, Formen 20/10. Der aktive Stift unten ist `toolFoot`.
 - **Bereich**: gleiches `dock` heißt Reiter im selben Kasten. Breite und Ausblenden gehen, Umordnen noch nicht.
@@ -73,7 +72,7 @@ Im Pro-Modus bestellt der Rahmen die Zeichenfläche. Ein Ordner legt mit `useSta
 | `text-tool.ts`, `text-editor.tsx`, `text-layout.ts`, `text-pens.ts` | Schreiben auf dem Blatt; ein unsichtbares Textfeld nimmt Tasten und Diktat an |
 | `pen-tool.ts`, `bezier-tool.ts`, `node-tool.ts`, `stroke-tool.ts`, `nodes.ts` | Pfade von Hand |
 | `place-tool.ts`, `gallery.tsx`, `previews.ts` | Generatoren wählen und platzieren |
-| `trace-stage.tsx`, `photo.ts`, `underlay.tsx` | Foto und Zeichnung nebeneinander, Blattecken, Foto als Vorlage |
+| `trace-stage.tsx` | Foto und Zeichnung nebeneinander, Blattecken |
 | `properties.tsx`, `layer-props.tsx`, `generator-props.tsx` | Eigenschaften: Papier beim Start, der Rest erst mit einer Auswahl |
 | `pen-picker.tsx`, `pen-choice.tsx`, `pipette.ts` | Stiftwahl und Übertragen |
 
@@ -89,7 +88,7 @@ Im Pro-Modus bestellt der Rahmen die Zeichenfläche. Ein Ordner legt mit `useSta
 ## Fotos
 
 `PhotoDrop` ist die Fläche zum Aufnehmen, Auswählen und Hineinziehen. `photo.ts` öffnet die
-Kamera, nimmt Hineingezogenes an und gibt Adressen für `<img>`; gelesen wird das Bild im Worker. `doc.underlay` legt ein Foto unter das Blatt. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
+Kamera, nimmt Hineingezogenes an und gibt Adressen für `<img>`; gelesen wird das Bild im Worker. `photo-view.ts` zeigt Abgelegtes verkleinert und gerade gerückt. `doc.underlay` legt ein Foto unter das Blatt (`underlay.tsx`, in beiden Modi), genau unter die Nachzeichnung, zu der es gehört. Fotos verlassen den Browser nie; das steht an jeder Stelle, an
 der man eines gibt.
 
 ## Handschrift erfassen und Platte
@@ -154,3 +153,5 @@ Radix scheitert daran.
 Verstoß. Neue Ansichten bekommen eine eigene Datei `tests/e2e/<ordner>.spec.ts` und einen axe-Durchgang in beiden Themen;
 `tabThrough` aus `keyboard.ts` geht sie mit Tab durch. Muster und Hilfen in `app.spec.ts`, ein volles Projekt liegt in `tests/fixtures/brief.handschrift`. Wer in Vitest etwas aus `src/app`
 lädt, importiert zuerst `tests/unit/dom.ts`.
+
+Die Bilder der Generatorkacheln (`src/app/tiles.json`, `tile-art.tsx`) gelten in beiden Modi; neu rechnen mit `pnpm kacheln`.

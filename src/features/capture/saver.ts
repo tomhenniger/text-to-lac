@@ -67,4 +67,3 @@ export function createSaver(id: string | null, choice: Choice) {
     },
   };
 }
-export type Saver = ReturnType<typeof createSaver>;

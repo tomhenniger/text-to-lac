@@ -1,7 +1,7 @@
 import { EngineError } from '../engine/errors.ts';
 import { newDoc, newPaper } from '../engine/papers.ts';
 import type { Point } from '../engine/types.ts';
-import { flush, openDoc, untitled, useEditor } from '../store/editor.ts';
+import { flush, openDoc, untitled, useEditor, usualPaper } from '../store/editor.ts';
 import { fileName } from '../store/files.ts';
 import { newId } from '../store/ids.ts';
 import { exportProject, importFile, loadDoc } from '../store/library.ts';
@@ -87,9 +87,6 @@ export function download(data: Blob, name: string): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-/** Papier, wie es am Ort üblich ist: US Letter in Nordamerika, sonst A4. */
-export const usualPaper = (region = typeof navigator === 'undefined' ? '' : navigator.language): string => (/-(US|CA|MX|PH|CL|CO)$/i.test(region) ? 'Letter' : 'A4P');
 
 export const newDocument = (name = untitled(), preset = usualPaper()): Promise<void> => openDoc(newDoc(newId(), name, newPaper(preset)));
 

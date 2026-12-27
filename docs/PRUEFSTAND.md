@@ -35,7 +35,7 @@ Leere Kästchen mit erfundenem Zeichen: v1 0, v2 0. Rechenzeit je Seite (sechs z
 - Bekannte Striche (Ein-Linien-Schriften mit Zittern, Neigung und Größenschwankung) werden auf die gedruckte
   v1-Vorlage geschrieben und als Foto berechnet: Stiftbreite, Perspektive, Wölbung, Lichtverlauf, Rauschen,
   Unschärfe, blaue oder schwarze Tinte. Beide Verfahren bekommen dasselbe Bild. v1 läuft unverändert aus
-  `legacy/app/scan.js`.
+  `tests/fixtures/v1/scan.js`.
 - **Abstand**: mittlerer Abstand in mm in beide Richtungen. Fehlendes und Erfundenes zählen gleich. „95 %“ ist
   der Wert, unter dem 95 % der Punkte liegen. v1 rückt Zeichen links bündig, darum wird für beide die beste
   waagerechte Lage gesucht.

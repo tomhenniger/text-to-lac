@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useGesturing } from '../../app/drawings.ts';
-import { usualPaper } from '../../app/files.ts';
 import { addLayers, newLayer } from '../../app/layers.ts';
 import { errorLabel } from '../../app/notify.ts';
 import { GENERATORS_VIEW, go, showSheet, useRoute } from '../../app/route.ts';
@@ -13,7 +12,7 @@ import { defaults, type Param, type ParamValues } from '../../engine/params.ts';
 import type { LayerDrawing } from '../../engine/plot/document.ts';
 import { photoStyle } from '../../engine/trace/styles.ts';
 import type { GeneratorLayer, ImageStyleLayer, Label, Layer, Paper, Pen } from '../../engine/types.ts';
-import { editLayer, openDoc, useEditor } from '../../store/editor.ts';
+import { editLayer, openDoc, useEditor, usualPaper } from '../../store/editor.ts';
 import { newId } from '../../store/ids.ts';
 import { addAudio, addImage, addMesh } from '../../store/imports.ts';
 import { settings } from '../../store/settings.ts';

@@ -163,11 +163,12 @@
 .cap-one { padding: 20px 24px; display: grid; gap: 14px; align-content: start; }
 .cap-title { display: flex; align-items: baseline; gap: 10px; }
 .cap-title h2 { font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: 600; }
-.cap-big { width: 100%; background: var(--color-papier); color: var(--color-tinte-schwarz); border-radius: var(--radius-sm); fill: none; }
+.cap-big { width: 100%; max-height: clamp(140px, 100dvh - 700px, 230px); background: var(--color-papier); color: var(--color-tinte-schwarz); border-radius: var(--radius-sm); fill: none; }
 .cap-forms { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cap-forms > button:not(.ui-btn) { width: 52px; height: 52px; background: var(--color-papier); color: var(--color-tinte-schwarz); border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--color-linie-stark); }
 .cap-forms > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-akzent) !important; }
-.cap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cap-pair { display: flex; flex-wrap: wrap; gap: 8px; }
+.cap-pair > .ui-btn { flex: 1 1 auto; }
 .cap-further { display: grid; gap: 2px; padding-top: 16px; border-top: 1px solid var(--color-linie); }
 .cap-further strong { font-weight: 600; }
 .cap-further .ui-btn { justify-self: start; margin-top: 10px; }
@@ -184,6 +185,7 @@
   .cap-flags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cap-detail { border-left: 0; border-top: 1px solid var(--color-linie); overflow: visible; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cap-try { margin: 0; border: 0; align-content: start; }
+  .cap-big { max-height: none; }
 }
 @media (max-width: 640px) {
   .cap-all { padding: 20px 16px; }
@@ -364,7 +366,9 @@
 @media (max-width: 640px) {
   .cap-page { width: calc(100% - 40px); padding: 24px 0; }
   .cap-font { flex-wrap: wrap; }
-  .cap-font > :first-child { flex-basis: 100%; }
+  /* „Mehr“ steht neben dem Namen, die beiden Knöpfe darunter. */
+  .cap-font > :first-child { flex-basis: calc(100% - 60px); }
+  .cap-font > button:not(:last-child) { order: 1; }
 }
 
 /* Papier einlesen */

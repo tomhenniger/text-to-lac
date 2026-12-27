@@ -18,6 +18,7 @@
     "pruefstand": "node tools/pruefstand/run.ts",
     "platte": "node tools/pruefstand/plate.ts",
     "vorlage": "node tools/vorlage.ts",
+    "kacheln": "node tools/kacheln.mjs",
     "bildrate": "node tools/bildrate.ts"
   },
   "dependencies": {

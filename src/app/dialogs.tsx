@@ -1,5 +1,5 @@
 import { Dialog as Di } from 'radix-ui';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLabel, useTexts } from '../i18n/index.ts';
 import { select } from '../store/editor.ts';
 import { Button, Kbd } from '../ui/button.tsx';
@@ -12,7 +12,9 @@ import { showSheet } from './route.ts';
 import { texts } from './texts.ts';
 import { openOverlay, useOverlay } from './ui-state.ts';
 
-/** Befehlssuche, Kürzelliste und „Über“. */
+const Projects = lazy(() => import('./projects.tsx'));
+
+/** Befehlssuche, Kürzelliste, alle Projekte und „Über“. */
 export default function Dialogs() {
   const open = useOverlay((s) => s.open);
   return (
@@ -25,6 +27,7 @@ export default function Dialogs() {
       </Di.Root>
       <Shortcuts open={open === 'shortcuts'} />
       <About open={open === 'about'} />
+      {open === 'projects' && <Suspense fallback={null}><Projects /></Suspense>}
     </>
   );
 }

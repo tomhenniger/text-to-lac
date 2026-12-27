@@ -259,6 +259,7 @@ function Ready({ routed, waiting, failed, middle }: { routed: Routed; waiting: b
         {machine && <Fact name={t.duration}>{f.aboutDuration(plan.line.duration)}</Fact>}
       </dl>
       {machine && <p>{t.durationHint}</p>}
+      {machine && plan.steps.length > 1 && !split && <p>{t.changeHint}</p>}
     </>
   );
 
