@@ -25,8 +25,9 @@ export function detectSheet(img: Rgba): Quad | null {
   const hull = convexHull(pts);
   for (let round = 0; round < 6; round++)
     quad = quad.map((_, i) => {
+      // Nur auf der eigenen Seite der Diagonale, sonst springt die Ecke auf die gegenüberliegende.
       const [a, b] = [quad[(i + 3) % 4]!, quad[(i + 1) % 4]!];
-      return hull.reduce((m, p) => (Math.abs(cross(a, b, p)) > Math.abs(cross(a, b, m)) ? p : m), quad[i]!);
+      return hull.reduce((m, p) => (cross(a, b, p) < cross(a, b, m) ? p : m), quad[i]!);
     }) as Quad;
   const area = Math.abs(quad.reduce((s, p, i) => s + p[0] * quad[(i + 1) % 4]![1] - quad[(i + 1) % 4]![0] * p[1], 0)) / 2;
   // Die Zeichnung reißt Löcher ins Blatt; für „ist es ein Viereck?“ zählt die Fläche samt Löchern.
