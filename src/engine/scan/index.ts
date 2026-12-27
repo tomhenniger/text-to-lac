@@ -60,48 +60,76 @@ export function scanPage(img: Rgba, opt: ScanOptions = {}): ScannedPage {
 /** Höhe der Wölbung in mm über die Blattbreite, gemessen von Eckmarke zu Eckmarke. */
 export type Bow = (x: number) => number;
 
-export function locate(img: Rgba): { sheet: Sheet; align: Alignment; bow: Bow } {
+/** Weist Bilder ab, die zu groß für den Speicher oder zu klein zum Lesen sind. */
+export function checkPhoto(img: Rgba): void {
   if (img.w * img.h > MAX_PIXELS) throw new EngineError('image-too-large', { de: 'Das Bild hat mehr als 50 Megapixel.', en: 'The image has more than 50 megapixels.' });
   if (Math.min(img.w, img.h) < 700) throw new EngineError('scan-too-small', { de: 'Das Bild ist zu klein. Nimm das Original der Kamera, nicht eine verkleinerte Kopie.', en: 'The image is too small. Use the original photo, not a resized copy.' });
+}
+
+export const blurred = (a: Alignment): boolean => a.blurMm > 0.75 || a.pxPerMm < 5;
+export const blurError = (): EngineError => new EngineError('scan-blurred', { de: 'Das Bild ist zu unscharf oder zu klein. Halte die Kamera ruhig und fotografiere das Blatt formatfüllend.', en: 'The image is too blurry or too small. Hold the camera still and fill the frame with the sheet.' });
+
+export function locate(img: Rgba): { sheet: Sheet; align: Alignment; bow: Bow } {
+  checkPhoto(img);
   const pages = FORMATS.map((f) => {
     const { w, h } = pageSize(f);
     return { positions: markerPositions(w, h), size: 6 };
   });
-  let blurred = false;
+  let blurry = false;
   for (const p of findPlacements(img, pages)) {
     for (const [i, page] of pages.entries()) {
       const align = refine(img, p.toImage, page);
       if (!align) continue;
       const found = readId(img, align.toImage, pageSize(FORMATS[i]!).w);
-      if (align.blurMm > 0.75 || align.pxPerMm < 5) blurred = true;
+      if (blurred(align)) blurry = true;
       else if (found) return { ...found, align };
     }
   }
-  if (blurred) throw new EngineError('scan-blurred', { de: 'Das Bild ist zu unscharf oder zu klein. Halte die Kamera ruhig und fotografiere das Blatt formatfüllend.', en: 'The image is too blurry or too small. Hold the camera still and fill the frame with the sheet.' });
+  if (blurry) throw blurError();
   throw new EngineError('scan-no-id', { de: 'Die Seitenkennung oben auf dem Blatt ist nicht lesbar. Ist sie verdeckt oder überschrieben?', en: 'The page code at the top of the sheet cannot be read. Is it covered or written over?' });
 }
 
 /** Mögliche Wölbungen, flache zuerst. Jede Lesung prüft 16 Bit Prüfsumme und 4 Bit Version, die paar Dutzend Versuche raten also nichts zusammen. */
 const BOWS: readonly (readonly [bow: number, lean: number])[] = Array.from({ length: 33 }, (_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25).flatMap((b) => [0, -1, 1].map((l) => [b, l * Math.abs(b) * 0.8] as const));
 
-/** Liest erst die Kennung der v2-Vorlage, sonst die sechs Kästchen der v1-Vorlage. */
-function readId(img: Rgba, h: Homography, pageW: number): { sheet: Sheet; bow: Bow } | null {
-  const at = (x: number, y: number): number => {
-    let s = 0;
-    for (const dx of [-0.35, 0, 0.35]) for (const dy of [-0.35, 0, 0.35]) s += sampleLuma(img, ...applyH(h, [x + dx, y + dy]));
-    return s / 9;
-  };
-  const black = Math.max(at(15, 15), at(pageW - 15, 15));
-  const [ox, oy] = idOrigin(pageW);
-  const m = ID_BOX.module;
+/** Helligkeit einer Stelle auf dem Blatt, gemittelt über 0,7 mm. */
+export const lumaAt = (img: Rgba, h: Homography) => (x: number, y: number): number => {
+  let s = 0;
+  for (const dx of [-0.35, 0, 0.35]) for (const dy of [-0.35, 0, 0.35]) s += sampleLuma(img, ...applyH(h, [x + dx, y + dy]));
+  return s / 9;
+};
+
+/** Liest ein Kennungsfeld bei jeder Wölbung, bis `decode` etwas Gültiges erkennt. `from` und `to` sind die Mitten der Eckmarken. */
+export function readCode<T>(at: (x: number, y: number) => number, box: { x: number; y: number; module: number; columns: number; rows: number }, from: number, to: number, black: number, decode: (bits: boolean[]) => T | null): { found: T; bow: Bow } | null {
   for (const [b, lean] of BOWS) {
     const bow: Bow = (x) => {
-      const t = (x - 11) / (pageW - 22);
+      const t = (x - from) / (to - from);
       return 4 * t * (1 - t) * (b + lean * (1 - 2 * t));
     };
-    const sheet = readBits((x, y) => at(x, y + bow(x)), ox, oy, m, black);
-    if (sheet) return { sheet, bow };
+    const values = Array.from({ length: box.columns * box.rows }, (_, i) => {
+      const x = box.x + ((i % box.columns) + 0.5) * box.module;
+      return at(x, box.y + (Math.floor(i / box.columns) + 0.5) * box.module + bow(x));
+    });
+    // Weiß wandert mit dem Schatten: je Stelle der hellste Wert der Umgebung.
+    const bits = values.map((v, i) => {
+      const col = i % box.columns;
+      let white = 0;
+      for (let k = Math.max(0, col - 6); k <= Math.min(box.columns - 1, col + 6); k++) for (let r = 0; r < box.rows; r++) white = Math.max(white, values[k + r * box.columns]!);
+      return v < (white + black) / 2;
+    });
+    const found = decode(bits);
+    if (found) return { found, bow };
   }
+  return null;
+}
+
+/** Liest erst die Kennung der v2-Vorlage, sonst die sechs Kästchen der v1-Vorlage. */
+function readId(img: Rgba, h: Homography, pageW: number): { sheet: Sheet; bow: Bow } | null {
+  const at = lumaAt(img, h);
+  const black = Math.max(at(15, 15), at(pageW - 15, 15));
+  const [x, y] = idOrigin(pageW);
+  const code = readCode(at, { x, y, module: ID_BOX.module, columns: ID_COLUMNS, rows: ID_BITS / ID_COLUMNS }, 11, pageW - 11, black, sheetFromBits);
+  if (code) return { sheet: code.found, bow: code.bow };
   if (pageW !== 210) return null;
   let id = 0;
   for (let b = 0; b < V1_ID.bits; b++) {
@@ -112,18 +140,6 @@ function readId(img: Rgba, h: Homography, pageW: number): { sheet: Sheet; bow: B
     if (v < (white + black) / 2) id |= 1 << b;
   }
   return id >= 1 && id <= V1_PAGES ? { sheet: legacySheet(id - 1), bow: () => 0 } : null;
-}
-
-function readBits(at: (x: number, y: number) => number, ox: number, oy: number, m: number, black: number): Sheet | null {
-  const values = Array.from({ length: ID_BITS }, (_, i) => at(ox + ((i % ID_COLUMNS) + 0.5) * m, oy + (Math.floor(i / ID_COLUMNS) + 0.5) * m));
-  // Weiß wandert mit dem Schatten: je Stelle der hellste Wert der Umgebung.
-  const bits = values.map((v, i) => {
-    const col = i % ID_COLUMNS;
-    let white = 0;
-    for (let k = Math.max(0, col - 6); k <= Math.min(ID_COLUMNS - 1, col + 6); k++) white = Math.max(white, values[k]!, values[k + ID_COLUMNS]!);
-    return v < (white + black) / 2;
-  });
-  return sheetFromBits(bits);
 }
 
 /** Misst an Grundlinien und Rahmen, wie weit das Papier von der Ebene abweicht. */

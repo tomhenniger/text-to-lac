@@ -112,42 +112,46 @@ interface Judged {
   share: number;
 }
 
-/**
- * Steht in der Zeile der gedruckte Satz? `known` sind schon erkannte Zeilen: Mit ihnen kennt die Zuordnung die Hand besser.
- */
-export function judgeLine(line: WrittenLine, start: readonly StartFont[], expected: number, known: readonly WrittenLine[] = []): Judged {
-  const list = words(line.text);
-  const nothing = { words: list.map(() => false), trust: 0, used: 0, share: 0 };
-  const ink = inkOf(line.strokes);
-  if (ink < expected * 0.04 || line.strokes.length < 3) return { status: 'empty', ...nothing };
-  const all = [line, ...known].sort((a, b) => a.baseline - b.baseline);
-  const before = all.slice(0, all.indexOf(line));
-  const w0 = before.reduce((n, l) => n + words(l.text).length, 0);
-  const s0 = before.reduce((n, l) => n + l.strokes.length, 0);
-  const { result } = align(all, start);
-  const mine = result.words.slice(w0, w0 + list.length);
-  const found = mine.map((w) => mean(w.letters) > 0.5 && w.letters.some((l) => l.pieces.some((p) => p.stroke >= s0 && p.stroke < s0 + line.strokes.length)));
-  const letters = mine.flatMap((w, i) => (found[i] ? w.letters : []));
-  const explained = letters.flatMap((l) => l.pieces).reduce((s, p) => s + p.to - p.from, 0);
-  const used = explained / ink;
-  const trust = letters.length ? mean(letters) : 0;
-  const share = letters.length / mine.flatMap((w) => w.letters).length;
-  // Je mehr Wörter fehlen, desto sicherer müssen die übrigen sein.
-  const fits = used >= 0.75 && trust >= 0.74 + 0.3 * (1 - share);
-  const status = fits && share >= 0.75 ? 'scored' : ink < 0.75 * expected ? 'partial' : 'foreign';
-  return { status, words: found, trust, used, share };
+const nothing = (line: WrittenLine): Omit<Judged, 'status'> => ({ words: words(line.text).map(() => false), trust: 0, used: 0, share: 0 });
+
+/** Steht in den Zeilen der gedruckte Satz? Eine gemeinsame Zuordnung; `expected` ist die übliche Strichlänge eines Texts. */
+function judgeTogether(lines: readonly WrittenLine[], start: readonly StartFont[], expected: (text: string) => number): Judged[] {
+  const { result } = align(lines, start);
+  let word = 0;
+  let stroke = 0;
+  return lines.map((line): Judged => {
+    const mine = result.words.slice(word, (word += words(line.text).length));
+    const from = stroke;
+    const to = (stroke += line.strokes.length);
+    const found = mine.map((w) => mean(w.letters) > 0.5 && w.letters.some((l) => l.pieces.some((p) => p.stroke >= from && p.stroke < to)));
+    const letters = mine.flatMap((w, i) => (found[i] ? w.letters : []));
+    if (!letters.length) return { status: inkOf(line.strokes) < 0.75 * expected(line.text) ? 'partial' : 'foreign', ...nothing(line) };
+    const ink = inkOf(line.strokes);
+    const used = letters.flatMap((l) => l.pieces).reduce((s, p) => s + p.to - p.from, 0) / ink;
+    const trust = mean(letters);
+    const share = letters.length / mine.flatMap((w) => w.letters).length;
+    // Je mehr Wörter fehlen, desto sicherer müssen die übrigen sein.
+    const fits = used >= 0.75 && share >= 0.75 && trust >= 0.74 + 0.3 * (1 - share);
+    return { status: fits ? 'scored' : ink < 0.75 * expected(line.text) ? 'partial' : 'foreign', words: found, trust, used, share };
+  });
 }
 
-/** Beurteilt alle Zeilen; was allein nicht zu erkennen war, bekommt mit den erkannten Zeilen eine zweite Chance. */
+/** Beurteilt alle Zeilen: erst gemeinsam, dann jede übrige allein und zuletzt mit Hilfe der erkannten. */
 export function judgeLines(lines: readonly WrittenLine[], start: readonly StartFont[], expected: (text: string) => number): Judged[] {
-  const first = lines.map((l) => judgeLine(l, start, expected(l.text)));
-  const known = lines.filter((_, i) => first[i]!.status === 'scored');
-  if (!known.length) return first;
-  return first.map((j, i) => {
-    if (j.status !== 'foreign' && j.status !== 'partial') return j;
-    const again = judgeLine(lines[i]!, start, expected(lines[i]!.text), known);
-    return again.status === 'scored' ? again : j;
-  });
+  const out = lines.map((l): Judged => ({ status: 'empty', ...nothing(l) }));
+  const present = [...lines.keys()].filter((i) => lines[i]!.strokes.length >= 3 && inkOf(lines[i]!.strokes) >= expected(lines[i]!.text) * 0.04);
+  const judge = (group: readonly number[]): Judged[] => (group.length ? judgeTogether(group.map((i) => lines[i]!), start, expected) : []);
+  judge(present).forEach((j, k) => (out[present[k]!] = j));
+  const open = (): number[] => present.filter((i) => out[i]!.status !== 'scored');
+  if (present.length > 1) for (const i of open()) out[i] = judge([i])[0]!;
+  const known = present.filter((i) => out[i]!.status === 'scored');
+  if (known.length)
+    for (const i of open()) {
+      const all = [...known, i].sort((a, b) => a - b);
+      const again = judge(all)[all.indexOf(i)]!;
+      if (again.status === 'scored') out[i] = again;
+    }
+  return out;
 }
 
 const formsIn = (face: FontFace, c: string): Glyph[] => face.glyphs.get(c)!.slice(0, 8);

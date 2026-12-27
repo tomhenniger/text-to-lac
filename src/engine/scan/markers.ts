@@ -147,12 +147,14 @@ export function findPlacements(img: Rgba, pages: readonly { positions: readonly 
             }
           }
         }
-  if (!out.length) throw missingCorner(blobs, field);
+  if (!out.length) throw missingCorner(blobs, field, pages);
   return out.sort((a, b) => a.error - b.error).slice(0, 12);
 }
 
 /** Drei Marken im rechten Winkel verraten, welche vierte fehlt. */
-function missingCorner(blobs: readonly Blob[], f: Field): EngineError {
+function missingCorner(blobs: readonly Blob[], f: Field, pages: readonly { positions: readonly Point[]; size: number }[]): EngineError {
+  /** Abstände der Marken in Kantenlängen, kurze Seite zuerst. */
+  const shapes = pages.map(({ positions: [a, b, , d], size }) => [dist(a!, b!) / size, dist(a!, d!) / size].sort((x, y) => x - y) as [number, number]);
   let best: { p: Point; centre: Point; score: number } | null = null;
   for (let i = 0; i < blobs.length; i++)
     for (let j = 0; j < blobs.length; j++)
@@ -166,8 +168,7 @@ function missingCorner(blobs: readonly Blob[], f: Field): EngineError {
         const [lu, lv] = [Math.hypot(...u), Math.hypot(...v)];
         const cos = Math.abs(u[0] * v[0] + u[1] * v[1]) / (lu * lv);
         const side = Math.sqrt((o.area + a.area + b.area) / 3);
-        // Die Marken liegen 30 und gut 44 Kantenlängen auseinander (Letter: 31 und 41).
-        const fit = Math.abs(Math.min(lu, lv) / side - 30) / 30 + Math.abs(Math.max(lu, lv) / side - 43) / 43;
+        const fit = Math.min(...shapes.map(([s, l]) => Math.abs(Math.min(lu, lv) / side - s) / s + Math.abs(Math.max(lu, lv) / side - l) / l));
         const score = cos + fit;
         if (cos < 0.35 && fit < 0.6 && (!best || score < best.score)) best = { p: [a.x + b.x - o.x, a.y + b.y - o.y], centre: [(a.x + b.x) / 2, (a.y + b.y) / 2], score };
       }

@@ -2,11 +2,14 @@ import { existsSync } from 'node:fs';
 import { loadBuiltinFont } from '../../src/engine/font/builtin.ts';
 import { type FontFace, faceOf, makeFace } from '../../src/engine/font/face.ts';
 import { completeFace, HELPER_FONTS } from '../../src/engine/font/supplement.ts';
+import { resample } from '../../src/engine/geometry.ts';
 import type { ProofPlan, ProofSheet } from '../../src/engine/proof/sheet.ts';
 import { hashString, rngAt } from '../../src/engine/rng.ts';
 import { newTextLayer } from '../../src/engine/text/defaults.ts';
 import { layoutText } from '../../src/engine/text/layout.ts';
 import type { HandFont, Point, Stroke } from '../../src/engine/types.ts';
+import type { Rgba } from '../../src/engine/imaging/raster.ts';
+import { type Camera, type Ink, photograph, SCANNER } from './synth.ts';
 import { UJI_FILE } from './textprobe/cases.ts';
 import { type Script, toHandFont, ujiScripts } from './textprobe/scripts.ts';
 import { HAND, writer } from './textprobe/writer.ts';
@@ -91,4 +94,12 @@ export function varied(face: FontFace, habit: number, jitter: number, seed: numb
     }),
   );
   return { ...face, glyphs };
+}
+
+export const PROOF_PHONE: Camera = { ...SCANNER, pxPerMm: 10.5, rotation: 1.8, tiltX: 0.06, tiltY: 0.09, bend: 1, blurPx: 0.9, noise: 3.5, light: [1, 0.86, 0.72, 0.86], paper: [236, 232, 222], table: [96, 74, 58] };
+/** Foto des gezeichneten Blatts samt eigener Zeilen; lange Striche brauchen Zwischenpunkte, sonst folgen sie der Wölbung nicht. */
+export function proofPhoto(s: ProofSheet, written: readonly (readonly Stroke[])[], cam: Partial<Camera> = {}, seed = 3, ink: Ink = { rgb: [28, 36, 96], width: 0.45 }): Rgba {
+  const pen = s.doc.layers[0]!.pen;
+  const rgb = [1, 3, 5].map((i) => parseInt(pen.color.slice(i, i + 2), 16)) as [number, number, number];
+  return photograph({ w: s.plan.w, h: s.plan.h, rects: [], lines: [], texts: [] }, [{ strokes: proofStrokes(s).map((q) => resample(q, 1)), ink: { rgb, width: pen.width } }, { strokes: written.flat() as Stroke[], ink }], { ...PROOF_PHONE, ...cam }, seed);
 }
